@@ -337,8 +337,10 @@ if(!pool)return Promise.reject(new Error('Worker pool unavailable'));
 const probeWork=window._solverProbeWork||(window._solverProbeWork=new Map()),work=owner==='probe'?null:probeWork.get(cacheKey);
 if(work)probeWork.delete(cacheKey);
 const operation={gen:_siSolveGen,owner:owner==='probe'?'probe':'view',cancelled:false,stages:work?work.stages:options.blockStages||new Map(),promise:null,replies:new Map(),stopped:null};
+if(work&&work.stopped&&work.stopped.proveKey)operation.proveKeys=new Set([work.stopped.proveKey]);
 _solverResultPending.set(cacheKey,operation);
-const common={lang:DISPLAY_LANG,dom:{si_useStats:!!options.useStats,si_multiPlayer:!!options.multiPlayer,si_blockFallback:!!options.blockFallback},chars:options.chars};
+const parallelOnly=!options.useStats&&solverAllowsRound2(render.mapDeft,render.canRound2)&&solverLongBat(groupTotal(render.monGroups),render.bat);
+const common={parallelOnly,lang:DISPLAY_LANG,dom:{si_useStats:!!options.useStats,si_multiPlayer:!!options.multiPlayer,si_blockFallback:!!options.blockFallback},chars:options.chars};
 let searchIncomplete=false,searchLimited=false;
 const ensureCurrent=()=>{
 if(operation.cancelled||operation.gen!==_siSolveGen||_solverResultPending.get(cacheKey)!==operation)
@@ -347,12 +349,15 @@ throw operation.error||makeSolverCancellationError('Solver generation changed');
 const proving={owner:new Map(),pending:new Map(),done:new Map(),next:0,shut:new Map()};
 const shutLog=ctx=>solverMapEntry(proving.shut,ctx,()=>({log:[],sent:new Map()}));
 const shutFor=(ctx,w)=>{const s=shutLog(ctx),out=[];for(let i=s.sent.get(w)||0;i<s.log.length;i++)if(s.log[i][0]!==w)out.push(...s.log[i][1]);s.sent.set(w,s.log.length);return out;};
-const proofs=async(msg,result)=>{
+const proofs=async(msg,worker)=>{
+let result=await queueSolverWorkerMessage(msg,true,operation,worker);
+ensureCurrent();
 const chain=solverMapEntry(operation.chains||(operation.chains=new Map()),msg.proveKey,()=>[]);
 if(!chain.includes(msg))chain.push(msg);
 while(result.needsProofs){
 for(const[ctx,events]of result.learned||[])shutLog(ctx).log.push([result.worker,events]);
 const idle=pool.idle.indexOf(result.worker)<0?pool.idle.concat(result.worker):pool.idle.slice(),fresh=[];
+if(idle.length===1)for(let w=0;w<pool.workers.length;w++)if(w!==idle[0])idle.push(w);
 for(const t of result.needsProofs)if(!proving.done.has(t.id)&&!proving.pending.has(t.id)){
 const k=t.ctx+'\x1e'+t.key;let w=proving.owner.get(k);
 if(w===undefined)proving.owner.set(k,w=idle[proving.next++%idle.length]);
@@ -377,8 +382,7 @@ return queueSolverWorkerMessage(Object.assign(rerun,{restore:chain}),true,operat
 });
 ensureCurrent();
 }
-for(const task of _siSolveQueue)if(task.owner===operation&&task.msg.type==='solveProve')proving.pending.delete(task.msg.task.id);
-solverRejectQueued(makeSolverCancellationError('Solver proofs settled'),task=>task.owner!==operation||task.msg.type!=='solveProve');
+solverRejectQueued(makeSolverCancellationError('Solver proofs settled'),task=>{if(task.owner!==operation||task.msg.type!=='solveProve')return true;proving.pending.delete(task.msg.task.id);});
 return result;
 };
 const round2=async(msg,result)=>{
@@ -386,34 +390,26 @@ while(result.needsKillAll&&result.resumeKey){
 const first=result.needsKillAll==='r1',kmc=!first&&!!msg.prebuiltKmc,r2=await buildStage(kmc?'kmc':'killAll',result.needsKillAll),r1=first?{}:(kmc?msg.prebuiltKmc:msg.prebuiltKillAll)||{};
 msg=Object.assign({},msg,{resume:result.resumeKey,resumeKey:result.resumeKey,round2:true,deferKillAll:!!r2,...(first?{prebuiltKmc:null}:{}),
 [kmc?'prebuiltKmc':'prebuiltKillAll']:r2?Object.assign({},r1,r2,{incomplete:!!(r1.incomplete||r2.incomplete),limited:!!(r1.limited||r2.limited)}):kmc?r1:null});
-result=await queueSolverWorkerMessage(msg,true,operation,result.worker);
-ensureCurrent();
-result=await proofs(msg,result);
+result=await proofs(msg,result.worker);
 }
 return result;
 };
 const finalRender=async(extra)=>{
 ensureCurrent();
 const msg=Object.assign({},common,{type:'solve',render,idBase,bucketBase,incomplete:searchIncomplete,limited:searchLimited},extra||{});
-const sig=JSON.stringify([extra||{},searchIncomplete,searchLimited]),resume=work&&work.stopped&&work.stopped.sig===sig?work.stopped:null;
+const sig=(extra?Object.keys(extra).join():'')+Number(searchIncomplete)+Number(searchLimited),resume=work&&work.stopped&&work.stopped.sig===sig?work.stopped:null;
 let result=work&&work.replies.get(sig);
 if(!result){
 if(resume){Object.assign(msg,{resume:resume.key,proveKey:resume.proveKey,proveWidth:resume.proveWidth});if(resume.chain)(operation.chains||(operation.chains=new Map())).set(resume.proveKey,resume.chain.slice());if(resume.owners)for(const[k,w]of resume.owners)proving.owner.set(k,w);}
 else{
 if(operation.owner==='probe')Object.assign(msg,{verdict:true,resumeKey:cacheKey+'#'+(++_siSolveSeq)});
-if(pool.workers.length>1&&!options.useStats)Object.assign(msg,{proveKey:cacheKey+'#p'+(++_siSolveSeq),proveWidth:pool.workers.length*2});
+if(pool.workers.length>1&&!options.useStats)Object.assign(msg,{proveKey:cacheKey+'#p'+(++_siSolveSeq),proveWidth:pool.workers.length*(parallelOnly?1:2)});
 }
 if(msg.proveKey){(operation.proveKeys||(operation.proveKeys=new Set())).add(msg.proveKey);msg.proveIdle=solverIdleWorkers(-1,1);}
-result=await queueSolverWorkerMessage(msg,true,operation,resume?resume.worker:undefined);
-ensureCurrent();
-result=await proofs(msg,result);
-result=await round2(msg,result);
+result=await round2(msg,await proofs(msg,resume?resume.worker:undefined));
 if(result.verdictOnly&&operation.owner!=='probe'){
 const take=Object.assign({},msg,{verdict:false,resume:msg.resumeKey});
-result=await queueSolverWorkerMessage(take,true,operation,result.worker);
-ensureCurrent();
-result=await proofs(take,result);
-result=await round2(take,result);
+result=await round2(take,await proofs(take,result.worker));
 }
 if(result.verdictOnly)operation.stopped={sig,key:msg.resumeKey,worker:result.worker,proveKey:msg.proveKey,proveWidth:msg.proveWidth,chain:operation.chains&&operation.chains.get(msg.proveKey),owners:proving.owner};
 else operation.replies.set(sig,result);
@@ -434,6 +430,11 @@ ensureCurrent();
 return result;
 };
 const execute=async()=>{
+if(parallelOnly){
+const prior=pool.longSolve;
+pool.longSolve=operation;
+if(prior)await prior.promise.catch(()=>{});
+}
 ensureCurrent();
 if(!operation.stages.has('plan'))operation.stages.set('plan',prepareParallelSolverSpec(render,options,'plan'));
 const planInfo=operation.stages.get('plan');
@@ -457,18 +458,27 @@ return result;
 operation.promise=execute().then(result=>{
 ensureCurrent();
 if(result&&result.verdictOnly){
+const retire=old=>{
+if(old&&old.stopped&&old.stopped.proveKey)(operation.proveKeys||(operation.proveKeys=new Set())).add(old.stopped.proveKey);
+};
+retire(probeWork.get(cacheKey));
 probeWork.set(cacheKey,{stages:operation.stages,replies:operation.replies,stopped:operation.stopped});
-solverTrimCache(probeWork,SOLVER_RESULT_CACHE_MAX);
+solverTrimCache(probeWork,SOLVER_RESULT_CACHE_MAX,retire);
+if(operation.proveKeys&&operation.stopped)operation.proveKeys.delete(operation.stopped.proveKey);
 return{result,idBase:idBase||0,bucketBase:bucketBase||0};
 }
-if(operation.proveKeys)for(const key of operation.proveKeys)broadcastToPool({type:'solveProveDrop',key});
 if(!options.blockFallback&&result&&result.solvable===false&&!result.incomplete&&solverFieldBlock(render.monGroups.filter(g=>g.count>0).map(g=>g.hex))>0){
 result.needsBlockFallback=true;
 result.blockStages=operation.stages;
 }
 return setCachedSolverResult(cacheKey,result,idBase,bucketBase);
+},err=>{
+solverRejectQueued(err,task=>task.owner!==operation);
+throw err;
 }).finally(()=>{
+if(pool.longSolve===operation)pool.longSolve=null;
 if(_solverResultPending.get(cacheKey)===operation)_solverResultPending.delete(cacheKey);
+if(operation.proveKeys)for(const key of operation.proveKeys)broadcastToPool({type:'solveProveDrop',key});
 });
 return operation.promise.then(entry=>rebaseSolverCachedResult(entry,idBase,bucketBase));
 }
@@ -483,9 +493,7 @@ releasePoolWorker(wi);
 }
 function makeSolverCancellationError(reason){return new Error(reason);}
 function solverRejectQueued(err,keep){
-let kept=0;
-for(const task of _siSolveQueue){if(keep&&keep(task))_siSolveQueue[kept++]=task;else task.reject(err);}
-_siSolveQueue.length=kept;
+solverKeep(_siSolveQueue,task=>keep&&keep(task)||task.reject(err));
 }
 function cancelAllSolveTasks(reason,keepKeys,owner){
 _siSolveGen++;_siDtlGen++;
@@ -748,6 +756,12 @@ try{resultEl.scrollIntoView('scrollBehavior'in document.documentElement.style?{b
 catch(err){resultEl.scrollIntoView(true);}
 };
 }
+function searchProgressMsg(p,kind){
+const head=Math.floor((p.processed/p.total)*100)+'% ',tail='['+B04+p.hits+' '+B03+']';
+if(kind==='at')return head+tail;
+else if(kind==='fastest')return head+'(Seed '+p.seedHex+') '+tail;
+else return head+'('+(p.rStr?B02+' '+p.rStr+', ':'')+'Seed '+p.seedHex+') '+tail;
+}
 function searchDoneMsg(hitCount){return searchCancel?`${B05} (${B04}${hitCount} ${B03})`:`100% (${(''+B06)?B06+' ':''}${hitCount} ${B03})`;}
 function restoreSearchUI(restoreBtn){isSearching=false;restoreBtn();}
 function handleSearchError(errorLabel,msg,restoreBtn,progressSpan,hitCount){
@@ -863,7 +877,7 @@ runSearchJob(job,{
 unordered:(sortBucket!==null)||dedupBySeed,
 onProgress:(p)=>{
 hitCount=p.hits;
-progressSpan.textContent=Math.floor((p.processed/p.total)*100)+'% ('+(p.rStr?B02+' '+p.rStr+', ':'')+'Seed '+p.seedHex+') ['+B04+''+p.hits+' '+B03+']';
+progressSpan.textContent=searchProgressMsg(p,jobParams.benchmarkMode?'map':config.processor);
 },
 onBatch:(items)=>{
 if(dedupMap){
@@ -960,7 +974,7 @@ function startUltimateSearch(){
 const conds=getUltimateConds();
 if(!validateElistOnlyMonCombo(conds))return;
 if(USP_FAST_MODES[conds.anomaly]){startFastestSearch(conds);return;}
-const searchOnlyWithD=byId('searchOnlyWithD').checked;
+const searchOnlyWithD=!!(byId('searchOnlyWithD')||0).checked;
 executeSharedSearch({
 conds,
 btnId:'searchBtnSpecific',
@@ -987,8 +1001,7 @@ const cond_elist=conds.elist;
 const cond_only_mon=conds.onlyMon;
 const isCombinedSearch=isCombinedElistMonsterSearch(conds);
 let effectiveElistCond=cond_elist;
-const searchOnlyWithDNode=byId('searchOnlyWithD');
-const searchOnlyWithD=searchOnlyWithDNode?searchOnlyWithDNode.checked:false;
+const searchOnlyWithD=!!(byId('searchOnlyWithD')||0).checked;
 const requireFloorIncrease=byId('requireFloorIncrease').checked;
 const requireBugFloorHitNode=byId('requireBugFloorHit');
 const requireBugFloorHit=requireBugFloorHitNode?requireBugFloorHitNode.checked:false;
@@ -1022,7 +1035,7 @@ let el=byId(id);
 if(el){el.checked=false;}
 });
 }
-function startFastestSearch(conds=getUltimateConds()){
+function startFastestSearch(conds){
 if(!validateElistOnlyMonCombo(conds))return;
 const fm=USP_FAST_MODES[conds.anomaly];
 const mode=fm?fm.mode:((conds.elist||conds.onlyMon)?'floor':'map');
@@ -1038,7 +1051,7 @@ const allRanksOn=byId('searchAllRanks').checked;
 const isMaxTile=(mode==='maxtile');
 const metricType=fm?fm.metric:null;
 const dedupBySeed=isMaxTile||(useDepth2&&parseInt(conds.depth,10)>=15&&allRanksOn);
-const searchOnlyWithD=byId('searchOnlyWithD').checked;
+const searchOnlyWithD=!!(byId('searchOnlyWithD')||0).checked;
 executeSharedSearch({
 conds,
 btnId:'searchBtnSpecific',
@@ -1339,6 +1352,11 @@ select.appendChild(opt);
 }
 const readAtEnvMR=()=>({envType:parseInt(uiVal('at_env'),10),
 floorMR:parseInt(uiVal('at_mr'),10)});
+const readAtZoomDeft=()=>{
+const n=(byId('at_n_input')||0).value||'',d=(byId('at_deft')||0).value||'',zoom=n===''?0:parseInt(n,10),deft=d===''?-1:parseInt(d,10);
+if(!(zoom>=0)||d!==''&&!(deft>=0)){alert(A17);return null;}
+return{zoom,N:atPopIndex(zoom),deftMax:deft,userDeft:d===''?DEFAULT_USER_DEFT:deft};
+};
 const readAtMaxSteps=()=>{const el=byId('at_maxSteps'),v=parseInt(el.value,10);return isNaN(v)||v<1?parseInt(el.defaultValue,10):v;};
 function atUpd(){
 const{envType,floorMR}=readAtEnvMR();
@@ -1376,11 +1394,9 @@ if(!isNaN(atVal))el.textContent=getMonsterNameByAT(atVal,envType,floorMR);
 });
 }
 function updateBattleAT(){
-const deftInput=byId('at_deft');
-const userDeft=(deftInput&&deftInput.value!=='')?parseInt(deftInput.value,10):DEFAULT_USER_DEFT;
-const nInput=byId('at_n_input');
-const n=(nInput&&nInput.value!=='')?parseInt(nInput.value,10):0;
-const cN=atPopIndex(n);
+const zd=readAtZoomDeft();
+if(!zd)return;
+const{userDeft,N:cN}=zd;
 const{envType,floorMR}=readAtEnvMR();
 document.querySelectorAll('.at-m-card').forEach(card=>{
 const seed=parseInt(card.getAttribute('data-seed'),10);
@@ -1422,10 +1438,9 @@ isSearching=true;searchCancel=false;
 const restoreBtn=setStopButton(byId('atSearchBtn'),'STOP');
 const{envType:monEnvType,floorMR:monFloorMR}=readAtEnvMR();
 const monId=uiVal('at_mon');
-const nText=uiVal('at_n_input').trim();
-const nVal=nText===''?0:parseInt(nText,10);
-if(isNaN(nVal)||nVal<0){isSearching=false;restoreBtn();return;}
-const N=atPopIndex(nVal);
+const zd=readAtZoomDeft();
+if(!zd){isSearching=false;restoreBtn();return;}
+const{zoom:nVal,N,deftMax,userDeft}=zd;
 const spawnList=SPAWN_DB[monEnvType]&&SPAWN_DB[monEnvType][monFloorMR];
 const atEntry=spawnList.find(e=>e[0]===monId&&e.length>=3);
 const atmin=atEntry?atEntry[1]:-1,atmax=atEntry?atEntry[2]:-1;
@@ -1439,14 +1454,12 @@ restoreBtn();
 return;
 }
 if(!validateElistOnlyMonCombo(conds)){isSearching=false;restoreBtn();return;}
-const searchOnlyWithD=byId('searchOnlyWithD').checked;
+const searchOnlyWithD=!!(byId('searchOnlyWithD')||0).checked;
 const maxSeed=0x7FFF;
 const rangeData=getValidatedSeedRange();
 if(!rangeData){isSearching=false;restoreBtn();return;}
 const{startSeed,endSeed,searchFilterLoc}=rangeData;
 const ranks=hasUltimateConds(conds)?sharedRankFilter(readRanksToSearch(),conds):[parseInt(uiVal('rank'))];
-const deftInput=uiVal('at_deft').trim();
-const deftMax=deftInput!==''?parseInt(deftInput,10):-1;
 const{threshold:atThreshold,pType,patternName,probText}=readAtPatternUI();
 let atMaxSteps=readAtMaxSteps();
 if(atMaxSteps<N)atMaxSteps=N;
@@ -1461,20 +1474,19 @@ const job={
 kind:'atMonster',lang:DISPLAY_LANG,
 conds,searchFilterLoc,searchOnlyWithD,ranks,
 startSeed,endSeed:Math.min(endSeed,maxSeed),
-N,atmin,atmax,deftMax,userDeft:deftMax<0?DEFAULT_USER_DEFT:deftMax,
+N,atmin,atmax,deftMax,userDeft,
 pType,atThreshold,atMaxSteps,patternName,probText,
 };
 runAtResultSearch(job,grid,progressSpan,restoreBtn,
-p=>Math.floor((p.processed/p.total)*100)+'% ['+B04+''+p.hits+' '+B03+']',
 "AT Monster Search error:");
 }
-function runAtResultSearch(job,grid,progressSpan,restoreBtn,formatProgress,errorLabel){
+function runAtResultSearch(job,grid,progressSpan,restoreBtn,errorLabel){
 let hitCount=0;
 const allResults=[];
 runSearchJob(job,{
 onProgress:(p)=>{
 hitCount=p.hits;
-progressSpan.textContent=formatProgress(p);
+progressSpan.textContent=searchProgressMsg(p,'at');
 },
 onBatch:(items)=>{
 for(const it of items)allResults.push({node:materializeResultItem(it),pop:it.pop});
@@ -1504,10 +1516,9 @@ const restoreBtn=setStopButton(byId('atPtnSchBtn'),'STOP');
 const{threshold,pType,patternName,probText}=readAtPatternUI();
 if(pType===0){alert(A01);isSearching=false;restoreBtn();return;}
 let maxSteps=readAtMaxSteps();
-const nVal=parseInt(uiVal('at_n_input'),10);
-const POPIndex=atPopIndex((isNaN(nVal)||nVal<0)?0:nVal);
-const deftInput=byId('at_deft');
-const userDeft=deftInput&&deftInput.value!==''?parseInt(deftInput.value,10):DEFAULT_USER_DEFT;
+const zd=readAtZoomDeft();
+if(!zd){isSearching=false;restoreBtn();return;}
+const{zoom:nVal,N:POPIndex,userDeft}=zd;
 if(maxSteps<POPIndex)maxSteps=POPIndex;
 const{rStr,targetRankKey}=readSearchRank();
 const rangeData=getValidatedSeedRange();
@@ -1519,7 +1530,6 @@ kind:'atPattern',lang:DISPLAY_LANG,
 threshold,pType,maxSteps,POPIndex,userDeft,searchFilterLoc,targetRankKey,startSeed,endSeed,patternName,probText,
 };
 runAtResultSearch(job,grid,progressSpan,restoreBtn,
-p=>Math.floor((p.processed/p.total)*100)+'% (Seed '+p.seedHex+') ['+B04+''+p.hits+' '+B03+']',
 "AT Pattern Search error:");
 }
 function siBuildSeqHtml(seqArray){
@@ -1711,13 +1721,13 @@ singleEncounter:encounters.find(e=>e.total===1)};
 const _batBtn=(val,bk,lbl)=>`<span onclick="showSolverBucket('${bk}')" title="${L40}${lbl}${L41}" style="color:#fa0;font-weight:bold;font-size:15px;cursor:pointer;text-decoration:underline dotted;padding:0 3px;">${siFormatAT(val)}</span>`;
 battleStr=`<div style="margin:2px 0;">${H06} ${_batBtn(d1,'d1','×1')} / ${_batBtn(d2,'d2','×2-3')} / ${_batBtn(d4,'d4','×4-5')}</div>`+`<div style="color:#0aa;font-size:9px;margin:1px 0 0 0;">${L42}</div>`;
 }
-battleStr+=`<div style="color:#888;font-size:11px;margin-top:3px;">`+C22+`</div>`+`<div style="margin-top:3px;">${seqHtml}</div>`;
 }else{
 const currentRng=advanceATRng(seed,abs_1-1);
 const defaultSim=simulateDropSlots(currentRng,dropSlots,true);
 seqHtml=siBuildSeqHtml(defaultSim.seq);
-battleStr=`<div id="batLine1" style="margin:2px 0;">${H06} <span style="color:#fa0;font-weight:bold;font-size:14px;">${abs_1}</span> <span style="color:#888;font-size:10px;">×1</span></div>`+`<div id="batLine2" style="margin:2px 0;">${H06} <span style="color:#fa0;font-weight:bold;font-size:14px;">${abs_2}</span> <span style="color:#888;font-size:10px;">×2-3</span></div>`+`<div id="batLine3" style="margin:2px 0;">${H06} <span style="color:#fa0;font-weight:bold;font-size:14px;">${abs_4}</span> <span style="color:#888;font-size:10px;">×4-5</span></div>`+`<div style="color:#888;font-size:11px;margin-top:3px;">`+C23+`</div>`+`<div style="margin-top:3px;">${seqHtml}</div>`;
+battleStr=[[abs_1,'×1'],[abs_2,'×2-3'],[abs_4,'×4-5']].map(([at,label],i)=>`<div id="batLine${i+1}" style="margin:2px 0;">${H06} <span style="color:#fa0;font-weight:bold;font-size:14px;">${at}</span> <span style="color:#888;font-size:10px;">${label}</span></div>`).join('');
 }
+battleStr+=`<div style="color:#888;font-size:11px;margin-top:3px;">${foundOffset!==-1?C22:C23}</div><div style="margin-top:3px;">${seqHtml}</div>`;
 const activeKeys=Array.from(new Set(atDtlKeys)).sort();
 const atDtlSignature=JSON.stringify(activeKeys);
 if(atDtlSignature!==_siDtlSignature){_siDtlSignature=atDtlSignature;cancelAllSolveTasks('AT Detail inputs changed',activeKeys,'probe');}
@@ -1874,18 +1884,16 @@ for(const[id,value]of Object.entries(src.comboMap||{}))comboMap[+id+idDelta]={..
 for(const[id,value]of Object.entries(src.buckets||{})){const m=/^sb(\d+)$/.exec(id);buckets[m?'sb'+(+m[1]+bucketDelta):id]={...value};}
 return{...src,html,comboMap,buckets};
 }
-function solverCachePut(key,entry){_solverResultCache.delete(key);_solverResultCache.set(key,entry);}
 function getCachedSolverResult(key,idBase,bucketBase){
 const entry=_solverResultCache.get(key);
 if(!entry)return null;
-solverCachePut(key,entry);
+solverCachePut(_solverResultCache,key,entry);
 return rebaseSolverCachedResult(entry,idBase,bucketBase);
 }
 function setCachedSolverResult(key,result,idBase,bucketBase){
 const entry={result,idBase:idBase||0,bucketBase:bucketBase||0};
 if(result.renderError||!result.needsBlockFallback&&solverResultVerdict(result)===null)return entry;
-solverCachePut(key,entry);
-solverTrimCache(_solverResultCache,SOLVER_RESULT_CACHE_MAX);
+solverCachePut(_solverResultCache,key,entry,SOLVER_RESULT_CACHE_MAX);
 return _solverResultCache.get(key);
 }
 function solverResultVerdict(result){
@@ -1898,7 +1906,7 @@ const k=solverResultCacheKey(task,opt);
 if(_fleeVerdict.has(k))return _fleeVerdict.get(k);
 const cached=_solverResultCache.get(k);
 const state=!cached?null:cached.result.needsBlockFallback?'block-pending':solverResultVerdict(cached.result)==='limit'?'limit':null;
-if(state)solverCachePut(k,cached);
+if(state)solverCachePut(_solverResultCache,k,cached);
 return state;
 }
 function cacheFleeVerdictResult(task,opt,result,key=solverResultCacheKey(task,opt)){
@@ -2031,7 +2039,7 @@ const request={render:tasks[i],options:opt,stages:result.blockStages,idBase:i*ID
 elementId:elementIds[i],descId:m&&m.descId,killAllDesc:m&&m.killAllDesc,
 completeFlee:m&&m.pattern?complete.bind(null,i):null};
 window._solverBuckets[bucketId]={blocked:true,request};
-return settle(i,{html:SOLVER_BLOCK_PROMPT_HTML.replace(/\$bucket/g,bucketId).replace('$label',L17),flee:false,needsBlockFallback:true});
+return settle(i,{html:solverBlockPromptHTML(bucketId),flee:false,needsBlockFallback:true});
 }
 if(verdict===false&&m&&m.pattern){
 const replacingBlockPrompt=results[i]&&results[i].needsBlockFallback;
@@ -2048,7 +2056,7 @@ if(row)row.remove();
 if(!replacingBlockPrompt)done();
 return;
 }
-const html=verdict===false?solverFleeHTML():verdict==='limit'?'<div style="font-size:9px;margin-left:16px;color:#fa0;">'+SOLVER_LIMIT_LABEL+'</div>':verdict===null?'<div style="font-size:9px;margin-left:16px;color:#fa0;">'+SOLVER_UNKNOWN_LABEL+'</div>':result&&result.html!==undefined?result.html:'';
+const html=verdict===false?solverFleeHTML():verdict==='limit'||verdict===null?'<div style="font-size:9px;margin-left:16px;color:#fa0;">'+(verdict?SOLVER_LIMIT_LABEL:SOLVER_UNKNOWN_LABEL)+'</div>':result&&result.html!==undefined?result.html:'';
 if(verdict==='fallback'&&m&&m.killAllDesc){const descEl=byId(m.descId);if(descEl)descEl.innerHTML=m.killAllDesc;m.desc=m.killAllDesc;}
 settle(i,{html,flee:false});
 };

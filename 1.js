@@ -17,6 +17,7 @@ const A11=T('"Only Monster" cannot be paired with ONLY (1-enemy) / No-enemy / 15
 const A12=T('Multibug search does not support Bug Terrain conditions.','Multibug 搜尋不支援 Bug地形。','マルチバグ検索はネタ地形に対応しておりません。')
 const A14=T('Fastest Map Search requires at least one of: Depth, Lv, Sp.Floor (ElistOfs), ONLY Monster, Location, or Boss.','最短地圖搜尋需至少填寫以下其中一項：樓層深度、Lv、特殊樓層 (ElistOfs)、指定 ONLY 怪物、位置、Boss。','最短地図検索では、深さ・Lv・特殊フロア (ElistOfs)・オンリーモンスター・場所・ボス のうち、少なくとも 1 つの入力が必要です。')
 const A15=T('This is a Fastest / Slowest search mode. Please press the main "Search" button to run it.','這是「最短／最長」搜尋模式，請按主搜尋鈕「Search」執行。','これは「最短／最長」検索モードです。メインの「Search」ボタンで実行してください。')
+const A17=T('Zoom count and Deftness must be 0 or more.','魯拉次數與靈巧不得小於 0。','ルーラ回数ときようさは0以上で入力してください。');
 const A16=T('Fastest Floor requires Sp.Floor (ElistOfs), ONLY Monster, or Depth as the cutoff floor.','最短樓層需以 特殊樓層 (ElistOfs)／指定 ONLY 怪物／樓層深度 其中之一作為截止樓層。','最短フロアでは、特殊フロア (ElistOfs)／オンリーモンスター／深さ のいずれかを到達フロアとして指定してください。')
 const B01=T('Progress:','搜尋進度:','Progress:');
 const B02=T('Rank','掃描 Rank','Rank');
