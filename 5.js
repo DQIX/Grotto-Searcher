@@ -57,12 +57,10 @@ _solverNeedsKillAll:null
 });
 _solverSearchIncomplete=false;
 _solverSearchLimited=false;
-_solverRenderDepth=0;
 _solverGoldState=null;
 _solverVerdictMode=!!m.verdict;
 _solverResume=null;
 solverProof=m.proveKey?{base:m.proveKey,parallelOnly:m.parallelOnly,width:m.proveWidth||2,need:[],wanted:new Set(),inbox:new Map(),learned:[]}:null;
-solverProofChain=0;
 }
 const _solverResumeStore=new Map(),solverProofRuns=new Map(),solverProveStores=new Map();
 let solverShardSpec;
@@ -78,7 +76,7 @@ let k=st.keys.get(t.key);
 const n=t.hist.length,same=k&&k.hist.every((tag,i)=>i>=n||tag===t.hist[i]);
 if(same&&k.hist[n]===t.tag)return Object.assign({id:t.id,learned:[]},k.res[n]);
 if(!same||k.hist.length>n){
-st.ctx._offProofs.delete(t.key);st.keys.set(t.key,k={e:{combo:k?k.e.combo:t.combo,offKey:t.key},hist:[],res:[],gold:Object.assign({gold:false},st.shared),fin:{}});}
+st.ctx._offProofs.delete(t.key);st.keys.set(t.key,k={e:{combo:k?k.e.combo:t.combo,offKey:t.key},hist:[],res:[],gold:Object.assign({gold:false,mode:st.ctx.mode},st.shared),fin:{}});}
 const run=tag=>{const[kind,g,b,o,x]=tag.split('|'),H=k.gold;_solverGoldState=H;if(g!=='0'&&!H.gold){H.below=g==='B';solverNoteGold('gold');}
 const was=H.gold;
 H.below=b==='1';H.orange=o==='1';H.maybeOrange=false;
@@ -90,7 +88,7 @@ const work=st.ctx._offProofs.get(t.key),found=x==='o'?work.orange:work.gold,fin=
 finalizeSolverConditionProof(fin,st.ctx._offTargets,st.ctx.hexId,st.ctx.bat,kind==='O');
 return done({proof:fin.conditionProof,cleared:!fin.conditionState,...solverSearchFlags()});
 }
-solverOffProve(st.ctx,k.e,x?new Set(x.split('').map(c=>c==='1')):undefined);
+solverOffProve(st.ctx,k.e,!!x);
 const work=st.ctx._offProofs.get(t.key),pack=f=>f&&{combo:f.combo,proof:f.proof,kills:f.kills?[...f.kills]:[]};
 return done({gold:pack(work.gold),orange:pack(work.orange),below:!!work.below,trials:work.trials.length,noted:H.gold&&!was,maybeOrange:!!H.maybeOrange,...solverSearchFlags()});
 };
@@ -111,7 +109,6 @@ let html;
 if(kept){
 _solverResumeStore.delete(m.resume);
 _solverGoldState=kept.gold;
-_solverRenderDepth=kept.depth;
 [_solverSearchIncomplete,_solverSearchLimited]=kept.flags;
 _solverDmgCache=kept.cache;solverApplyBuildContext(kept.build);
 Object.assign(window,{_solverFallback:kept.fallback,_solverSolvable:live?kept.solvable:true,_solverNeedsKillAll:m.round2&&!live?null:kept.needsKillAll});
@@ -122,13 +119,13 @@ solverSearchFlags(m.prebuiltKillAll);
 }
 else if(m.deferKillAll&&m.prebuiltKmc)kept.options._prebuiltKmc=m.prebuiltKmc;
 else kept.options._deferKillAll=false;}
-try{html=kept.finish();if(live&&html===null){if(_solverResume&&_solverResume.stop&&!_solverResume.stop.late)window._solverFallback=_solverResume.allFallback;html='';}}
+try{html=kept.finish()||'';}
 catch(e){html=solverRenderFailed(e);}
-finally{_solverRenderDepth=0;_solverGoldState=null;}
+finally{_solverGoldState=null;}
 }else html=renderSolverResult(m.render.bat,m.render.monGroups,m.render.monId,m.render.mapDeft,m.render.canRound2,!!m.forceKillAll,
-m.prebuiltKmc||null,m.prebuiltKillAll||null,!!m.deferKillAll,!!m.incomplete,!!m.limited,null,m.render.metal);
+m.prebuiltKmc||null,m.prebuiltKillAll||null,!!m.deferKillAll,!!m.incomplete,!!m.limited,m.render.metal);
 const stopped=_solverResume,key=m.resumeKey||'r2#'+m.solveId;_solverResume=null;
-if(solverProof&&solverProof.need.length){solverProof.live=stopped&&!stopped.chain?stopped:null;return{type:'solveDone',needsProofs:solverProof.need,learned:solverProof.learned};}
+if(solverProof&&solverProof.need.length){solverProof.live=stopped;return{type:'solveDone',needsProofs:solverProof.need,learned:solverProof.learned};}
 if(stopped){
 _solverResumeStore.set(key,Object.assign(stopped,{proveKey:m.proveKey}));
 while(_solverResumeStore.size>32){const[old,gone]=_solverResumeStore.entries().next().value;_solverResumeStore.delete(old);if(gone.proveKey)solverProofRuns.delete(gone.proveKey);}
