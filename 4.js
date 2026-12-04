@@ -988,7 +988,7 @@ out.innerHTML=html;
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dwInit);
 else setTimeout(dwInit,0);
-function exportSearchResults(){
+function exportSearchResults(convert){
 try{
 const items=document.querySelectorAll('#searchGrid .search-result-item');
 if(items.length===0){
@@ -1043,13 +1043,14 @@ if(itemName)resultText=`${getDispItem(itemName)} ${resultText}`;
 txtContent+=`${rank},${seed},${resultText}${item.dataset.hasD==="true"?",D":""}\n`;
 });
 flushSeedRows();
-const blob=new Blob([txtContent],{type:'text/plain;charset=utf-8'});
+const[content,type,ext]=convert?convert(txtContent):[txtContent,'text/plain','txt'];
+const blob=new Blob([content],{type:type+';charset=utf-8'});
 const url=URL.createObjectURL(blob);
 const a=document.createElement('a');
 a.href=url;
 const legacyIOS=/iP(?:hone|ad|od).*OS 12[_\.]/.test(navigator.userAgent);
 if(legacyIOS||!('download'in a)){a.target='_blank';a.rel='noopener';}
-else a.download=`DQ9_Search_Results_${new Date().getTime()}.txt`;
+else a.download=`DQ9_Search_Results_${new Date().getTime()}.${ext}`;
 document.body.appendChild(a);
 a.click();
 document.body.removeChild(a);
@@ -1059,6 +1060,42 @@ alert(A07+error.message);
 console.error("匯出錯誤詳細資訊：",error);
 }
 }
+function searchResultsCSV(txt){
+const rows=[['Rank','Seed',G06,T('BQ','BQ','Base値'),T('Map Name','地圖名','地図名'),'Lv','Boss','SMR',G10,C02,...'SABCDEFGHI',T('ElistOfs Status','ElistOfs狀態','ElistOfs状態')].join(',')];
+const cell=v=>(v=''+v,/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v);
+for(const line of txt.split('\n').slice(1)){
+const[rStr,seedHex]=line.split(','),info=[];
+if(!seedHex)continue;
+let locs=[['','']];
+if(RANKS[rStr]){
+const e=new GrottoDetail();
+e.MapSeed=parseInt(seedHex,16);
+e.MapRank=parseInt(rStr,16);
+e.calculateDetail();
+const box=e.getMapBoxCounts().counts,elist=[],{outputOrder,seenLocations}=calcLocations(e.MapSeed,rStr);
+for(let f=0;f<e.floorCount;f++){
+const{state}=getFloorElistInfo(e,f);
+if(state)elist.push(`B${f+1}F: ${state}`);
+}
+if(outputOrder.length)locs=outputOrder.map(o=>[hex2(o.location),o.timer===QUEST015?'Quest':formatRanges([...seenLocations[o.location]])]);
+info.push(dispName(e).replace(/ ?Lv\.?\d+$/,''),e._details[4],dispBoss(e),e.monsterRank,e.floorCount,ENV_OPTS[e._details[3]-1]);
+for(let r=10;r>=1;r--)info.push(box[r]);
+info.push(elist.join(' / '));
+}else while(info.length<17)info.push('');
+for(const loc of locs)rows.push([rStr,seedHex,...loc].map(v=>v&&`="${v}"`).concat(info).map(cell).join(','));
+}
+return['\uFEFF'+rows.join('\n')+'\n','text/csv','csv'];
+}
+window.addEventListener('DOMContentLoaded',()=>{
+const txt=byId('btnExport'),csv=txt.cloneNode(),pair=document.createElement('span');
+csv.removeAttribute('id');
+csv.removeAttribute('data-i18n');
+csv.setAttribute('onclick','exportSearchResults(searchResultsCSV)');
+csv.textContent='CSV';
+pair.className='cb-pair';
+txt.before(pair);
+pair.append(txt,csv);
+});
 window.addEventListener('DOMContentLoaded',()=>{
 const{userAgent,platform,maxTouchPoints}=navigator;
 const appleTouch=/iPhone|iPad|iPod/.test(userAgent)||(platform==='MacIntel'&&maxTouchPoints>1);
