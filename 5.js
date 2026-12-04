@@ -76,7 +76,7 @@ let k=st.keys.get(t.key);
 const n=t.hist.length,same=k&&k.hist.every((tag,i)=>i>=n||tag===t.hist[i]);
 if(same&&k.hist[n]===t.tag)return Object.assign({id:t.id,learned:[]},k.res[n]);
 if(!same||k.hist.length>n){
-st.ctx._offProofs.delete(t.key);st.keys.set(t.key,k={e:{combo:k?k.e.combo:t.combo,offKey:t.key},hist:[],res:[],gold:Object.assign({gold:false,mode:st.ctx.mode},st.shared),fin:{}});}
+st.ctx._offProofs.delete(t.key);st.keys.set(t.key,k={e:{combo:k?k.e.combo:t.combo,offKey:t.key},hist:[],res:[],gold:Object.assign({gold:false,mode:st.ctx.mode},st.shared),fin:new Map()});}
 const run=tag=>{const[kind,g,b,o,x]=tag.split('|'),H=k.gold;_solverGoldState=H;if(g!=='0'&&!H.gold){H.below=g==='B';solverNoteGold('gold');}
 const was=H.gold;
 H.below=b==='1';H.orange=o==='1';H.maybeOrange=false;
@@ -84,7 +84,7 @@ _solverSearchIncomplete=false;_solverSearchLimited=false;raceMulKills=null;
 k.hist.push(tag);
 const done=r=>k.res[k.hist.length-1]=r;
 if(kind!=='P'){
-const work=st.ctx._offProofs.get(t.key),found=x==='o'?work.orange:work.gold,fin=k.fin[x]||(k.fin[x]={combo:found.combo,conditionState:found.state});
+const work=st.ctx._offProofs.get(t.key),found=x==='o'?work.orange:work.gold,fin=k.fin.get(x)||k.fin.set(x,{combo:found.combo,conditionState:found.state}).get(x);
 finalizeSolverConditionProof(fin,st.ctx._offTargets,st.ctx.hexId,st.ctx.bat,kind==='O');
 return done({proof:fin.conditionProof,cleared:!fin.conditionState,...solverSearchFlags()});
 }
