@@ -1,6 +1,6 @@
 # DQ9 Grotto Searcher
 
-A powerful Grotto search tool created by using Claude and Gemini.
+A powerful Grotto search tool created by using Claude, Gemini and ChatGPT.
 
 Based on reverse-engineered database, dq9tmap101.exe's ElistOfs logic, and some edge cases fixed by TKG and Claude.
 
@@ -27,14 +27,14 @@ Ultimate search
 - Fastest Floor Search (from entrance to Specified/Bugged floor)
 - Wandering Monster bugged floor status (ElistOfs)
 - Single monster floor (Only Monsters)
-- 4-player Multiplay Bug (Multibug) - (New!) Fastest Floor Search supports it!
+- 4-player Multiplay Bug (Multibug) - Fastest Floor Search also supports it
 - CPU Benchmark (💻)
 
 Chest Timer related search
 - Quickload B3/B4/B9 same item x2 (QL)
 - Quickload + 3rd Chest same item (Combo)
 - 3rd Chest same item x2 (3rd)
-- (New!) Dropdown List: PPAP(5s,9s) & Fastest Chest-map Search (D/5D/9D) support
+- Dropdown List: PPAP(5s,9s) & Fastest Chest-map Search (D/5D/9D) support
 - Free Search (up to 3 chests)
 - Chest Timer Marathon Tool (supports both Japanese and English)
 
