@@ -1244,11 +1244,10 @@ return ret;
 fastest:(searchEngine,seed,rStr,targetRankKey,job)=>{
 const conds=job.conds;
 const params=job.params;
-const benchmarkMode=!!params.benchmarkMode;
 const _fastMode=params.fastestMode;
 searchEngine.calculateDetail(true);
 if(_fastMode!=='maxtile'&&!checkUltimateCondsMatch(searchEngine,seed,targetRankKey,conds,job.searchFilterLoc))return null;
-if(!benchmarkMode&&_fastMode==='map'&&!params.slowest&&searchEngine._details[0]===12&&parseInt(conds.boss)!==12)return null;
+if(_fastMode==='map'&&!params.slowest&&searchEngine._details[0]===12&&parseInt(conds.boss)!==12)return null;
 if(_fastMode!=='maxtile'&&!checkOnlyMonPossible(searchEngine,conds))return null;
 searchEngine.createDungeonDetail();
 if(_fastMode==='maxtile'){
@@ -1278,7 +1277,7 @@ const anomResult=checkAnomalies(searchEngine,conds);
 if(!anomResult.match)return null;
 let jumpToFloor=matchJumpFloor(elistResult,anomResult);
 let upToFloor=-1;
-if(!benchmarkMode&&_fastMode!=='map'){
+if(_fastMode!=='map'){
 if((conds.elist||conds.onlyMon)&&elistResult.jumpToFloor!==-1){
 upToFloor=elistResult.jumpToFloor;
 }else if(_fastMode==='floor'&&conds.depth2){
@@ -1288,7 +1287,7 @@ upToFloor=_d2;
 if(jumpToFloor===-1)jumpToFloor=_d2-1;
 }
 }
-const fastestRes=benchmarkMode?buildFastestMapHtml(searchEngine,false,-1):buildFastestMapHtml(searchEngine,!params.showFloors,upToFloor);
+const fastestRes=buildFastestMapHtml(searchEngine,!params.showFloors,upToFloor);
 if(fastestRes===null)return null;
 const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,boxHtml,specialHitDetails:elistResult.specialHitDetails,anomalyDetails:anomResult.anomalyDetails,mid:fastestRes.html});
 return{seed,rStr,html,hasD:elistResult.hasMatchedD,jumpFloor:jumpToFloor,sortCost:fastestRes.cost,fc:searchEngine.floorCount};

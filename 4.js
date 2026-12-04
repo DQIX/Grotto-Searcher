@@ -508,7 +508,6 @@ updateFSItems(i);
 }
 initFreeSearchUI();
 initATDetailUI();
-initCPUBenchmark();
 const urlParams=new URLSearchParams(window.location.search);
 const urlId=urlParams.get('id');
 if(urlId&&/^[0-9A-Fa-f]{6}$/.test(urlId)){
@@ -548,31 +547,32 @@ b.onclick=onclick;
 h4.insertBefore(b,before||null);
 return true;
 }
-function initCPUBenchmark(){addHelpBtn('💻','CPU Benchmark','--hb-bd:#088;font-size:11px;',startCPUBenchmark,'cpuBenchBtn');}
+(function initCPUBenchmark(){
+if(document.readyState==='loading'){window.addEventListener('DOMContentLoaded',initCPUBenchmark,{once:true});return;}
+addHelpBtn('💻','CPU Benchmark','--hb-bd:#088;font-size:11px;',startCPUBenchmark,'cpuBenchBtn');
 function startCPUBenchmark(){
 if(isSearching){requestSearchCancel();return;}
 const t0=performance.now();
-const conds=getUltimateConds(true);
-executeSharedSearch({
-conds,
-seedRange:{startSeed:0,endSeed:0x7FFF},
-btnId:'cpuBenchBtn',
-btnText:'💻',
-stopText:'🛑',
-emptyRankMsg:B07,
-searchFilterLoc:true,
-validateConds:()=>true,
-renderCap:0,
-filterRanks:()=>MAP_RANK,
+isSearching=true;searchCancel=false;
+const restore=setStopButton(byId('cpuBenchBtn'),'🛑'),{progressSpan}=initSearchResultArea();
+let hits=0;
+runSearchJob({
+kind:'scan',
 processor:'fastest',
-params:{searchOnlyWithD:false,benchmarkMode:true},
-onDoneExtra:(d)=>{
-const elapsed=((performance.now()-t0)/1000).toFixed(2);
-const sp=byId('searchProgress');
-if(sp)sp.textContent=searchDoneMsg(d.hits)+' ⏱ '+elapsed+'s';
-},
+params:{searchOnlyWithD:false,fastestMode:'map',showFloors:true,slowest:true},
+conds:JSON.parse(JSON.stringify(getUltimateConds()),(k,v)=>typeof v==='string'?'':typeof v==='number'?0:typeof v==='boolean'?false:v),
+searchFilterLoc:true,
+ranks:MAP_RANK,
+startSeed:0,endSeed:0x7FFF,
+lang:DISPLAY_LANG,
+discard:true,
+},{
+onProgress:p=>{hits=p.hits;progressSpan.textContent=searchProgressMsg(p,'map');},
+onDone:d=>{restoreSearchUI(restore);progressSpan.textContent=searchDoneMsg(d.hits)+' ⏱ '+((performance.now()-t0)/1000).toFixed(2)+'s';},
+onError:msg=>handleSearchError('搜尋過程發生錯誤：',msg,restore,progressSpan,hits),
 });
 }
+})();
 const MRT_PREVIEW_ROWS=30;
 const MRT_HL={};
 MRT_HL['Sainted soma']={bg:'#FFC90E',fg:'#000'};

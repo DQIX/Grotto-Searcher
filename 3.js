@@ -699,8 +699,8 @@ seedMin:'cond_seed_min',seedMax:'cond_seed_max',elist:'cond_elist',
 onlyMon:'cond_only_mon',anomaly:'cond_anomaly'
 };
 const BOX_RANK_CHARS=Array.from({length:10},(_,i)=>CHEST_RANK[i+1]);
-function getUltimateConds(blank){
-const getV=(id)=>{const el=!blank&&byId(id);return el?el.value.trim():"";};
+function getUltimateConds(){
+const getV=(id)=>{const el=byId(id);return el?el.value.trim():"";};
 const reqBox={};
 BOX_RANK_CHARS.forEach((ch,i)=>{reqBox[i+1]=parseInt(getV('cond_box_'+ch),10)||0;});
 const conds={};
@@ -820,13 +820,13 @@ function executeSharedSearch(config){
 if(isSearching){requestSearchCancel();return;}
 const conds=config.conds||getUltimateConds();
 if(config.condsTransform)config.condsTransform(conds);
-const searchFilterLoc=config.searchFilterLoc!==undefined?config.searchFilterLoc:readSearchFilterLoc();
+const searchFilterLoc=readSearchFilterLoc();
 if(!getLocationBQFilters(conds).valid){
 showConditionConflictResult();
 return;
 }
 if(config.validateConds&&!config.validateConds(conds,searchFilterLoc)){return;}
-const rangeData=config.seedRange||getValidatedSeedRange();
+const rangeData=getValidatedSeedRange();
 if(!rangeData)return;
 let{startSeed,endSeed}=rangeData;
 endSeed=Math.min(endSeed,seedCapForConds(conds));
@@ -845,7 +845,6 @@ restoreBtn();
 return;
 }
 let hitCount=0;
-let renderedCount=0;
 const bySeed=!!config.bySeed;
 let seedCard=null,seedCount=0;
 const sortTopN=config.sortTopN;
@@ -871,13 +870,12 @@ ranks:ranksToSearch,
 startSeed,endSeed,
 lang:DISPLAY_LANG,
 bySeed,
-discard:config.renderCap===0&&sortBucket===null&&!dedupBySeed&&!bySeed,
 };
 runSearchJob(job,{
 unordered:(sortBucket!==null)||dedupBySeed,
 onProgress:(p)=>{
 hitCount=p.hits;
-progressSpan.textContent=searchProgressMsg(p,jobParams.benchmarkMode?'map':config.processor);
+progressSpan.textContent=searchProgressMsg(p,config.processor);
 },
 onBatch:(items)=>{
 if(dedupMap){
@@ -906,12 +904,9 @@ addSeedCardRank(seedCard,it);
 if(fragment.childNodes.length>0)grid.appendChild(fragment);
 return;
 }
-if(config.renderCap!==undefined&&renderedCount>=config.renderCap)return;
 const fragment=document.createDocumentFragment();
 for(const it of items){
-if(config.renderCap!==undefined&&renderedCount>=config.renderCap)break;
 fragment.appendChild(materializeResultItem(it));
-renderedCount++;
 }
 if(fragment.childNodes.length>0)grid.appendChild(fragment);
 },
@@ -959,7 +954,6 @@ progressSpan.textContent=doneTxt;
 }else{
 progressSpan.textContent=searchDoneMsg(hitCount)+(bySeed&&seedCount!==hitCount?' · '+seedCount:'');
 }
-if(config.onDoneExtra)config.onDoneExtra(d);
 },
 onError:(msg)=>{
 handleSearchError("搜尋過程發生錯誤：",msg,restoreBtn,progressSpan,hitCount);
