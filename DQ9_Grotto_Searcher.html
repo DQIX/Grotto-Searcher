@@ -37,7 +37,7 @@
 <label for="mrt_inRank">Rank</label>
 <select id="mrt_inRank" onchange="mrtInputChange()"></select>
 <label for="mrt_inSeed">Seed</label>
-<input id="mrt_inSeed" value="263C" maxlength="4" inputmode="text" oninput="debouncedMrtInput()">
+<input id="mrt_inSeed" data-hex value="263C" maxlength="4" inputmode="text" oninput="debouncedMrtInput()">
 <select id="mrt_presets" class="mrt-presets" onchange="mrtApplyPreset()">
 <option value="">— Presets —</option>
 <option value="DD,263C">【あら風73】あらぶる風の巣Lv73（DD 263C）</option>
@@ -85,7 +85,7 @@
 <div class="modal-body" style="padding:12px;overflow-y:auto;max-height:85vh;">
 <div class="si-section">
 <div class="si-grid">
-<div class="si-field"><label for="si_seed">Seed</label><input type="text" id="si_seed" value="7340" maxlength="4" style="width:65px;text-transform:uppercase;" oninput="debUpdATDetail()"></div>
+<div class="si-field"><label for="si_seed">Seed</label><input type="text" id="si_seed" data-hex value="7340" maxlength="4" style="width:65px;text-transform:uppercase;" oninput="debUpdATDetail()"></div>
 <div class="si-field"><label for="si_env" data-i18n="C02"></label><select id="si_env" style="width:65px;" onchange="debUpdATDetail()"><option value="1"></option><option value="2" selected></option><option value="3"></option><option value="4"></option><option value="5"></option></select></div>
 <div class="si-field"><label for="si_mr" data-i18n="G09"></label><select id="si_mr" onchange="debUpdATDetail()"></select></div>
 <div class="si-field"><label for="si_deft" data-i18n="G18"></label><input type="number" id="si_deft" value=910 min=1 max=999 style="width:60px;" oninput="debUpdATDetail()"></div>
@@ -2778,7 +2778,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div><label for="cond_locale" data-i18n="G05"></label><select id="cond_locale"><option value="">------</option></select></div>
 <div style="display:flex;gap:6px;">
 <div style="flex:1;"><label for="cond_lv">Lv</label><input type="number" id="cond_lv" min="1" max="99" placeholder="99" style="width:100%;"></div>
-<div style="flex:1;"><label for="cond_location" data-i18n="G06"></label><input type="text" id="cond_location" maxlength="2" placeholder="96" onchange="validateHex('cond_location',0x01,0x96,0,A09)" style="width:100%;text-transform:uppercase;"></div>
+<div style="flex:1;"><label for="cond_location" data-i18n="G06"></label><input type="text" id="cond_location" data-hex maxlength="2" placeholder="96" onchange="validateHex('cond_location',0x01,0x96,0,A09)" style="width:100%;text-transform:uppercase;"></div>
 </div>
 <div><label for="cond_bq_count" data-i18n="GBQ"></label><select id="cond_bq_count" style="width:40px;flex-shrink:0;padding:0 1px;display:inline-block;vertical-align:top;margin-right:3px;" onchange="var b=document.getElementById('cond_bq');if(this.value){b.value='';b.disabled=true;b.style.opacity='0.4';}else{b.disabled=false;b.style.opacity='1';}"><option value="">---</option><option value="1">1</option><option value="1p">1'</option><option value="D">D</option><option value="Dp">D'</option></select><input type="number" id="cond_bq" min="2" max="248" placeholder="248" style="display:inline-block;vertical-align:top;width:calc(100% - 46px);"></div>
 <div><label for="cond_env" data-i18n="C02"></label><select id="cond_env"><option value="">------</option></select></div>
@@ -2788,7 +2788,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </div>
 <div><label for="cond_boss">BOSS</label><select id="cond_boss"><option value="">------</option></select></div>
 <div><label for="cond_seed_min" data-i18n="G14"></label>
-<div style="display:flex;align-items:center;gap:2px;"><input type="text" id="cond_seed_min" maxlength="4" placeholder="0000" onchange="validateHex('cond_seed_min',0x0000,0x7FFF,4,A10)" style="flex:1;text-align:center;font-family:monospace;text-transform:uppercase;"><span style="color:#aaa;font-size:10px;flex-shrink:0;">-</span><input type="text" id="cond_seed_max" maxlength="4" placeholder="7FFF" onchange="validateHex('cond_seed_max',0x0000,0x7FFF,4,A10)" style="flex:1;text-align:center;font-family:monospace;text-transform:uppercase;"></div>
+<div style="display:flex;align-items:center;gap:2px;"><input type="text" id="cond_seed_min" data-hex maxlength="4" placeholder="0000" onchange="validateHex('cond_seed_min',0x0000,0x7FFF,4,A10)" style="flex:1;text-align:center;font-family:monospace;text-transform:uppercase;"><span style="color:#aaa;font-size:10px;flex-shrink:0;">-</span><input type="text" id="cond_seed_max" data-hex maxlength="4" placeholder="7FFF" onchange="validateHex('cond_seed_max',0x0000,0x7FFF,4,A10)" style="flex:1;text-align:center;font-family:monospace;text-transform:uppercase;"></div>
 </div>
 <div><label for="cond_anomaly" style="color:#fc4;" data-i18n="G11"></label><select id="cond_anomaly" style="color:#fc4;border-color:#ca4;"><option value="">------</option></select></div>
 <div><label for="cond_elist" style="color:#f88;" data-i18n="G12"></label><select id="cond_elist" style="color:#fcf;border-color:#c44;">
@@ -2950,7 +2950,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <label for="rank" style="color:#aaa;font-size:13px;font-weight:bold;">Rank</label>
 <select id="rank" style="background:#000;color:#0f0;border:1px solid #555;padding:4px;font-size:14px;width:65px;"></select>
 <label for="seed" style="color:#aaa;font-size:13px;font-weight:bold;margin-left:4px;">Seed</label>
-<input type="text" id="seed" value="263C" maxlength="4" placeholder="Hex" style="text-transform:uppercase;font-family:monospace;font-size:14px;width:60px;text-align:center;background:#000;color:#0f0;border:1px solid #555;padding:4px;">
+<input type="text" id="seed" data-hex value="263C" maxlength="4" placeholder="Hex" style="text-transform:uppercase;font-family:monospace;font-size:14px;width:60px;text-align:center;background:#000;color:#0f0;border:1px solid #555;padding:4px;">
 <button class="go" onclick="calculate()" style="background:linear-gradient(135deg,#0ff,#08a);color:#000;border:none;padding:6px 16px;font-size:13px;font-weight:bold;border-radius:4px;cursor:pointer;margin-left:8px;">Go</button>
 </div>
 </div>

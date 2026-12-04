@@ -552,7 +552,10 @@ function initCPUBenchmark(){addHelpBtn('💻','CPU Benchmark','--hb-bd:#088;font
 function startCPUBenchmark(){
 if(isSearching){requestSearchCancel();return;}
 const t0=performance.now();
+const conds=getUltimateConds(true);
 executeSharedSearch({
+conds,
+seedRange:{startSeed:0,endSeed:0x7FFF},
 btnId:'cpuBenchBtn',
 btnText:'💻',
 stopText:'🛑',
@@ -560,7 +563,7 @@ emptyRankMsg:B07,
 searchFilterLoc:true,
 validateConds:()=>true,
 renderCap:0,
-filterRanks:(ranksToSearch,conds)=>sharedRankFilter(ranksToSearch,conds,false),
+filterRanks:()=>MAP_RANK,
 processor:'fastest',
 params:{searchOnlyWithD:false,benchmarkMode:true},
 onDoneExtra:(d)=>{
@@ -1060,7 +1063,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 const{userAgent,platform,maxTouchPoints}=navigator;
 const appleTouch=/iPhone|iPad|iPod/.test(userAgent)||(platform==='MacIntel'&&maxTouchPoints>1);
 if(!appleTouch&&!/Android/.test(userAgent))return;
-const fields='input[type="number"],#seed,#si_seed,#mrt_inSeed,#fq_seed,#fq_fq,#cond_location,#cond_seed_min,#cond_seed_max,input[id^="dw_seed_"]';
+const fields='input[type="number"],input[data-hex],input[id^="dw_seed_"]';
 const keypadFields=new Set();
 for(const field of document.querySelectorAll(fields)){
 if(field.readOnly)continue;
@@ -1071,6 +1074,7 @@ keypadFields.add(field);
 const keypadFreePercent=37.5;
 const style=document.createElement('style');
 style.textContent=`
+html{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 ${fields}{touch-action:manipulation}
 #mobileKeypad{position:fixed;z-index:10002;transform:translate(-50%,-100%);max-width:324px;height:308px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));grid-gap:4px;padding:7px;background:#111128;border:1px solid #4a4a8a;border-radius:8px;box-shadow:0 4px 16px #0009;touch-action:manipulation}
 #mobileKeypad[hidden],#mobileKeypad[data-mode="number"] [data-hex]{display:none}
@@ -1098,34 +1102,51 @@ const enterName=T('Enter','確認','確定');
 const viewport=window.visualViewport;
 const root=document.documentElement;
 let input=null,modal=null,initialValue='',keypadEdited=false,replaceNumber=false;
-const placeKeypad=event=>{
+let modalScroller=null,modalScrollTop=0,landscape,resizeFrame=0,revealField=false;
+const placeKeypad=(panning=false)=>{
 if(!input)return;
 const width=viewport?viewport.width:innerWidth;
 const height=viewport?viewport.height:innerHeight;
 const left=viewport?viewport.offsetLeft:0;
 const top=viewport?viewport.offsetTop:0;
-const panning=event&&event.type==='scroll';
 keypad.style.left=(left+width/2)+'px';
 keypad.style.top=(top+height-8)+'px';
 keypad.style.width=(width-16)+'px';
 keypad.style.maxHeight=(height*(1-keypadFreePercent/100))+'px';
-if(!root.dataset.keypad||(panning&&!modal))return;
+if(root.dataset.keypad&&(modal||!panning)){
 const bottom=keypad.getBoundingClientRect().top-8;
 if(modal){
 const rect=modal.getBoundingClientRect();
 const insets=[top-rect.top,rect.right-left-width,rect.bottom-bottom,left-rect.left];
 root.style.setProperty('--keypad-inset',insets.map(n=>Math.max(0,n)+'px').join(' '));
-if(!panning)input.scrollIntoView({block:'nearest',inline:'nearest'});
 }else{
 root.style.setProperty('--keypad-inset',Math.max(0,innerHeight-bottom)+'px');
 const overlap=input.getBoundingClientRect().bottom-bottom;
 if(overlap>0)window.scrollBy(0,Math.ceil(overlap));
 }
+}
+if(modal&&!panning){
+const nextLandscape=width>height;
+if(modalScroller&&landscape!==undefined&&landscape!==nextLandscape)modalScroller.scrollTop=modalScrollTop;
+landscape=nextLandscape;
+input.scrollIntoView({block:'nearest',inline:'nearest'});
+}
 };
-window.addEventListener('resize',placeKeypad);
+const scheduleKeypad=event=>{
+if(!input)return;
+if(event.type!=='scroll')revealField=true;
+if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{
+resizeFrame=0;
+const panning=!revealField;
+revealField=false;
+placeKeypad(panning);
+});
+};
+window.addEventListener('resize',scheduleKeypad);
+window.addEventListener('orientationchange',scheduleKeypad);
 if(viewport){
-viewport.addEventListener('resize',placeKeypad);
-viewport.addEventListener('scroll',placeKeypad);
+viewport.addEventListener('resize',scheduleKeypad);
+viewport.addEventListener('scroll',scheduleKeypad);
 }
 document.addEventListener('mousedown',event=>{
 const field=event.target;
@@ -1139,6 +1160,9 @@ if(field===input||!keypadFields.has(field))return;
 const nextModal=field.closest('.modal-overlay');
 if(modal&&modal!==nextModal)delete modal.dataset.keypad;
 modal=nextModal;
+modalScroller=modal&&(field.closest('.modal-lang-scroll,.modal-body')||modal.firstElementChild);
+modalScrollTop=modalScroller?modalScroller.scrollTop:0;
+landscape=undefined;
 if(modal)modal.dataset.keypad='';
 root.dataset.keypad=modal?'modal':'page';
 input=field;
@@ -1168,7 +1192,7 @@ keypad.hidden=true;
 requestAnimationFrame(()=>{
 if(input)return;
 if(modal)delete modal.dataset.keypad;
-modal=null;
+modal=modalScroller=null;
 delete root.dataset.keypad;
 root.style.removeProperty('--keypad-inset');
 });

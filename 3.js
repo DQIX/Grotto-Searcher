@@ -699,8 +699,8 @@ seedMin:'cond_seed_min',seedMax:'cond_seed_max',elist:'cond_elist',
 onlyMon:'cond_only_mon',anomaly:'cond_anomaly'
 };
 const BOX_RANK_CHARS=Array.from({length:10},(_,i)=>CHEST_RANK[i+1]);
-function getUltimateConds(){
-const getV=(id)=>{const el=byId(id);return el?el.value.trim():"";};
+function getUltimateConds(blank){
+const getV=(id)=>{const el=!blank&&byId(id);return el?el.value.trim():"";};
 const reqBox={};
 BOX_RANK_CHARS.forEach((ch,i)=>{reqBox[i+1]=parseInt(getV('cond_box_'+ch),10)||0;});
 const conds={};
@@ -826,7 +826,7 @@ showConditionConflictResult();
 return;
 }
 if(config.validateConds&&!config.validateConds(conds,searchFilterLoc)){return;}
-const rangeData=getValidatedSeedRange();
+const rangeData=config.seedRange||getValidatedSeedRange();
 if(!rangeData)return;
 let{startSeed,endSeed}=rangeData;
 endSeed=Math.min(endSeed,seedCapForConds(conds));
