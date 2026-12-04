@@ -1532,20 +1532,17 @@ threshold,pType,maxSteps,POPIndex,userDeft,searchFilterLoc,targetRankKey,startSe
 runAtResultSearch(job,grid,progressSpan,restoreBtn,
 "AT Pattern Search error:");
 }
+const GC=[[['#f44','#888'],['#FFAEC9','#888']],[['#4c4','#888'],['#fa0','#888']],[['#00A2E8','#888'],['#B5E61D','#888']]];
 function siBuildSeqHtml(seqArray){
-const GC=[[['#f44','#ccc'],['#c018a0','#ccc']],[['#4c4','#ccc'],['#fa0','#ccc']],[['#00A2E8','#ccc'],['#88f','#ccc']]];
-const BK=['','rgba(255,136,255,0.25)','rgba(34,177,76,0.25)','rgba(0,162,232,0.25)','rgba(255,170,0,0.25)'];
 let items=seqArray.map(item=>{
 let gi=item.gIdx!==undefined?item.gIdx:0;
 let ri=item.isR!==undefined?(item.isR?0:1):0;
 let cp=GC[gi]?(GC[gi][ri]||GC[0][0]):GC[0][0];
 let color=item.red?cp[0]:cp[1];
 let fw=item.red?'bold':'normal';
-let bg=BK[item.bk]||'';
-let bgStyle=bg?`background:${bg};padding:0 2px;border-radius:2px;`:'';
-return`<span style="color:${color};font-weight:${fw};${bgStyle}" title="${item.type}">${item.val}</span>`;
+return`<span style="color:${color};font-weight:${fw};" title="${item.type}">${item.val}</span>`;
 });
-return`<div style="margin-top:6px;font-size:11px;color:#aaa;line-height:1.6;">`+C24+`: [ ${items.join(', ')} ]</div>`;
+return`<div style="margin-top:6px;font-size:11px;color:#aaa;line-height:1.6;">`+C24+`: [ ${items.map((h,i)=>(i?seqArray[i-1].bk!==seqArray[i].bk?'<span style="display:inline-block;height:1.4em;border-left:1px dashed #aaa;margin:0 6px;vertical-align:middle;"></span>':', ':'')+h).join('')} ]</div>`;
 }
 function initATDetailUI(){
 initSolverStatInputs();
@@ -1639,7 +1636,8 @@ else if(!supSel1.value&&supPool.length)supSel1.value=supPool[0];
 if((supSel2.disabled=groupSize<=2))supSel2.value='';
 else if(!supSel2.value&&supPool.length)supSel2.value=supPool[0];
 }
-const{rare:rareRarity,norm:normRarity}=dropRarities([monId,supSel1.value||monId,supSel2.value||monId]);
+const dropHexes=[monId,supSel1.value||monId,supSel2.value||monId],{rare:rareRarity,norm:normRarity}=dropRarities(dropHexes);
+const dropHtml=dropHexes.slice(0,groupSize).map((hx,i)=>{const d=MONSTER_DB[hx]&&MONSTER_DB[hx].d,item=(k,r)=>`<span style="color:${GC[i][r][0]};">${getDispItem(typeof d[k]==='number'?TableR[d[k]][0]:d[k])} (1/${[rareRarity,normRarity][r][i]})</span>`;return`<div style="font-size:11px;color:#aaa;">${[G27,G28,G29][i]}: ${d?item(2,0)+' '+item(0,1):'?'}</div>`;}).join('');
 const mapDeft=calcDeftness(atN1_val);
 const atContext=battleATContext(N,mapDeft,userDeft);
 const{canRound2}=atContext;
@@ -1747,7 +1745,7 @@ const resBox=byId('si_at_results');
 resBox.innerHTML=`<div style="display:flex;justify-content:space-between;">
 <span>AT ${N}: <span class="si-highlight">${atN_val}</span> → ${monName}</span>
 <span style="font-size:11px;">${patternMsg}</span></div>
-<div>AT ${N+1}: <span style="color:#39C5BB;">${atN1_val}</span> ➔ `+G26+`: <span class="si-highlight">${mapDeft}</span></div>
+<div>AT ${N+1}: <span style="color:#39C5BB;">${atN1_val}</span> ➔ `+G26+`: <span class="si-highlight">${mapDeft}</span></div>${dropHtml}
 <div style="margin-top:5px;padding-top:5px;border-top:1px dashed #335;">${battleStr}</div>`;
 const targetBox=byId('si_target_results');
 targetBox.innerHTML=`<div>AT <span style="color:#fff;">${targetTotalStep}</span>: <span class="si-highlight" style="color:#f44;font-size:15px;">${atTarget_val}</span></div><div style="font-size:11px;margin-top:5px;color:#ccc;">`+C25+` (≤${DropThreshold}): ${passesATThreshold(atTarget_val,DropThreshold)?'✅ '+L46:'❌ '+L47}<br>`+C26+` (Lv${firstThiefLv} ≤${ThiefThreshold}): ${passesATThreshold(atTarget_val,ThiefThreshold)?'✅ '+L46:'❌ '+L47}</div>`;
