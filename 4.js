@@ -534,7 +534,7 @@ const target=document.elementFromPoint(e.clientX,e.clientY);
 if(!isModalDragging&&target&&allModalIds.includes(target.id)){target.style.display='none';}
 isModalDragging=false;
 });
-function addHelpBtn(text,title,css,onclick,id,before){
+function addHelpBtn(text,title,css,onclick,id){
 const h4=document.querySelector('#unified_search_panel h4');
 if(!h4)return false;
 const b=document.createElement('button');
@@ -544,7 +544,7 @@ b.title=title;
 b.className='help-btn';
 b.style.cssText=css;
 b.onclick=onclick;
-h4.insertBefore(b,before||null);
+h4.appendChild(b);
 return true;
 }
 (function initCPUBenchmark(){
@@ -1037,7 +1037,7 @@ if(rankMatch)rank=rankMatch[1].toUpperCase();
 let resultLines=lines.slice(1).filter(keepLine);
 let resultText=resultLines.join(" / ");
 if(/^(B3F|B4F|B9F|B10F)\s+(Solo|Party|一人旅|即開)/i.test(resultText)||/^B\d+F\s+[⑤⑨]\s*x/.test(resultText)){
-const itemName=item.closest('#searchGrid, #atSearchGrid').dataset.searchItem;
+const itemName=item.closest('#searchGrid').dataset.searchItem;
 if(itemName)resultText=`${getDispItem(itemName)} ${resultText}`;
 }
 txtContent+=`${rank},${seed},${resultText}${item.dataset.hasD==="true"?",D":""}\n`;

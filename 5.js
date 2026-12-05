@@ -23,7 +23,7 @@ const io={
 cancelled:()=>wkCancelled||c.gen!==wkGen,
 progress:(p)=>self.postMessage({type:'tick',gen:c.gen,chunkId:c.chunkId,
 frac:p.total>0?p.processed/p.total:1,rStr:p.rStr,seedHex:p.seedHex}),
-batch:(b)=>{for(const x of b)items.push(x);},
+batch:b=>{if(!job.discard)for(const x of b)items.push(x);},
 yield:()=>new Promise(r=>setTimeout(r,0)),
 };
 const extra={startSeed:c.startSeed,endSeed:c.endSeed};
@@ -37,12 +37,16 @@ const runner=getCoreSearchRunner(job.kind);
 const hits=runner?await runner(chunkJob,io):0;
 const aborted=io.cancelled();
 self.postMessage({type:'chunkDone',gen:c.gen,chunkId:c.chunkId,
-items:aborted||job.discard?[]:items,hits:aborted?0:hits,aborted});
+items:aborted?[]:items,hits:aborted?0:hits,aborted});
 }
+const _solverResumeStore=new Map(),solverProofRuns=new Map(),solverProveStores=new Map();
+let solverShardSpec;
 function setupSolverWorker(m){
+if(!('spec'in m))solverShardSpec=null;
 setDisplayLang(m.lang||'EN');
 self.window=self;
-const els=new Map(Object.entries(m.dom||{}).map(([id,on])=>[id,{checked:!!on}]));
+const els=new Map();
+for(const id of Object.keys(m.dom||{}))els.set(id,{checked:!!m.dom[id]});
 self.document={getElementById:id=>els.get(id)||null};
 const chars=m.chars;
 readCharStatsFromDom=()=>chars||[];
@@ -62,8 +66,6 @@ _solverVerdictMode=!!m.verdict;
 _solverResume=null;
 solverProof=m.proveKey?{base:m.proveKey,parallelOnly:m.parallelOnly,width:m.proveWidth||2,need:[],wanted:new Set(),inbox:new Map(),learned:[]}:null;
 }
-const _solverResumeStore=new Map(),solverProofRuns=new Map(),solverProveStores=new Map();
-let solverShardSpec;
 function solverProveTask(t,chars,cache){
 let st=solverProveStores.get(t.ctx);
 if(!st)st={ctx:Object.assign({},t.spec.ctx,{mon:MONSTER_DB[t.spec.ctx.hexId]||null,_offProofs:new Map(),mercyTrials:new Map(),shutLog:[]}),build:t.spec.build,cache:null,keys:new Map(),shared:Object.assign({simFields:new WeakMap(),damageOrders:new Map(),blockForms:new WeakMap()},t.spec.estimates?{estimates:solverEstimates()}:{})};
@@ -81,16 +83,17 @@ const run=tag=>{const[kind,g,b,o,x]=tag.split('|'),H=k.gold;_solverGoldState=H;i
 const was=H.gold;
 H.below=b==='1';H.orange=o==='1';H.maybeOrange=false;
 _solverSearchIncomplete=false;_solverSearchLimited=false;raceMulKills=null;
-k.hist.push(tag);
-const done=r=>k.res[k.hist.length-1]=r;
-if(kind!=='P'){
-const work=st.ctx._offProofs.get(t.key),found=x==='o'?work.orange:work.gold,fin=k.fin.get(x)||k.fin.set(x,{combo:found.combo,conditionState:found.state}).get(x);
-finalizeSolverConditionProof(fin,st.ctx._offTargets,st.ctx.hexId,st.ctx.bat,kind==='O');
-return done({proof:fin.conditionProof,cleared:!fin.conditionState,...solverSearchFlags()});
-}
+const step=k.hist.push(tag)-1;
+if(kind==='P'){
 solverOffProve(st.ctx,k.e,!!x);
 const work=st.ctx._offProofs.get(t.key),pack=f=>f&&{combo:f.combo,proof:f.proof,kills:f.kills?[...f.kills]:[]};
-return done({gold:pack(work.gold),orange:pack(work.orange),below:!!work.below,trials:work.trials.length,noted:H.gold&&!was,maybeOrange:!!H.maybeOrange,...solverSearchFlags()});
+return k.res[step]={gold:pack(work.gold),orange:pack(work.orange),below:!!work.below,trials:work.trials.length,noted:H.gold&&!was,maybeOrange:!!H.maybeOrange,...solverSearchFlags()};
+}
+const work=st.ctx._offProofs.get(t.key),found=x==='o'?work.orange:work.gold;
+let fin=k.fin.get(x);
+if(!fin){fin={combo:found.combo,conditionState:found.state};k.fin.set(x,fin);}
+finalizeSolverConditionProof(fin,st.ctx._offTargets,st.ctx.hexId,st.ctx.bat,kind==='O');
+return k.res[step]={proof:fin.conditionProof,cleared:!fin.conditionState,...solverSearchFlags()};
 };
 while(k.hist.length<t.hist.length)run(t.hist[k.hist.length]);
 const r=run(t.tag);
@@ -112,13 +115,15 @@ _solverGoldState=kept.gold;
 [_solverSearchIncomplete,_solverSearchLimited]=kept.flags;
 _solverDmgCache=kept.cache;solverApplyBuildContext(kept.build);
 Object.assign(window,{_solverFallback:kept.fallback,_solverSolvable:live?kept.solvable:true,_solverNeedsKillAll:m.round2&&!live?null:kept.needsKillAll});
-if(!live){if(!m.round2)kept.stop.on=false;
-else if(m.prebuiltKillAll){
-kept.options._prebuiltKillAll=m.prebuiltKillAll;
-solverSearchFlags(m.prebuiltKillAll);
+if(!live){
+if(!m.round2)kept.stop.on=false;
+else{
+const field=kept.needsKillAll.kind==='kmc'?'prebuiltKmc':'prebuiltKillAll';
+kept.options['_'+field]=m[field];
+kept.options._deferKillAll=!!m.deferKillAll;
+solverSearchFlags(m[field]);
 }
-else if(m.deferKillAll&&m.prebuiltKmc)kept.options._prebuiltKmc=m.prebuiltKmc;
-else kept.options._deferKillAll=false;}
+}
 try{html=kept.finish()||'';}
 catch(e){html=solverRenderFailed(e);}
 finally{_solverGoldState=null;}
@@ -130,24 +135,32 @@ if(stopped){
 _solverResumeStore.set(key,Object.assign(stopped,{proveKey:m.proveKey}));
 while(_solverResumeStore.size>32){const[old,gone]=_solverResumeStore.entries().next().value;_solverResumeStore.delete(old);if(gone.proveKey)solverProofRuns.delete(gone.proveKey);}
 }
-return({
+const nextStage=window._solverNeedsKillAll;
+return{
 type:'solveDone',
-solveId:m.solveId,html,...(stopped?{resumeKey:key,...(window._solverNeedsKillAll?{}:{verdictOnly:true})}:{}),
+html,...(stopped?{resumeKey:key,...(nextStage?{}:{verdictOnly:true})}:{}),
 comboMap:window._solverComboMap,buckets:window._solverBuckets,
-fallback:window._solverFallback||false,solvable:window._solverSolvable,...solverSearchFlags(),renderError:!!window._solverRenderError,needsKillAll:window._solverNeedsKillAll||null
-});
+fallback:window._solverFallback||false,solvable:window._solverSolvable,...solverSearchFlags(),renderError:!!window._solverRenderError,needsKillAll:nextStage&&nextStage.stage||null,
+...(nextStage?{stageKind:nextStage.kind}:{})
+};
 }
 self.addEventListener('message',(e)=>{
 const m=e.data;
 if(!m)return;
 const fail=err=>self.postMessage({type:m.type+'Error',solveId:m.solveId,message:''+(err&&err.stack||err)});
-if(m.type==='solve'){
-solverShardSpec=null;
+switch(m.type){
+case'solve':
 try{
 let run=m.proveKey&&solverProofRuns.get(m.proveKey),out,at=0;
-const step=(msg,live)=>{const t0=Date.now();try{return solveSolverStep(msg,run&&run.inbox,live,m.proveIdle,t0-(run?run.spent:0));}finally{if(run)run.spent+=Date.now()-t0;}};
-if(m.rerun?!run&&m.restore:m.proveKey&&(!run||!m.resume))run={chain:m.restore||[],inbox:new Map(),spent:0};
+if(m.rerun?!run&&m.restore:m.proveKey&&(!run||!m.resume)){
+run={chain:m.restore||[],inbox:new Map(),spent:0};
+}
 if(run)solverCachePut(solverProofRuns,m.proveKey,run,32);
+const step=(msg,live)=>{
+const t0=Date.now();
+try{return solveSolverStep(msg,run&&run.inbox,live,m.proveIdle,t0-(run?run.spent:0));}
+finally{if(run)run.spent+=Date.now()-t0;}
+};
 if(m.rerun){
 if(!run)throw new Error('Solver proof run lost');
 if(m.proofs.length)run.inbox.distributed=true;
@@ -166,23 +179,28 @@ out.solveId=m.solveId;
 self.postMessage(out);
 }catch(err){fail(err);}
 return;
-}
-if(m.type==='solveProve'){
+case'solveProve':
 try{
 setupSolverWorker(m);
 self.postMessage({type:'solveProveDone',solveId:m.solveId,result:solverProveTask(m.task,m.chars||[])});
 }catch(err){fail(err);}
 finally{_solverGoldState=null;}
 return;
+case'solveProveDrop':{
+const keys=new Set(m.keys);
+for(const key of keys)solverProofRuns.delete(key);
+if(solverProof&&keys.has(solverProof.base))solverProof=null;
+for(const[key,entry]of _solverResumeStore)if(keys.has(key)||keys.has(entry.proveKey))_solverResumeStore.delete(key);
+for(const ctx of solverProveStores.keys())if(keys.has(ctx.slice(0,ctx.lastIndexOf(':'))))solverProveStores.delete(ctx);
+solverShardSpec=null;
+if(m.idle||!solverProofRuns.size&&!solverProveStores.size&&!_solverResumeStore.size){
+resetSolverDamageCache();
+self._solverComboMap=self._solverBuckets=null;
 }
-if(m.type==='solveProveDrop'){
-solverProofRuns.delete(m.key);
-if(solverProof&&solverProof.base===m.key)solverProof=null;
-for(const[key,entry]of _solverResumeStore)if(entry.proveKey===m.key)_solverResumeStore.delete(key);
-for(const ctx of solverProveStores.keys())if(ctx.startsWith(m.key+':'))solverProveStores.delete(ctx);
 return;
 }
-if(m.type==='solveKmcShard'||m.type==='solveKillAllShard'){
+case'solveKmcShard':
+case'solveKillAllShard':
 try{
 setupSolverWorker(m);
 const spec=solverShardSpec=m.spec||solverShardSpec;
