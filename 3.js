@@ -250,6 +250,10 @@ function takeIdlePoolWorker(prefer,msg){
 const p=_dq9Pool,a=_dq9Active;
 if(!p||!p.idle.length||a&&!a.finished&&a.queue.length>0)return-1;
 if(!(prefer>=0&&prefer<p.workers.length)){
+if(msg.task){
+const same=p.idle.findIndex(w=>p.workers[w].solverProofCtx===msg.task.ctx);
+return p.idle.splice(same<0?0:same,1)[0];
+}
 for(let i=p.idle.length-1;i>=0;i--){
 const w=p.workers[p.idle[i]];
 if(msg.spec?w.solverSpec===msg.spec:w.solverType===msg.type)return p.idle.splice(i,1)[0];
@@ -266,17 +270,18 @@ if(pool.reserved+op.slots>pool.workers.length)break;
 pool.reserved+=op.slots;op.admitted=true;start();
 }
 for(let i=0;i<_siSolveQueue.length;){
-const t=_siSolveQueue[i],wi=takeIdlePoolWorker(t.prefer,t.msg);
+const t=_siSolveQueue[i],route=t.route,wi=takeIdlePoolWorker(route?route.owners.get(route.key):t.prefer,t.msg);
 if(wi===-1)return;
 if(wi<0){i++;continue;}
 _siSolveQueue.splice(i,1);
 _siSolveBusy.set(wi,t);
+if(route){route.owners.set(route.key,wi);t.msg.task.shut=route.shutFor(t.msg.task.ctx,wi);}
 const worker=_dq9Pool.workers[wi],spec=t.msg.spec;
 worker.postMessage(spec&&spec===worker.solverSpec?{...t.msg,spec:null}:t.msg);
-worker.solverSpec=spec;worker.solverType=t.msg.type;
+worker.solverSpec=spec;worker.solverType=t.msg.type;if(t.msg.task)worker.solverProofCtx=t.msg.task.ctx;
 }
 }
-const solverIdleWorkers=(except,taken)=>Math.max(0,(_dq9Pool?_dq9Pool.idle.length-Number(_dq9Pool.idle.includes(except)):0)-_siSolveQueue.length-(taken||0));
+const solverIdleWorkers=(except,taken,parallelOnly)=>Math.max(0,(_dq9Pool?_dq9Pool.idle.length-Number(_dq9Pool.idle.includes(except)):0)-(parallelOnly?0:_siSolveQueue.length)-(taken||0));
 const SOLVER_DONE_TYPES=new Set(['solveDone','solveKmcShardDone','solveKillAllShardDone','solveProveDone']);
 function handleSolveMessage(workerIdx,m){
 const t=_siSolveBusy.get(workerIdx);
@@ -288,12 +293,12 @@ else t.reject(new Error(m.message||'Solver Worker error'));
 if(m.resumeKey)setTimeout(dispatchPoolJobs,0);
 else dispatchPoolJobs();
 }
-function queueSolverWorkerMessage(msg,front,owner,prefer){
+function queueSolverWorkerMessage(msg,front,owner,prefer,route){
 const solveId=++_siSolveSeq;
 return new Promise((resolve,reject)=>{
-const task={solveId,resolve,reject,owner,prefer,msg:{...msg,solveId}};
+const task={solveId,resolve,reject,owner,prefer,route,msg:{...msg,solveId}};
 if(front)_siSolveQueue.unshift(task);else _siSolveQueue.push(task);
-dispatchSolveQueue();
+if(!route)dispatchSolveQueue();
 });
 }
 async function runParallelSolverShards(type,spec,common,pool,operation){
@@ -304,7 +309,8 @@ if(roots.length===0)return mergeSolverShardPayloads(spec,[]);
 const progress={},waveWidth=2*(operation.slots+pool.workers.length-pool.reserved),pending=new Map();
 let next=0;
 const send=()=>{
-while(pending.size<waveWidth&&next<roots.length){
+const width=common.parallelOnly?Math.max(waveWidth,pending.size+pool.idle.length):waveWidth;
+while(pending.size<width&&next<roots.length){
 const root=roots[next++];
 pending.set(root,queueSolverWorkerMessage({...common,type,spec,roots:[root]},false,operation).then(value=>({value}),error=>({error})));
 }
@@ -367,26 +373,24 @@ const chain=msg.proveKey&&solverMapEntry(operation.chains||(operation.chains=new
 if(chain&&!chain.includes(msg))chain.push(msg);
 while(result.needsProofs){
 for(const[ctx,events]of result.learned||[])shutLog(ctx).log.push([result.worker,events]);
-const idle=pool.idle.slice(),fresh=[];
-if(!idle.includes(result.worker))idle.push(result.worker);
-if(idle.length===1)for(let w=0;w<pool.workers.length;w++)if(w!==idle[0])idle.push(w);
-for(const t of result.needsProofs)if(!proving.done.has(t.id)&&!proving.pending.has(t.id)){
-const k=t.ctx+'\x1e'+t.key;let w=proving.owner.get(k);
-if(w===undefined)proving.owner.set(k,w=idle[proving.next++%idle.length]);
-fresh.push([t,w]);
+if(!proving.confirmed&&result.needsProofs.some(t=>t.tag.split('|')[1]==='A')){
+proving.confirmed=true;
+const holders=new Set(proving.owner.values());holders.add(result.worker);
+for(const w of holders)pool.workers[w].postMessage({type:'solveProveDrop',confirmed:msg.proveKey});
 }
+const fresh=result.needsProofs.filter(t=>!proving.done.has(t.id)&&!proving.pending.has(t.id));
 for(let i=fresh.length-1;i>=0;i--){
-const[t,w]=fresh[i];
-t.shut=shutFor(t.ctx,w);
-const p=queueSolverWorkerMessage({...common,type:'solveProve',task:t},true,operation,w).then(r=>{proving.pending.delete(t.id);const learned=r.result.learned;delete r.result.learned;proving.done.set(t.id,r.result);if(learned.length)shutLog(t.ctx).log.push([w,learned]);});
+const t=fresh[i],route={key:t.ctx+'\x1e'+t.key,owners:proving.owner,shutFor};
+const p=queueSolverWorkerMessage({...common,type:'solveProve',task:t},true,operation,undefined,route).then(r=>{proving.pending.delete(t.id);const learned=r.result.learned;delete r.result.learned;proving.done.set(t.id,r.result);if(learned.length)shutLog(t.ctx).log.push([r.worker,learned]);});
 p.catch(()=>{});proving.pending.set(t.id,p);
 }
+if(fresh.length)dispatchSolveQueue();
 const first=result.needsProofs[0].id;
 if(result.waitAll)await Promise.all(result.needsProofs.map(t=>proving.pending.get(t.id)));
 else if(!proving.done.has(first))await proving.pending.get(first);
 ensureCurrent();
 const delivered=[...proving.done.values()];proving.done.clear();
-const rerun={...common,type:'solve',rerun:true,proveKey:msg.proveKey,proofs:delivered,proveIdle:solverIdleWorkers(result.worker),shut:[...proving.shut.keys()].map(ctx=>[ctx,shutFor(ctx,result.worker)]).filter(x=>x[1].length)};
+const rerun={...common,type:'solve',rerun:true,proveKey:msg.proveKey,proofs:delivered,proveIdle:solverIdleWorkers(result.worker,0,parallelOnly),shut:[...proving.shut.keys()].map(ctx=>[ctx,shutFor(ctx,result.worker)]).filter(x=>x[1].length)};
 result=await queueSolverWorkerMessage(rerun,true,operation,result.worker).catch(err=>{
 if(!/proof run lost/.test(err&&err.message))throw err;
 ensureCurrent();
@@ -414,9 +418,9 @@ const msg={...common,type:'solve',render,idBase,bucketBase,...extra},resume=work
 if(resume){Object.assign(msg,{resume:resume.key,proveKey:resume.proveKey,proveWidth:resume.proveWidth});if(resume.chain)(operation.chains||(operation.chains=new Map())).set(resume.proveKey,resume.chain.slice());if(resume.owners)for(const[k,w]of resume.owners)proving.owner.set(k,w);}
 else{
 if(operation.owner==='probe')Object.assign(msg,{verdict:true,resumeKey:'r#'+(++_siSolveSeq)});
-if(pool.workers.length>1&&!options.useStats)Object.assign(msg,{proveKey:'p#'+(++_siSolveSeq),proveWidth:Math.max(operation.slots+pool.workers.length-pool.reserved,solverIdleWorkers(-1))*(parallelOnly?1:2)});
+if(pool.workers.length>1&&!options.useStats)Object.assign(msg,{proveKey:'p#'+(++_siSolveSeq),proveWidth:Math.max(operation.slots+pool.workers.length-pool.reserved,solverIdleWorkers(-1,0,parallelOnly))*(parallelOnly?1:2)});
 }
-if(msg.proveKey){(operation.proveKeys||(operation.proveKeys=new Set())).add(msg.proveKey);msg.proveIdle=solverIdleWorkers(-1,1);}
+if(msg.proveKey){(operation.proveKeys||(operation.proveKeys=new Set())).add(msg.proveKey);msg.proveIdle=solverIdleWorkers(-1,1,parallelOnly);}
 let result=await round2(msg,await proofs(msg,resume?resume.worker:undefined));
 if(result.verdictOnly&&operation.owner!=='probe'){
 const take={...msg,verdict:false,resume:msg.resumeKey};
@@ -440,14 +444,14 @@ return result;
 };
 const execute=async()=>{
 if(!pool.waiting){pool.waiting=new Map();pool.reserved=0;}
-operation.slots=parallelOnly?pool.workers.length:options.useStats?1:Math.min(pool.workers.length,Math.max(2,Math.ceil(pool.workers.length/4)));
+operation.slots=options.useStats?1:Math.min(pool.workers.length,Math.max(2,Math.ceil(pool.workers.length*(parallelOnly&&groupTotal(render.monGroups)>=SOLVER_ROUND_SIZE?Math.max(1,render.monGroups.length-1):1)/(parallelOnly?8:4))));
 await new Promise(resolve=>{
 operation.wake=()=>{pool.waiting.delete(operation);operation.wake=null;resolve();};
 pool.waiting.set(operation,operation.wake);
 dispatchSolveQueue();
 });
 ensureCurrent();
-proving={owner:new Map(),pending:new Map(),done:new Map(),next:0,shut:new Map()};
+proving={owner:new Map(),pending:new Map(),done:new Map(),shut:new Map()};
 if(!operation.stages.has('plan'))operation.stages.set('plan',prepareParallelSolverSpec(render,options,'plan'));
 const planInfo=operation.stages.get('plan');
 const planType=planInfo&&planInfo.plan?planInfo.plan.planType:'kill_all';

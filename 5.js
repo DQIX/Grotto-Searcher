@@ -68,7 +68,13 @@ solverProof=m.proveKey?{base:m.proveKey,parallelOnly:m.parallelOnly,width:m.prov
 }
 function solverProveTask(t,chars,cache){
 let st=solverProveStores.get(t.ctx);
-if(!st)st={ctx:Object.assign({},t.spec.ctx,{mon:MONSTER_DB[t.spec.ctx.hexId]||null,_offProofs:new Map(),mercyTrials:new Map(),shutLog:[]}),build:t.spec.build,cache:null,keys:new Map(),shared:Object.assign({simFields:new WeakMap(),damageOrders:new Map(),blockForms:new WeakMap()},t.spec.estimates?{estimates:solverEstimates()}:{})};
+if(!st){
+const base=t.ctx.slice(0,t.ctx.lastIndexOf(':')),spec=t.spec.ctx;
+let field;
+for(const prior of solverProveStores.values())if(prior.base===base){field=prior;break;}
+const ctx={...spec,_offTargets:field?field.ctx._offTargets:spec._offTargets,dispatched:true,mon:MONSTER_DB[spec.hexId]||null,_offProofs:new Map(),mercyTrials:new Map(),shutLog:[]};
+st={base,ctx,build:t.spec.build,cache:field&&field.cache,keys:new Map(),shared:field?field.shared:Object.assign({simFields:new WeakMap(),damageOrders:new Map(),blockForms:new WeakMap()},t.spec.estimates?{estimates:solverEstimates()}:{})};
+}
 solverCachePut(solverProveStores,t.ctx,st,32);
 if(t.shut)solverShutApply(st.ctx,t.shut);
 solverApplyBuildContext(st.build);
@@ -86,7 +92,11 @@ _solverSearchIncomplete=false;_solverSearchLimited=false;raceMulKills=null;
 const step=k.hist.push(tag)-1;
 if(kind==='P'){
 solverOffProve(st.ctx,k.e,!!x);
-const work=st.ctx._offProofs.get(t.key),pack=f=>f&&{combo:f.combo,proof:f.proof,kills:f.kills?[...f.kills]:[]};
+const work=st.ctx._offProofs.get(t.key),pack=f=>{
+if(!f)return f;
+const p=f.proof,proof=p&&st.ctx.T>1&&!st.ctx.isMetal?{rating:p.rating,assign:p.assign,eggAssign:p.eggAssign,fallbackKind:p.fallbackKind}:p;
+return{combo:p&&f.combo!==k.e.combo?f.combo:undefined,proof,kills:f.kills?[...f.kills]:[]};
+};
 return k.res[step]={gold:pack(work.gold),orange:pack(work.orange),below:!!work.below,trials:work.trials.length,noted:H.gold&&!was,maybeOrange:!!H.maybeOrange,...solverSearchFlags()};
 }
 const work=st.ctx._offProofs.get(t.key),found=x==='o'?work.orange:work.gold;
@@ -97,6 +107,7 @@ return k.res[step]={proof:fin.conditionProof,cleared:!fin.conditionState,...solv
 };
 while(k.hist.length<t.hist.length)run(t.hist[k.hist.length]);
 const r=run(t.tag);
+if(r.gold&&!r.gold.proof&&!r.trials&&!(r.orange&&r.orange.proof)){st.keys.delete(t.key);st.ctx._offProofs.delete(t.key);}
 return Object.assign({id:t.id,learned:st.ctx.shutLog.splice(0)},r);
 }
 function solverProveSelf(t){
@@ -106,7 +117,7 @@ finally{[_solverGoldState,_solverSearchIncomplete,_solverSearchLimited,raceMulKi
 }
 function solveSolverStep(m,inbox,live,idle,since){
 setupSolverWorker(m);
-if(solverProof){if(inbox)solverProof.inbox=inbox;solverProof.busy=!idle&&inbox&&inbox.distributed;solverProof.since=since;}
+if(solverProof){if(inbox)solverProof.inbox=inbox;if(m.parallelOnly&&idle>0)solverProof.width=Math.max(solverProof.width,idle+1);solverProof.busy=!idle&&inbox&&inbox.distributed;solverProof.since=since;}
 const kept=live||(m.resume?_solverResumeStore.get(m.resume):null);
 let html;
 if(kept){
@@ -187,11 +198,24 @@ self.postMessage({type:'solveProveDone',solveId:m.solveId,result:solverProveTask
 finally{_solverGoldState=null;}
 return;
 case'solveProveDrop':{
+if(m.confirmed){
+for(const st of solverProveStores.values())if(st.base===m.confirmed){
+for(const[key,k]of st.keys){
+const work=st.ctx._offProofs.get(key);
+if(work){
+if(!work.gold.proof&&!(work.orange&&work.orange.proof)){st.keys.delete(key);st.ctx._offProofs.delete(key);continue;}
+work.trials=[];
+}
+k.gold.packs=k.gold.orangeWork=k.gold.fixedOrange=null;
+}
+}
+return;
+}
 const keys=new Set(m.keys);
 for(const key of keys)solverProofRuns.delete(key);
 if(solverProof&&keys.has(solverProof.base))solverProof=null;
 for(const[key,entry]of _solverResumeStore)if(keys.has(key)||keys.has(entry.proveKey))_solverResumeStore.delete(key);
-for(const ctx of solverProveStores.keys())if(keys.has(ctx.slice(0,ctx.lastIndexOf(':'))))solverProveStores.delete(ctx);
+for(const[ctx,st]of solverProveStores)if(keys.has(st.base))solverProveStores.delete(ctx);
 solverShardSpec=null;
 if(m.idle||!solverProofRuns.size&&!solverProveStores.size&&!_solverResumeStore.size){
 resetSolverDamageCache();
