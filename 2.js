@@ -4232,11 +4232,10 @@ return rating;
 const orange=!!evaluation&&solverOrangeOpen();
 const rating=finish(orange);
 if(evaluation&&!best&&!mercyFinal&&!orange&&!solverGoldFound()&&outInfo&&visitedRuns.some(r=>orangeStart(r)&&fits(r))){
-if(_solverGoldState.longProof&&!evaluation.pairs){
-const large=groupTotal(killTargets||[])>3;
+if(!evaluation.pairs){
 for(let i=0;i<minRuns.length;i++){
 const lows=minRuns[i].filter(r=>orangeStart(r)&&fits(r));
-if(large&&lows.length>1){
+if(lows.length>1){
 const packs=_solverGoldState.packs||(_solverGoldState.packs=new Map());
 const pack=rows=>rows&&rows.map(row=>solverProofRowId(packs,row));
 minRuns[i]=lows.map(r=>({...r,packed:true,trace:pack(r.trace),actionResults:pack(r.actionResults)}));
@@ -5253,12 +5252,12 @@ if(low.fource)for(const step of steps)walk(step.gains,state,todo);
 if(low.open<1||low.open===1&&seek.goldOnly&&!orangeHigh)continue;
 if(low.open===1&&seek.goldOnly&&runs.resume){
 const key=state.node+'|'+low.alloc+'|'+low.aim.join(';');
-if(!orangeHigh.has(key))orangeHigh.set(key,{runs,low:_solverGoldState&&_solverGoldState.longProof?{alloc:low.alloc,aim:low.aim,open:low.open}:low,state,values});
+if(!orangeHigh.has(key))orangeHigh.set(key,{runs,low:_solverGoldState?{alloc:low.alloc,aim:low.aim,open:low.open}:low,state,values});
 continue;
 }
 walkHigh(null,-1,state,todo,runs,low);
 }
-if(job.turn&&seek.goldOnly&&_solverGoldState&&_solverGoldState.longProof)solverKeepHighRuns(runs);
+if(job.turn&&seek.goldOnly&&_solverGoldState)solverKeepHighRuns(runs);
 for(let k=todo.length-1;k>=0;k--)if(!through[todo[k].node])explore(todo[k]);
 };
 explore({});
@@ -5552,7 +5551,7 @@ return{field,survivors:field.filter(t=>!(t.death>0)),metal:solverFieldMetal&&fie
 });
 if(mercyAt<combo.length-1){
 blocked=!survivors.length||survivors.length===1&&!solverCandidateStructureOK(combo,{targets:survivors,start:mercyAt+1,priority:!below},gate);
-}else if(total<=4&&(targets[0].count||1)===1&&!metal&&
+}else if((targets[0].count||1)===1&&!metal&&
 combo.every((v,i)=>i===mercyAt||v.jp==='おうえん'||v===fource||v.at>0&&!isSolverNonDamageRemoval(v)&&SolverActionGate.targetKind(lookupSkill(v.jp))==='S')){
 const slots=solverIndicesOf(combo,v=>v.at>0),cost=bat-combo.reduce((sum,v)=>sum+v.at,0);
 const damage=slots.map(i=>field.map(t=>solverMinimumDamageBound(combo[i],t.hex,null,fEls,!below).chip));
@@ -5619,7 +5618,7 @@ if(solverGoldFound())work.delete(state);
 else if(deferred.length){battles.clear();saved.battles=battles;}
 }else if((!best||best.rating!=='gold')&&deferred&&!solverGoldFound()){
 const holder=_solverGoldState||state,work=holder.orangeWork||(holder.orangeWork=new Map());
-const compact=!!holder.longProof;
+const compact=!!_solverGoldState;
 if(below&&compact){
 if(deferred.length){battles.clear();work.set(state,{low:true,deferred,battles});}
 }else{
@@ -5801,12 +5800,12 @@ states[mask]=v.jp!=='みのがす'||take&&(!(mercy&main)||(mask&main)!==main)?[{
 table.set(v,states);transitions.set(key,states);
 }
 }
-fieldProof={full,main,targets,choices,levels,mercyAction:e.combo[mercyAt],spent:new Float64Array((e.combo.length+1)*4*T),removed:spare===solverRoundCost(e.combo,T,true),dead:T>3&&new Set(),keys:T>3&&new Float64Array(e.combo.length+1)};
+fieldProof={full,main,targets,choices,levels,mercyAction:e.combo[mercyAt],spent:new Float64Array((e.combo.length+1)*4*T),removed:spare===solverRoundCost(e.combo,T,true),dead:new Set(),keys:new Float64Array(e.combo.length+1)};
 }
 const{full,main,targets,choices,levels,spent,removed,mercyAction,dead,keys}=fieldProof,width=T*4;
 const gold=solverGoldFound(),goal=grade?2:1;
 let deep=0,known=-1,allocation;
-if(T>3)for(let k=0,key=(c.length*10+end+1)*2+ +gold;k<c.length;k++){const i=e.combo.indexOf(c[k]);if(i<0)break;keys[k]=key=key*16+i+1;known=k;if(dead.has(key))return false;}
+for(let k=0,key=(c.length*10+end+1)*2+ +gold;k<c.length;k++){const i=e.combo.indexOf(c[k]);if(i<0)break;keys[k]=key=key*16+i+1;known=k;if(dead.has(key))return false;}
 const possible=(ci,mask)=>{
 if(ci>deep)deep=ci;
 const last=ci===c.length-1,src=ci*width,dest=src+width,v=c[ci],states=(allocation?levels[allocation[ci]||1]:choices).get(v)||(v.jp==='みのがす'&&choices.get(mercyAction));
@@ -6045,8 +6044,8 @@ if(n&&SolverActionGate.atError(v,sk,n))return false;
 if(!initial&&solverGoldFound()&&!windowOK(c))return false;
 }
 const state=initial?found.state:{};
-if((T<=3||!murky)&&two&&plain&&(c[c.length-1].jp!=='みのがす'?longProof||T>1&&!murky:longProof&&!initial)){
-const grade=longProof&&T>3&&!solverGoldFound()&&c[c.length-1].at>0,rank=windowOK(c,end,grade);
+if(two&&plain&&(c[c.length-1].jp!=='みのがす'?longProof||T>1&&!murky:longProof&&!initial)){
+const grade=longProof&&!solverGoldFound()&&c[c.length-1].at>0,rank=windowOK(c,end,grade);
 if(!rank)return false;
 if(grade)state.tailRank=rank;
 }
