@@ -68,12 +68,13 @@ Classic Web Worker is available online.
 
 Locally running source code / standalone versions only support single thread.
 
-CPU Benchmark (2026.06.30 renewal)
-- iPhone 12 Pro Max: 20.48s
-- iPhone 16 Pro: 11.22s
-- i5-5200U: 37.15s
-- i9-12900KF: 3.34s
-- R9-9950X3D: 1.98s
+CPU Benchmark (2026.12.06 renewal)
+- iPhone 12 Pro Max: 5.89s
+- iPhone 16 Pro: 3.43s
+- i5-5200U: 37.15s (2026.06.30)
+- I5-1145G7: 3.62s
+- i9-12900KF: 1.25s
+- R9-9950X3D: 0.55s
 
 # ドラクエ9 宝の地図検索ツール セレシア版
 
