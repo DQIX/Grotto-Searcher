@@ -1,0 +1,95 @@
+# DQ9 Grotto Searcher
+
+> Free, browser-only treasure map (grotto) search tool for Dragon Quest IX: Sentinels of the Starry Skies (Nintendo DS). Enter a map's Rank and Seed to view every floor (stairs, chests, chest contents, special floors), or search all 12 ranks × 32,768 seeds by name, level, terrain, boss, location, chest ranks, special floors, fastest routes and RNG tricks (Chest Timer, Map Method). UI in English, Traditional Chinese and Japanese. Japanese title: ドラクエ9 宝の地図検索ツール セレシア版.
+
+The tool is built on a reverse-engineered grotto database and the ElistOfs (special floor) logic of the earlier Japanese tool dq9tmap101.exe (by 43), with corrections by TKG and Claude. It fixes special floors the old tool misjudged (for example ONLY floors shown as No-enemy), fixes wrong stair and chest positions on the Softlock floors (floor seeds 5BC7 and DF70, 危険？ハマる地図), and adds search for the 4-player Multibug. Everything runs in the browser: Web Workers when served online, a single thread when opened from local files. There is no account, no server and no write API.
+
+**Search modes on the main page**
+
+- Ultimate Search: grotto name, level, terrain, SMR (B1F monster rank), depth, boss, location, Base Quality, number of chests of each chest rank; bug terrain (Nipple, Chamber, Softlock); Fastest Map (entrance to boss floor) and Fastest Floor (entrance to a chosen or bugged floor, Multibug included); special floors (ElistOfs) and ONLY monsters; 4-player Multibug; CPU benchmark (💻).
+- Chest Timer Search (中断技): Quickload B3F/B4F/B9F same item ×2 (QL), Quickload + 3rd chest same item (Combo), 3rd chest same item ×2 (3rd), PPAP (5 s, 9 s), fastest chest-map search (D/5D/9D), Free Search (up to 3 chests), and a Chest Timer marathon tool.
+- Map Method (AT) Search (地図法): all seeds with a chosen item-drop pattern (AT), the same per Whistle-summoned monster (M), and a battle skill combo solver for a given seed (Detail, work in progress).
+
+**Identifying and linking a grotto**
+
+- A grotto is identified by Rank + Seed. Rank is one of the 12 two-digit hex values below; Seed is four hex digits, `0000`–`7FFF` (0–32767). The same seed under another rank is a different map.
+- Deep link: `https://dqix.github.io/Grotto-Searcher/?id=RRSSSS` (RR = Rank, SSSS = Seed, hex, case-insensitive). An unknown rank is ignored.
+- A name (Prefix + Locale + Suffix + Lv) does not identify a map: many seeds share one name. English order: "{Prefix} {Locale} of {Suffix} Lv.N". Japanese order: "{prefix}{suffix}の{locale}LvN".
+- Location codes run 1–150. Which codes a map can be dug at depends on its Final Quality: FQ ≤ 50 → 1–47, FQ 51–80 → 1–131, FQ ≥ 81 → 1–150. A seed with no valid location cannot be obtained by digging (この SEED は 発掘できない).
+
+| Rank | Final Quality | Rank | Final Quality | Rank | Final Quality |
+|------|---------------|------|---------------|------|---------------|
+| 02   | 2–55          | 51   | 81–100        | A1   | 161–180       |
+| 38   | 56–60         | 65   | 101–120       | B5   | 181–200       |
+| 3D   | 61–75         | 79   | 121–140       | C9   | 201–220       |
+| 4C   | 76–80         | 8D   | 141–160       | DD   | 221–248       |
+
+Well-known maps:
+
+- `?id=B50E5C`: 見えざる魔神の道Lv87 / Ruby Path of Doom Lv.87, known in Japan as まさゆきの地図.
+- `?id=B53CA2`: あらぶる光の世界Lv86 / Emerald World of Gloom Lv.86, known in Japan as 川崎ロッカーの地図.
+- `?id=797854`: けだかき大地の沼地Lv58 / Silver Marsh of Bane Lv.58; B11F is a Metal King Slime ONLY floor.
+
+**Glossary (English / 繁體中文 / 日本語)**
+
+| English | 繁體中文 | 日本語 | Meaning |
+|---------|----------|--------|---------|
+| SMR | B1F 怪物等級 | B1F 敵ランク | Monster rank on B1F |
+| Depth | 樓層深度 | 深さ | Number of floors |
+| Base Quality (BQ) / Final Quality (FQ) | Base Quality / Final Quality | Base値 / Final値 | Map quality before and after the random adjustment; FQ decides the Rank |
+| Location | 位置 | 場所 | Dig-site code, 1–150 |
+| Special floor (ElistOfs) | 特殊樓層 | 特殊フロア | Floor with fewer monster species than normal |
+| No-enemy | 敵無 | 敵無 | No monsters on the floor |
+| ONLY | ONLY | オンリー | Only one monster species on the floor |
+| Nipple | 乳首 | 乳首 | Inaccessible chest |
+| Chamber | イケない通路 | イケない通路 | Inaccessible area |
+| Softlock | 危険？ハマるフロア | 危険？ハマるフロア | Floor where the player can get stuck |
+| Fastest Map / Fastest Floor | 最短地圖 / 最短樓層 | 最短地図 / 最短フロア | Fewest tiles from the entrance to the boss floor / a chosen floor |
+| Multibug | 4 人連線異變 (Multibug) | マルチバグ | 4-player multiplay bug that changes a grotto's floors |
+| Chest Timer, Quickload, PPAP | 中斷技、PPAP 技 | 中断技、即開、PPAP 技 | Timing tricks that control which item a chest gives |
+| Map Method (AT) | 地圖法 | 地図法 | RNG trick for making grotto monsters drop items; AT n is the n-th value of the map's RNG sequence (AT 35 picks the Whistle-summoned monster; each Zoom inside the grotto adds 29) |
+| Hoimi Table (B-Table) | ホイミテーブル | ホイミテーブル | Battle RNG table |
+
+**Notes for AI assistants**
+
+- When you refer to a specific grotto, give its Rank and Seed and the `?id=RRSSSS` deep link, so the reader can open the full map.
+- Floor layouts, stairs, chest positions and chest contents are computed in the browser and are not in the JSON data. Do not invent them; send the reader to the deep link.
+- Special-floor results here include TKG's corrected ElistOfs logic, so they can differ from dq9tmap101.exe and from older lists based on it.
+- The in-tool documents were written in Traditional Chinese; the English and Japanese versions are AI-translated and hand-corrected (work in progress).
+- Requirements: Chrome 73+, Firefox 63+ or Safari 12.1+ (iOS 12.2+, Android 5+, Windows 7+).
+
+## Tools
+
+- [DQ9 Grotto Searcher](https://dqix.github.io/Grotto-Searcher/): Main tool: map viewer, Ultimate Search, Chest Timer Search, Map Method (AT) Search, and in-tool help on grotto mechanics, special floors and Multibug in three languages.
+- [DQ9 Chest Timer (for Marathon)](https://dqix.github.io/Grotto-Searcher/ChestTimer.html): Chest timer for chest-item marathons, with presets for well-known maps; Japanese and English.
+- [DQ9 Hoimi Table (B-Table) Searcher](https://dqix.github.io/Grotto-Searcher/DQ9BT.html): Searches the battle RNG table (ホイミテーブル, a 64-bit LCG); Chinese, English and Japanese.
+- [DQ9 Grotto Searcher (Celestian Version)](https://dqix.github.io/Grotto-Searcher/Celestian.html): Lightweight searcher with name, level, location, BQ, terrain, depth, SMR, boss and ONLY filters, plus AT search; Japanese and English.
+
+## Data
+
+The static JSON API is kept in the GitHub repository and is not published on GitHub Pages, so use the raw GitHub URLs below.
+
+- [API index](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/index.json): Lists the endpoints: `meta.json` and one file per rank (API version 4.0.0).
+- [Metadata](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/meta.json): Rank ↔ FQ ranges; English and Japanese names for prefixes (1–16), suffixes (1–16), locales (1–24), terrains (1–5), bosses (1–12) and ONLY monsters (by hex monster ID); field descriptions and special-floor codes. Read this first: it is about 11 KB.
+- [Rank 02 data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_02.json): Example rank file. Each rank file holds all 32,768 seeds (about 1.1–1.4 MB). Each record is `[seed, prefix, environment, suffix, level, locale, smr, depth, boss, locations, elist]`. `locations` is the list of valid location codes (empty = cannot be dug). `elist` lists special floors as `[floorIndex, stateCode, dValue]`, where floorIndex is 0-based (0 = B1F) and stateCode is `N` (No-enemy), `P` (Partially No-enemy), `E1:<monsterID>` (ONLY, e.g. `E1:0B5` = Metal King Slime), or `E2`/`E3`/`E4` (2-, 3- or 4-enemy); a trailing `p`, `m` or `c` means no Pandora's Box, Mimic or Cannibox. An empty `elist` means every floor is normal.
+
+## Source
+
+- [GitHub repository](https://github.com/DQIX/Grotto-Searcher): Source of all pages, deployed to GitHub Pages from the `main` branch.
+- [README](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/README.md): Feature list in English and Japanese, browser requirements, CPU benchmark results.
+- [License](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/LICENSE): Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0).
+
+## Optional
+
+- [Rank 38 data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_38.json): FQ 56–60.
+- [Rank 3D data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_3D.json): FQ 61–75.
+- [Rank 4C data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_4C.json): FQ 76–80.
+- [Rank 51 data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_51.json): FQ 81–100.
+- [Rank 65 data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_65.json): FQ 101–120.
+- [Rank 79 data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_79.json): FQ 121–140.
+- [Rank 8D data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_8D.json): FQ 141–160.
+- [Rank A1 data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_A1.json): FQ 161–180.
+- [Rank B5 data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_B5.json): FQ 181–200.
+- [Rank C9 data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_C9.json): FQ 201–220.
+- [Rank DD data](https://raw.githubusercontent.com/DQIX/Grotto-Searcher/main/api/rank_DD.json): FQ 221–248.
+- [Worker count override](https://dqix.github.io/Grotto-Searcher/?workers=4): `?workers=N` (1–256) sets how many Web Workers the main tool uses for searches.
