@@ -35,6 +35,7 @@ jobs:
           cp DQ9_ChestTimer.html site/ChestTimer.html
           cp Celestian.html site/Celestian.html
           cp robots.txt site/robots.txt
+          cp llms.txt site/llms.txt
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
