@@ -43,12 +43,12 @@ Well-known maps:
 | ONLY | ONLY | オンリー | Only one monster species on the floor |
 | Nipple | 乳首 | 乳首 | Inaccessible chest |
 | Chamber | イケない通路 | イケない通路 | Inaccessible area |
-| Softlock | 危険？ハマるフロア | 危険？ハマるフロア | Floor where the player can get stuck |
+| Softlock | 危険？ハマる | 危険？ハマる | Floor where the player can get stuck |
 | Fastest Map / Fastest Floor | 最短地圖 / 最短樓層 | 最短地図 / 最短フロア | Fewest tiles from the entrance to the boss floor / a chosen floor |
 | Multibug | 4 人連線異變 (Multibug) | マルチバグ | 4-player multiplay bug that changes a grotto's floors |
-| Chest Timer, Quickload, PPAP | 中斷技、PPAP 技 | 中断技、即開、PPAP 技 | Timing tricks that control which item a chest gives |
+| Chest Timer, Quickload, PPAP | 中斷技、馬拉松、即開、一人旅、體感、PPAP 技 | 中断技、マラソン、即開、一人旅、体感、PPAP 技 | Timing tricks that control which item a chest gives |
 | Map Method (AT) | 地圖法 | 地図法 | RNG trick for making grotto monsters drop items; AT n is the n-th value of the map's RNG sequence (AT 35 picks the Whistle-summoned monster; each Zoom inside the grotto adds 29) |
-| Hoimi Table (B-Table) | ホイミテーブル | ホイミテーブル | Battle RNG table |
+| Hoimi Table (B-Table) | ホイミテーブル | ホイミテーブル | RNG table for Alchemy, Grotto Boss Drops, etc. |
 
 **Notes for AI assistants**
 
