@@ -1382,15 +1382,21 @@ default:state=EL_0+EL_NC;break;
 if(state!==null)state=String(state);
 return{hex:ElistOfs.toString(16).toUpperCase(),state:state,dValue:D};
 }
+let elistClassLang=-1,elistClassCache=null;
 function classifyElistState(st){
 st=''+st;
-if(st.includes(''+EL_0)&&!st.includes(''+EL_P))return{kind:'none'};
-if(EL_ONLY.some(s=>st.includes(s)))return{kind:'only'};
-if(st.includes(''+EL_4))return{kind:'reduced',count:4};
-if(st.includes(''+EL_3))return{kind:'reduced',count:3};
-if(st.includes(''+EL_2))return{kind:'reduced',count:2};
-if(st.includes(''+EL_P))return{kind:'partial'};
-return{kind:'normal'};
+if(elistClassLang!==_L){elistClassLang=_L;elistClassCache=new Map();}
+let c=elistClassCache.get(st);
+if(c)return c;
+if(st.includes(''+EL_0)&&!st.includes(''+EL_P))c={kind:'none'};
+else if(EL_ONLY.some(s=>st.includes(s)))c={kind:'only'};
+else if(st.includes(''+EL_4))c={kind:'reduced',count:4};
+else if(st.includes(''+EL_3))c={kind:'reduced',count:3};
+else if(st.includes(''+EL_2))c={kind:'reduced',count:2};
+else if(st.includes(''+EL_P))c={kind:'partial'};
+else c={kind:'normal'};
+elistClassCache.set(st,c);
+return c;
 }
 const _anom_visited=new Uint8Array(256);
 const _anom_queue=new Uint16Array(256);

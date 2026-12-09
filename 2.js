@@ -43,7 +43,6 @@ return{location,baseQ,valid:!Number.isNaN(location)&&!Number.isNaN(baseQ)};
 }
 function getLocationMax(finalQuality){
 for(const band of LOCATION_FQ_BANDS)if(finalQuality<=band.fqMax)return band.locationMax;
-return LOCATION_FQ_BANDS[LOCATION_FQ_BANDS.length-1].locationMax;
 }
 function locationFromR3(r3,finalQuality){return(r3%getLocationMax(finalQuality))+1;}
 function calcFinalQuality(baseQ,r1){
@@ -297,7 +296,7 @@ return{targetCount,isElistHit};
 function noteElistHit(result,info,text,f,done){
 if(info.dValue>0)result.hasMatchedD=true;
 if(done)return false;
-if(!result.specialHitDetails.includes(text))result.specialHitDetails.push(text);
+if(result.specialHitDetails[result.specialHitDetails.length-1]!==text)result.specialHitDetails.push(text);
 if(result.jumpToFloor===-1)result.jumpToFloor=f;
 return true;
 }
@@ -322,13 +321,15 @@ const badgeData=getElistMonsterBadge(envType,floorMRAt(baseMR,f),targetCount,isC
 monBadge=badgeData.badge;
 isCombinedMatchedThisFloor=badgeData.isCombinedHit;
 }
+const onlyHit=!isCombinedSearch&&conds.onlyMon&&info.state.includes(_onlyMonExpectedStr);
+if(!(multi||(isCombinedSearch?isCombinedMatchedThisFloor:elist&&isElistHit||onlyHit)))continue;
 const text=`B${f+1}F: ${info.state}${makeDBadge(info.dValue)}${monBadge}`;
-specials.push({f,dValue:info.dValue,text});
+if(multi)specials.push({f,dValue:info.dValue,text});
 if(isCombinedSearch){
 if(isCombinedMatchedThisFloor&&noteElistHit(result,info,text,f,elistMatched))elistMatched=onlyMatched=true;
 }else{
 if(elist&&!multi&&isElistHit&&noteElistHit(result,info,text,f,elistMatched))elistMatched=true;
-if(conds.onlyMon&&info.state.includes(_onlyMonExpectedStr)&&noteElistHit(result,info,text,f,onlyMatched))onlyMatched=true;
+if(onlyHit&&noteElistHit(result,info,text,f,onlyMatched))onlyMatched=true;
 }
 }
 if(multi){
@@ -493,9 +494,9 @@ const ITEMS_METAL_SLIME=["Metal slime sword","Metal slime spear","Metal slime sh
 const ITEM_GROUPS=new Map([['Millionaire',ITEMS_MILLIONAIRE],['S weapon',ITEMS_S_WEAPONS],['Metasla',ITEMS_METAL_SLIME]]);
 function expandItemGroup(v){return ITEM_GROUPS.get(v)||[v];}
 function getChestRanksForItems(itemNames){
-const ranks=[];
+const ranks=[],want=new Set(itemNames);
 for(let r=1;r<=10;r++){
-for(let i=TableO[r-1];i<TableO[r];i++)if(itemNames.includes(TableR[TableQ[i]][0])){ranks.push(r);break;}
+for(let i=TableO[r-1];i<TableO[r];i++)if(want.has(TableR[TableQ[i]][0])){ranks.push(r);break;}
 }
 return ranks;
 }
@@ -854,21 +855,21 @@ if((g.boxIdx===0||g.boxIdx===1||g.boxIdx===2)?b!==g.boxIdx:g.boxIdx===3&&b>=2)co
 const rank=eng.getBoxInfo(f,b).rank;
 if(g.rank>0&&rank!==g.rank)continue;
 const key=f+'_'+b,u=used.get(key);
-const head=`<span style="color:#ffd700;font-size:11px;">B${f+1}F ${CHEST_RANK[rank]}${b+1} `;
 if(!g.items&&g.timerVal===-1){
 if(u)continue;
 used.set(key,true);
-gHtmlStr=head+'(Any)</span>';
+gHtmlStr=`<span style="color:#ffd700;font-size:11px;">B${f+1}F ${CHEST_RANK[rank]}${b+1} `+'(Any)</span>';
 continue;
 }
 if(u===true)continue;
 const s0=g.timerVal===-1?0:Math.max(0,g.timerVal-CHEST_TIMER_OFFSET),s1=g.timerVal===-1?255:s0;
+const itemSet=g.items&&(g.itemSet||(g.itemSet=new Set(g.items)));
 for(let s=s0;s<=s1;s++){
 if(u&&u.has(s))continue;
 const itemEN=eng.getBoxItem(f,b,s)[0];
-if(g.items===null||g.items.includes(itemEN)){
+if(itemSet===null||itemSet.has(itemEN)){
 if(u)u.add(s);else used.set(key,new Set([s]));
-gHtmlStr=head+`(${s+CHEST_TIMER_OFFSET}s): ${getDispItem(itemEN)}</span>`;
+gHtmlStr=`<span style="color:#ffd700;font-size:11px;">B${f+1}F ${CHEST_RANK[rank]}${b+1} `+`(${s+CHEST_TIMER_OFFSET}s): ${getDispItem(itemEN)}</span>`;
 break;
 }
 }
@@ -2223,7 +2224,7 @@ const isAlone=entry[3]===1,ratio=(a,b)=>!isAlone&&entry[b]>0?entry[a]/entry[b]:0
 const{supportPool,denominator}=isAlone?{supportPool:[],denominator:0}:getEncounterSupportPool(env,mr);
 return{hex,isAlone,max:info.x,mainMin:entry[1],mainMax:entry[2],supportPool,denominator,branches:[Math.max(0,1-p1-p2),p1,p2],metal:[...METAL_MONSTERS].some(id=>id===hex||supportPool.some(p=>p.hex===id))};
 }
-const SOLVER_CONDITION_BOUNDS_REPLAY_LIMIT=4000,SOLVER_CONDITION_BOUNDS_FIND_LIMIT=40000,SOLVER_CONDITION_BOUNDS_REJECT_STREAK=256,SOLVER_CONDITION_BOUNDS_DIVE=100;
+const SOLVER_PROOF_SLICE=500,SOLVER_CONDITION_BOUNDS_REPLAY_LIMIT=4000,SOLVER_CONDITION_BOUNDS_FIND_LIMIT=40000,SOLVER_CONDITION_BOUNDS_REJECT_STREAK=256,SOLVER_CONDITION_BOUNDS_DIVE=100;
 function solverSearchCapped(stop){if(stop){_solverSearchIncomplete=true;_solverSearchLimited=true;}return stop;}
 function solverSearchFlags(r){if(r){_solverSearchIncomplete=_solverSearchIncomplete||!!r.incomplete;_solverSearchLimited=_solverSearchLimited||!!r.limited;}return{incomplete:_solverSearchIncomplete,limited:_solverSearchLimited};}
 function mergeSameSpeciesGroups(groups,keyOf){
@@ -4099,7 +4100,7 @@ const off=mul===1&&base?(base.total||(base.total=damage(base,null))):damage(base
 if(t.min>off.min||t.max>off.max)benefited.push(index);
 }
 const step=SolverActionGate.step(target,sd.hits,t[mode],t.max,t.head);
-step.damage=t[mode];
+step.damage=t[mode];step.low=t.min;
 return step;
 };
 const stepReason=(ci,target,step,mainKilled,ahead)=>{
@@ -4124,10 +4125,35 @@ const snapshot=s=>{
 s.writeToken={};
 return{...s,writeToken:{},sim:s.sim.slice(),path:s.path.slice(),aim:s.aim.slice(),numericKills:s.numericKills&&s.numericKills.slice(),eggBenefited:s.eggBenefited&&s.eggBenefited.slice(),fourceBenefited:s.fourceBenefited&&s.fourceBenefited.slice(),actionResults:s.actionResults&&s.actionResults.slice(),trace:s.trace&&s.trace.slice()};
 };
+const fin=skillDmg[lastCI],barrel=!_solverUseStats&&total>1&&!!fin&&fin.numeric&&!fin.random&&(fin.tgt==='A'||fin.tgt==='G');
+const lean=(picked,alive,sd,ci,on,mul,lv,mode)=>{
+const options=picked.options;
+for(const o of options){const step=stepOf(o[0],sd,ci,0,on,mul,lv,mode);if(step.dead||step.uncertain)return picked;}
+let group=SolverActionGate.locksGroup(fin.sk)?combo[lastCI].tgtGroup:undefined;
+if(fin.tgt==='G'&&group===undefined){const counts=[];for(const t of alive)counts[t.groupIdx]=(counts[t.groupIdx]||0)+1;group=-1;for(let g=0;g<counts.length;g++)if(counts[g]>(counts[group]||0))group=g;}
+const hit=fin.tgt==='G'?alive.filter(t=>t.groupIdx===group):alive,lit=hasFource&&(!inlineFource||lastCI>fourceCI);
+if(!fin.orders)ordersOf(lastCI,fin);
+const need=options.map(o=>{
+const t=o[0],pos=hit.indexOf(t);
+if(pos<0)return null;
+const row=tableOf(fin,pos,lit)[t.hex],d=row?(row.total||(row.total=solverActionDamage(fin.sk,t.hex,lit?effectiveFEls:null,row.hit||{min:0,max:0},fin.hits,1,99))).min:0;
+return{top:t.top,d};
+});
+const order=options.map((o,i)=>i).sort((i,j)=>{
+const a=need[i],b=need[j];
+if(!a||!b)return a?-1:b?1:i-j;
+const x=a.d>0?a.top*b.d:b.d>0?1:0,y=b.d>0?b.top*a.d:a.d>0?1:0;
+return y-x||i-j;
+});
+if(!order[0])return picked;
+const list=order.map(i=>options[i]);
+return{targets:list[0],options:list,reason:null};
+};
 const neutral=evaluation&&evaluation.neutral,common=neutral&&!eggCIs.length&&tensionMul===1&&!hasFource&&traced&&captureActions;
 const lazy=captureActions&&total>1&&!battle&&evaluation&&evaluation.witnessActions;
 const play=(mode,eggAssign,fork,forks,route)=>{
-let cursor=!route&&common&&neutral.prefix&&neutral.prefix&&!fork&&solverMapEntry(neutral.prefix,[mode,lastCI,mercyFinal?(raceMul<0?'':raceMul):-1,!!shaky,!!lazy].join('|'));
+let cursor=!route&&common&&neutral.prefix&&neutral.prefix&&!fork&&solverMapEntry(neutral.prefix,[mode,lastCI,mercyFinal?(raceMul<0?'':raceMul):-1,!!shaky,!!lazy,barrel].join('|'));
+if(cursor&&barrel)cursor=solverMapEntry(cursor,combo[lastCI]);
 const frame=cursor&&(ci=>solverMapEntry(solverMapEntry(cursor,combo[ci]),skillDmg[ci].positional,()=>({next:new Map()})));
 let ci=fork?fork.ci:0,saved,checkpoint,oldForks,oldKills;
 for(;cursor&&ci<lastCI;ci++){
@@ -4137,10 +4163,10 @@ forks.push(...row.forks);forks.kills.push(...row.kills);
 if(row.failed)return row.failed;
 saved=row.state;cursor=row.next;
 }
-const s=saved?snapshot(saved):fork?(common||fork.shared?snapshot(fork.st):fork.st):{writeToken:null,sim:instances.map((inst,index)=>({writeToken:null,index,hex:inst.hex,groupIdx:inst.groupIdx,death:inst.death,hp:mode==='min'?inst.hp:inst.hpLow,hpLow:inst.hpLow,killFloor:inst.killFloor,alive:true,hist:'',remaining:null})),path:[],aim:[],numericKills:eggAssign||inlineFource?[]:null,eggBenefited:eggAssign?[]:null,fourceBenefited:inlineFource?[]:null,actionResults:captureActions&&(!lazy||route)?[]:null,trace:traced&&!route?[]:null,r1Removal:false,actualAT:0,fourceOn:!inlineFource&&hasFource,
+const s=saved?snapshot(saved):fork?(common||fork.shared?snapshot(fork.st):fork.st):{writeToken:null,sim:instances.map((inst,index)=>({writeToken:null,index,hex:inst.hex,groupIdx:inst.groupIdx,death:inst.death,hp:mode==='min'?inst.hp:inst.hpLow,hpLow:inst.hpLow,killFloor:inst.killFloor,alive:true,hist:'',remaining:null,top:inst.hp})),path:[],aim:[],numericKills:eggAssign||inlineFource?[]:null,eggBenefited:eggAssign?[]:null,fourceBenefited:inlineFource?[]:null,actionResults:captureActions&&(!lazy||route)?[]:null,trace:traced&&!route?[]:null,r1Removal:false,actualAT:0,fourceOn:!inlineFource&&hasFource,
 mainKilled:false,lastMainKill:-1,weakKill:-1,companionKilled:false,fallbackKind:undefined};
 const{sim,path,aim,numericKills,eggBenefited,fourceBenefited,actionResults,trace}=s;
-const writable=t=>t.writeToken===s.writeToken?t:(sim[t.index]={writeToken:s.writeToken,index:t.index,hex:t.hex,groupIdx:t.groupIdx,death:t.death,hp:t.hp,hpLow:t.hpLow,killFloor:t.killFloor,alive:t.alive,hist:t.hist,remaining:t.remaining});
+const writable=t=>t.writeToken===s.writeToken?t:(sim[t.index]={writeToken:s.writeToken,index:t.index,hex:t.hex,groupIdx:t.groupIdx,death:t.death,hp:t.hp,hpLow:t.hpLow,killFloor:t.killFloor,alive:t.alive,hist:t.hist,remaining:t.remaining,top:t.top});
 const keep=cursor&&(()=>{checkpoint.forks=forks.slice(oldForks);checkpoint.kills=forks.kills.slice(oldKills);});
 const done=(allDead,rejectAt,reason)=>{
 const run={allDead,rejectAt,reason,path,aim,actionResults,actualAT:s.actualAT,trace,r1Removal:s.r1Removal,lastMainKill:s.lastMainKill,fallbackKind:s.fallbackKind};
@@ -4205,6 +4231,7 @@ let picked;
 if(fork&&ci===fork.ci)picked={targets:fork.option.map(i=>sim[i]),reason:null};
 else{
 picked=SolverActionGate.targets(alive,action,sd,sd.positional);
+if(barrel&&picked.options&&ci<lastCI&&sd.numeric)picked=lean(picked,alive,sd,ci,on,mul,lv,mode);
 let branch;
 if(route&&picked.options){
 picked.targets=picked.options.find(option=>ci+':'+option[0].index===route[aim.length]);
@@ -4292,7 +4319,7 @@ run.multi=orangeStart(run)&&targets.some((t,j)=>j>i&&(steps&&steps[j]||stepOf(t,
 return run;
 }
 if(step.dead&&target.groupIdx===0&&s.weakKill<0&&!solverKillerFormOK(action,target.hex,sd.actor&&sd.actor.stats))s.weakKill=ci;
-target=writable(target);SolverActionGate.commit(target,step);target.hist+=ci+':'+Math.min(i,sd.orders.length-1)+',';
+target=writable(target);SolverActionGate.commit(target,step);target.top-=step.low;target.hist+=ci+':'+Math.min(i,sd.orders.length-1)+',';
 if(numericKills&&step.dead&&numericAction)numericKills.push(index);
 if(ci<SOLVER_ROUND_SIZE&&step.dead)s.r1Removal=true;
 down=step.dead&&target.groupIdx===0;
@@ -4830,7 +4857,7 @@ row.steps.forEach((step,i)=>hits[row.mode][step.index].push([row.ci,row.fourceOn
 }
 return JSON.stringify([needs,...['min','max'].map(mode=>instances.map((inst,i)=>inst.hex+'|'+inst.hp+'|'+inst.hpLow+'|'+JSON.stringify(hits[mode][i])).sort())]);
 }
-function findVariableConditionProof(combo,targets,hexId,bat,assign,tensionMul,fourceEls,accept,runs,vars,goldOnly,battles,defer,region){
+function findVariableConditionProof(combo,targets,hexId,bat,assign,tensionMul,fourceEls,accept,runs,vars,goldOnly,battles,defer,region,seed){
 const party=NEUTRAL_PARTY(),sample=region&&region.proof,regions=sample&&new Map();
 const fates=combo.map(()=>[]);
 const verify=(values,list)=>{
@@ -4846,12 +4873,13 @@ if(!regions.has(key))regions.set(key,{party:candidate,trace});
 return null;
 };
 if(sample)verify(null,runs=[]);
-const seek={runs,goldOnly:goldOnly||!sample&&solverGoldFound(),defer,verify};
+const seek={runs,goldOnly:goldOnly||!sample&&solverGoldFound(),defer,verify,seed};
 const root={assign,party,seek,vars};
 if(sample)root.eggAssign=sample.eggAssign;
 const result=solveSolverConditionBounds(combo,targets,hexId,bat,root,tensionMul,fourceEls);
 return sample?regions:result;
 }
+function solverFirstAtLeast(list,i,v){let lo=0,hi=list.length;while(lo<hi){const mid=(lo+hi)>>1;if(list[mid][i]<v)lo=mid+1;else hi=mid;}return lo;}
 function solveSolverConditionBounds(combo,targets,hexId,bat,proof,tensionMul,fourceEls,accept,battles,defer){
 const vars=proof.vars||solverConditionVariables(combo,proof.assign,targets,proof.regions?undefined:proof.pathSig);
 const wide=()=>vars.map(v=>({lo:v.floor,hi:v.ceiling||999})),tag=x=>x.t+x.part+x.sign;
@@ -5185,13 +5213,23 @@ groups.forEach((q,g)=>{if(!q.ge.length!==!q.le.length&&(pivot<0||q.reach>groups[
 groups.forEach((q,g)=>{if(g!==pivot)exact.push(g);});
 return{vi,groups,closing,pivot,exact,better:pivot<0?0:groups[pivot].ge.length?1:-1};
 });
-layout={extra,axes,list:constraints.slice(),broken,live,multi,rows,at,kinds,label,stage,stages,memo:new Map(),seen:new Map(),points:[]};
+layout={extra,axes,list:constraints.slice(),broken,live,multi,rows,at,kinds,label,stage,stages,memo:new Map(),seen:new Map(),points:kinds.map(k=>k&&[]),found:0};
 }
 if(layout.broken)return false;
 if(layout.extra.length)box=box.concat(layout.extra.map(t=>t.span(box)));
 const known=box.map(b=>b.lo+','+b.hi).join(),answer=layout.seen.get(known);
 if(answer!==undefined)return answer;
-if(layout.points.some(p=>p.every((x,i)=>x<box[i].lo||x>box[i].hi?!layout.kinds[i]:true)))return true;
+if(layout.found){
+let pick=null,from=0,size=Infinity;
+for(let i=0;i<box.length&&size;i++){
+const list=layout.points[i];
+if(!list)continue;
+const a=solverFirstAtLeast(list,i,box[i].lo),n=solverFirstAtLeast(list,i,box[i].hi+1)-a;
+if(n<size){pick=list;from=a;size=n;}
+}
+if(!pick&&size)return true;
+for(let j=from;j<from+size;j++)if(pick[j].every((x,i)=>!layout.kinds[i]||x>=box[i].lo&&x<=box[i].hi))return true;
+}
 const{multi,rows,at,kinds,label,stage,stages,memo}=layout,span=[],result=(()=>{
 for(let vi=0;vi<box.length;vi++){
 if(!kinds[vi])continue;
@@ -5328,7 +5366,8 @@ return search(lo,left)||search(right,hi);
 if(!search(stages.map(()=>0),stages.map(({vi})=>span[vi].list.length-1)))return false;
 }
 stages.forEach(({vi},s)=>{point[vi]=span[vi].xs[path[s]];});
-layout.points.push(point);
+layout.points.forEach((list,i)=>{if(list)list.splice(solverFirstAtLeast(list,i,point[i]),0,point);});
+layout.found++;
 return true;
 })();
 layout.seen.set(known,result);
@@ -5341,12 +5380,13 @@ if(--findBudget<0){boundsExhausted=true;return null;}
 run.nodes++;
 const box=propagate(input);if(!box)return null;
 if(below&&constraints.length&&box.every((b,i)=>b.lo>=below[i]))return null;
+const steer=seek?constraints.reduce((m,c)=>m|c.directions,0):0,moving=i=>(steer>>>(2*i)&3)!==0;
 const candidate=box.map((b,i)=>Math.max(b.lo,Math.min(b.hi,preferred[i])));
-if(seek&&below&&constraints.length&&candidate.every((x,i)=>x>=below[i])){const free=box.findIndex((b,i)=>b.lo<below[i]&&!constraints.some(c=>directionAt(c,i)));if(free>=0)candidate[free]=box[free].lo;}
+if(seek&&below&&constraints.length&&candidate.every((x,i)=>x>=below[i])){const free=box.findIndex((b,i)=>b.lo<below[i]&&!moving(i));if(free>=0)candidate[free]=box[free].lo;}
 if(checked(candidate))return candidate;
-const low=box.map((b,i)=>seek&&!constraints.some(c=>directionAt(c,i))?candidate[i]:b.lo);if(checked(low))return low;
+const low=box.map((b,i)=>seek&&!moving(i)?candidate[i]:b.lo);if(checked(low))return low;
 let vi=-1,width=0;
-box.forEach((b,i)=>{if(b.hi-b.lo>width&&(!seek||constraints.some(c=>directionAt(c,i)))){vi=i;width=b.hi-b.lo;}});
+box.forEach((b,i)=>{if(b.hi-b.lo>width&&(!seek||moving(i))){vi=i;width=b.hi-b.lo;}});
 if(vi<0)return null;
 if(run.reach===undefined)run.reach=box.reduce((n,b)=>n+Math.ceil(Math.log2(b.hi-b.lo+1)),0);
 if(run.nodes>run.reach&&!feasible(box)){let k=run.path.length;while(k>0&&!feasible(run.path[k-1]))k--;run.cut=k<run.path.length?k:-1;return null;}
@@ -5374,7 +5414,8 @@ let values,found=null,spare=null,pointId=0,rangeCount=0;
 const cuts=_solverDmgCache.search.cuts||(_solverDmgCache.search.cuts={lo:[],hi:[],stamp:[],serial:0});
 const parents=[0],sumTerms=[],sumNext=[],variableSums=[false],hits=combo.map(SolverActionGate.hits),removal=combo.map(isSolverNonDamageRemoval);
 const atoms=[],damageParts={min:0,max:1,head:2,hitmin:3,hitmax:4,none:5,gain:6};
-const verified=new Set([reference.join()]);
+const verified=new Set([reference.join()]),seed=seek.seed&&!verified.has(seek.seed.join())&&seek.seed;
+if(seed)reference=seed;
 const orangeJobs=seek.defer&&new Map(),orangeHigh=seek.defer&&new Map();
 const test=(list,termId,part,rhs,sum=0,sign=1,last=part)=>{
 const row=rules[sum]||(rules[sum]=new Map());
@@ -5555,7 +5596,7 @@ values=find(copyBox(span),reference);
 if(!values)return;
 pointId++;
 let runs=seek.runs,got=null;
-if(job.turn){
+if(job.turn||job.seed){
 const key=values.join();
 if(verified.has(key))return;
 verified.add(key);
@@ -5587,10 +5628,10 @@ continue;
 }
 walkHigh(null,-1,state,todo,runs,low);
 }
-if(job.turn&&seek.goldOnly&&_solverGoldState)solverKeepHighRuns(runs);
+if((job.turn||job.seed)&&seek.goldOnly&&_solverGoldState)solverKeepHighRuns(runs);
 for(let k=todo.length-1;k>=0;k--)if(!through[todo[k].node])explore(todo[k]);
 };
-explore({});
+explore(seed?{seed:true}:{});
 if(!found&&!spare&&!boundsExhausted&&orangeJobs&&(orangeJobs.size||orangeHigh.size)){
 const keep=new WeakMap();
 for(const{high}of orangeHigh.values()){
@@ -6046,6 +6087,7 @@ layouts.set(pattern,{assign,diagnostic,bundle,vars});
 return best&&best.rating==='gold';
 });
 }
+if(below&&state.couple&&solverGoldFound()&&!state.lower)state.lower=state.couple(true);
 if(layouts.size&&(!best||goldOnly&&best.rating!=='gold')){
 const scanned=new Set(),skillStats=combo.map(action=>solverConditionStatKeys(lookupSkill(action.jp))),links=[];
 const firstLayout=layouts.values().next().value,live=(firstLayout.vars||solverConditionVariables(combo,firstLayout.assign,targets)).activeSlots;
@@ -6060,11 +6102,13 @@ for(const pair of links)shared=shared*2+ +(assign[pair[0]]===assign[pair[1]]);
 const order=hasEgg?solverEggReachKey(combo,assign,neutral)+'|'+shared:shared;
 if(scanned.has(order))continue;
 scanned.add(order);
+const known=below?state.lower:state.seeds,seed=known&&known.get(assign.join());
+if(seed===false){if(bundle)failed.add(bundle);reach=Infinity;continue;}
 const vars=knownVars||solverConditionVariables(combo,assign,targets);
 const runs=(diagnostic||first).runs,limited=_solverSearchLimited;
 _solverSearchLimited=false;
 solverProofReach=-1;
-const proof=findVariableConditionProof(combo,targets,hexId,bat,assign,tension,fEls,acceptActions,runs,vars,goldOnly,battles,deferred);
+const proof=findVariableConditionProof(combo,targets,hexId,bat,assign,tension,fEls,acceptActions,runs,vars,goldOnly,battles,deferred,undefined,seed||undefined);
 if(bundle&&!proof&&!_solverSearchLimited)failed.add(bundle);
 reach=Math.max(reach,proof||_solverSearchLimited?Infinity:solverProofReach);
 if(!proof&&!_solverSearchLimited&&!sure){
@@ -6099,8 +6143,11 @@ function finalizeSolverConditionProof(entry,targets,hexId,bat,forOrder=false){
 const state=entry.conditionState;
 if(!state)return;
 if(state.work){
-const slot=forOrder?'ordered':'shown',work=state.work;
-if(!state[slot]&&!(state[slot]=solverProofAsk(work,solverProofTag(forOrder?'O':'D',state.which),work.self)))return;
+const slot=forOrder?'ordered':'shown',work=state.work,carry=state.carry,fresh=!!carry&&state.sent!==slot;
+if(!state[slot]){
+if(!carry&&work.self&&solverProof.sent){solverProof.deferred=true;return;}
+if(!(state[slot]=solverProofAsk(work,solverProofTag(forOrder?'O':'D',state.which),work.self&&!carry,false,fresh?carry:undefined))){if(fresh){state.sent=slot;solverProof.sent=true;}solverProof.settle=true;return;}
+}
 entry.conditionProof=state[slot].proof;
 if(state[slot].cleared)delete entry.conditionState;
 return;
@@ -6588,37 +6635,32 @@ if(two&&(plain||mixedMetal)&&(c[c.length-1].jp!=='みのがす'?T>1:longProof&&!
 const grade=longProof&&!solverGoldFound()&&c[c.length-1].at>0,rank=windowOK(c,end,grade);
 if(!rank)return false;
 if(grade)state.tailRank=rank;
-if(state.tailRank!==1&&plain&&!below&&!initial&&!solverGoldFound()){
-const loose=fieldProof;
-fieldProof=strictProof;strict=true;
-const fits=windowOK(c,end,true);
-strictProof=fieldProof;fieldProof=loose;strict=false;
-if(fits<2){trials.push({combo:c,state,acceptActions});return won();}
-}
-if(!initial&&plain&&!below&&solverGoldFound()&&fieldProof&&!form().eggs&&!form().fEls&&!c.some(v=>isSolverRandomTargetSkill(lookupSkill(v.jp)))){
-const{targets:field,choices,main,mercyAction}=fieldProof,party=neutralMemo?neutralMemo.party:NEUTRAL_PARTY(),tables=_solverDmgCache.search.coupled||(_solverDmgCache.search.coupled=new Map());
-let open=false;
-const extra=bat-c.reduce((n,v)=>n+(v.at||0),0),round=solverRoundCost(c,field.length,true);
-solverNeutralLayouts(c,party,neutralMemo,new Map(),assign=>{
-const vars=solverConditionVariables(c,assign,_offTargets),use=[];
+const couple=plain&&!below&&fieldProof&&!form().fEls&&!c.some(v=>isSolverRandomTargetSkill(lookupSkill(v.jp)))&&(low=>{
+const{targets:field,choices,main,mercyAction}=fieldProof,memo=neutralMemo&&neutralMemo.layouts?neutralMemo:null,party=neutralMemo?neutralMemo.party:NEUTRAL_PARTY(),tables=_solverDmgCache.search.coupled||(_solverDmgCache.search.coupled=new Map());
+const seeds=new Map(),extra=bat-c.reduce((n,v)=>n+(v.at||0),0),round=solverRoundCost(c,field.length,true);
+solverNeutralLayouts(c,party,memo,new Map(),assign=>{
+const vars=solverConditionVariables(c,assign,_offTargets),use=[],key=assign.join();
+let lost=false,seed=null,boost={};
 for(let ci=0;ci<c.length;ci++){
 const v=c[ci],keys=v.at>0&&!isSolverNonDamageRemoval(v)?solverConditionStatKeys(lookupSkill(v.jp),false,c,assign,ci):[],reads=vars.filter(x=>solverVarReads(x,assign[ci],keys));
-if(reads.length>1||reads.length&&reads[0].keys)return open=true;
+if(reads.length>1){seeds.set(key,null);return false;}
 use.push(reads.length?vars.indexOf(reads[0]):-1);
 }
 const table=(ci,t,n)=>{
-const v=c[ci],x=use[ci]<0?null:vars[use[ci]],lo=x?x.floor:0,top=x?x.ceiling||999:0,key=solverComboActionSignature([v],true)+'|'+field[t].hex+'|'+n+'|'+(x?x.key+':'+lo+':'+top:'');
+const v=c[ci],x=use[ci]<0?null:vars[use[ci]],lo=x?x.floor:0,top=x?x.ceiling||999:0,mul=boost[ci]||1,lv=mul>1?actorLv(party,assign,ci):99,key=solverComboActionSignature([v],true)+'|'+field[t].hex+'|'+n+'|'+(x?x.key+':'+lo+':'+top:'')+'|'+mul+':'+lv;
 let r=tables.get(key);
 if(!r){
 const sk=lookupSkill(v.jp),hits=SolverActionGate.hits(v),base=party[assign[ci]].stats;
 r={mn:new Float64Array(top-lo+1),mx:new Float64Array(top-lo+1),hd:new Float64Array(top-lo+1),up:true};
 for(let i=0;i<=top-lo;i++){
-const w=solverActionDamage(sk,field[t].hex,null,skillDamagePerHit(sk,v,field[t].hex,x?{...base,[x.key]:lo+i}:base,null,n),hits,1,99);
+const w=solverActionDamage(sk,field[t].hex,null,skillDamagePerHit(sk,v,field[t].hex,x?x.keys?cloneSolverConditionParty(party,[x],[lo+i])[x.index].stats:{...base,[x.key]:lo+i}:base,null,n),hits,mul,lv);
 r.mn[i]=w.min;r.mx[i]=w.max;r.hd[i]=w.head;
 if(i&&(r.mn[i]<r.mn[i-1]||r.mx[i]<r.mx[i-1]||r.hd[i]<r.hd[i-1]))r.up=false;
 }
 const end=r.mx.length-1,a=r.mx[end]>0?r.mn[end]/r.mx[end]:0;
 r.a=a;r.b=-Infinity;for(let i=0;i<=end;i++)r.b=Math.max(r.b,r.mn[i]-a*r.mx[i]);
+r.pos=r.mn.findIndex(x=>x>0);if(r.pos<0)r.pos=end+1;
+let j=r.pos+1;while(j<=end&&r.mn[j]>=r.mn[j-1]&&r.mx[j]>=r.mx[j-1]&&r.hd[j]>=r.hd[j-1])j++;r.tail=j>end;
 tables.set(key,r);
 }
 return r;
@@ -6658,7 +6700,7 @@ if(L[u]>H[u])return false;
 return true;
 };
 const walk=(ci,mask,L,H,hits,cons,r1)=>{
-if(open)return true;
+if(lost)return true;
 if(ci===c.length){
 if(mask||extra!==(r1?round:0))return false;
 const used=[...new Set(cons.flatMap(x=>x.list.map(q=>q.vi)))].filter(u=>u>=0),side=(x,q)=>q.a||(x.ge?q.r.mn:q.r.mx);
@@ -6669,7 +6711,7 @@ let a=L[u],b=P[u];
 while(a<b){const m=(a+b)>>1;P[u]=m;if(cons.every(x=>!x.ge||x.list.reduce((s,q)=>s+side(x,q)[q.vi<0?0:P[q.vi]],0)>=x.rhs))b=m;else a=m+1;}
 P[u]=a;
 }
-return fits(P,P.slice(),cons);
+return fits(P,P.slice(),cons)&&!!(seed=P);
 };
 const apart=(L,H)=>cons.some(g=>g.ge&&cons.some(l=>{
 if(l.ge||!l.list.some(q=>q.vi>=0&&g.list.some(p=>p.vi===q.vi)))return false;
@@ -6699,11 +6741,11 @@ return s<q*g.rhs-p*l.rhs;
 }));
 const exact=(L,H)=>{
 if(!fits(L,H,cons))return false;
-if(fits(L.slice(),L.slice(),cons)||fits(H.slice(),H.slice(),cons)||lowest(L,H,used)||lowest(L,H,used.slice().reverse()))return true;
+if(fits(L.slice(),L.slice(),cons)&&(seed=L)||fits(H.slice(),H.slice(),cons)&&(seed=H)||lowest(L,H,used)||lowest(L,H,used.slice().reverse()))return true;
 if(apart(L,H))return false;
 let u=-1,w=0;
 for(const i of used)if(H[i]-L[i]>w){w=H[i]-L[i];u=i;}
-if(u<0)return true;
+if(u<0){seed=L;return true;}
 const m=(L[u]+H[u])>>1,H2=H.slice(),L2=L.slice();
 H2[u]=m;L2[u]=m+1;
 return exact(L.slice(),H2)||exact(L2,H.slice());
@@ -6711,16 +6753,19 @@ return exact(L.slice(),H2)||exact(L2,H.slice());
 return exact(L.slice(),H.slice());
 }
 const v=c[ci],states=choices.get(v)||(v.jp==='みのがす'&&choices.get(mercyAction)),last=ci===c.length-1;
-if(!states)return open=true;
+if(!states)return lost=true;
 for(const edge of states[mask]){
 if(edge.random&&!last)continue;
 if(!(v.at>0)||isSolverNonDamageRemoval(v)){if(!(mask^(edge.take||0))===last&&walk(ci+1,mask^(edge.take||0),L,H,hits,cons,r1||ci<SOLVER_ROUND_SIZE&&!!edge.take))return true;continue;}
-const hit=edge.hit&mask,sk=lookupSkill(v.jp),fresh=[];
+const hit=edge.hit&mask,sk=lookupSkill(v.jp),fresh=[],one=SolverActionGate.targetKind(sk)==='S'&&v.at!==sk.miss,u=use[ci];
+let need=0;
 for(let t=0,k=0;t<field.length;t++)if(hit>>t&1){
 const r=table(ci,t,atkDecay(sk)?Math.min(++k,5):1);
-if(!r.up)return open=true;
-fresh[t]=hits[t].concat({vi:use[ci],r});
+if(!(one?r.tail:r.up))return lost=true;
+if(one)need=Math.max(need,r.pos);
+fresh[t]=hits[t].concat({vi:u,r});
 }
+if(need>(u<0?0:H[u]))continue;
 for(let take=hit;;take=(take-1)&hit){
 const left=mask^take;
 if(!left===last&&(!(take&~main)||(mask&main)!==main||(take&main))){
@@ -6732,6 +6777,7 @@ const q=fresh[t][fresh[t].length-1];
 if(take>>t&1&&SolverActionGate.hits(v)>1)next.push({list:hits[t].concat({vi:q.vi,r:q.r,a:q.r.hd}),rhs:field[t].hpLow-1,ge:false});
 }
 const L2=L.slice(),H2=H.slice();
+if(u>=0&&L2[u]<need)L2[u]=need;
 if(fits(L2,H2,next)&&walk(ci+1,left,L2,H2,own,next,r1||ci<SOLVER_ROUND_SIZE&&!!take))return true;
 }
 if(!take)break;
@@ -6739,10 +6785,25 @@ if(!take)break;
 }
 return false;
 };
-if(walk(0,(1<<field.length)-1,vars.map(()=>0),vars.map(x=>(x.ceiling||999)-x.floor),field.map(()=>[]),[],false))open=true;
-return open;
+const boxes=low?solverIndicesOf(vars,x=>x.prio>x.floor):[-1];
+const walked=boxes.some(box=>buildSolverEggAssignments(c,{assign,chars:party}).some(({eggAssign})=>{boost=eggAssign||{};return walk(0,(1<<field.length)-1,vars.map(()=>0),vars.map((x,i)=>i===box?x.prio-1-x.floor:(x.ceiling||999)-x.floor),field.map(()=>[]),[],false);}));
+seeds.set(key,!walked?false:lost||!seed?null:seed.map((o,i)=>vars[i].floor+o));
+return false;
 });
-if(!open)return false;
+return seeds;
+});
+if(couple&&!solverGoldFound())state.couple=couple;
+if(state.tailRank!==1&&plain&&!below&&!initial&&!solverGoldFound()){
+const loose=fieldProof;
+fieldProof=strictProof;strict=true;
+const fits=windowOK(c,end,true);
+strictProof=fieldProof;fieldProof=loose;strict=false;
+if(fits<2){trials.push({combo:c,state,acceptActions});return won();}
+}
+if(couple){
+const seeds=couple(false);
+if(!initial&&[...seeds.values()].every(v=>v===false)){if(solverGoldFound())return false;trials.push({combo:c,state,acceptActions});return won();}
+if(solverGoldFound())state.seeds=seeds;
 }
 }
 const lead=shut&&g&&!below&&solverIndicesOf(c,v=>v.jp==='おうえん').filter(i=>i<SOLVER_ROUND_SIZE);
@@ -6760,7 +6821,7 @@ return won();
 raceMulKills={c:e.combo,k:new Set()};
 prove(e.combo,undefined,true);
 const kills=raceMulKills.k;raceMulKills=null;
-if(roomForOrders&&orders&&plain&&two&&!below&&solverGoldFound()&&!won())roomForOrders=windowOK(e.combo,-1,true,2)>1;
+if(roomForOrders&&orders&&plain&&two&&!below&&!won())roomForOrders=windowOK(e.combo,-1,true,2)>(solverGoldFound()?1:0);
 if(roomForOrders&&!won()&&(isMetal?T>1:mon))findBestOrderedAssignment(e.combo,{hexId,targets:_offTargets},1,null,null,c=>(orders&&orders.push(c),prove(c)));
 if(roomForOrders&&orders&&!won())solverRecoverMercy(context,e.combo,visit=>orders.some(visit),prove);
 if(neutralMemo){neutralMemo.prefix=null;neutralMemo.layouts=null;}
@@ -6771,7 +6832,7 @@ if(context.remote){
 const tag=solverProofTag('P',orange?'1':'');
 let work=_offProofs.get(key);
 if(!work||due(work)){
-const ask=work||{remote:context.remote,key,combo:e.combo,hist:[],handles:{}},local=!peek||(work?work.self:!solverProof.parallelOnly&&(Date.now()-solverProof.since<1000));
+const ask=work||{remote:context.remote,key,combo:e.combo,hist:[],handles:{}},local=!peek||(work?work.self:!(solverProof.idle>0));
 if(peek&&local)return true;
 if(work&&!work.trials){
 if(peek)return true;
@@ -6782,7 +6843,7 @@ const got=solverProofAsk(ask,tag,local,peek);
 if(!got)return;
 if(peek)return true;
 if(!work){_offProofs.set(key,work=ask);work.self=!!got.self;}
-const take=(f,which)=>f&&{combo:f.combo||e.combo,proof:f.proof,kills:new Set(f.kills),state:f.proof&&(work.handles[which]||(work.handles[which]={work,which}))};
+const take=(f,which)=>f&&{combo:f.combo||e.combo,proof:f.proof,kills:new Set(f.kills),state:f.proof&&Object.assign(work.handles[which]||(work.handles[which]={work,which}),{carry:f.carry})};
 work.gold=take(got.gold,'g');if(got.orange)work.orange=take(got.orange,'o');work.below=got.below;work.trials=got.trials;
 if(got.noted&&!g.gold){solverNoteGold('gold');g.goldAt=below?'B':'A';}
 if(got.maybeOrange)g.maybeOrange=true;
@@ -7029,11 +7090,12 @@ context.queues=useStats?[combos]:[[],[]];
 if(!useStats)for(const combo of combos)context.queues[+combo.some(v=>v.at===0&&!isSolverNonDamageRemoval(v))].push(combo);
 context.qi=0;context.ci=0;
 }
-const pending=context.remote&&!singleNonMetal&&(c=>(!solverProof.parallelOnly||solverGenericSwapRank(solverGenericSwapKey(context,c),context._offRanks)!==2)&&solverOffProve(context,{combo:c},undefined,true)===undefined);
+const pending=context.remote&&!singleNonMetal&&(c=>solverGenericSwapRank(solverGenericSwapKey(context,c),context._offRanks)!==2&&solverOffProve(context,{combo:c},undefined,true)===undefined);
 for(const queues=context.queues;context.qi<queues.length;context.qi++,context.ci=0){
 const queue=queues[context.qi];
 raceMulQueue.queue=queue;
 while(context.ci<queue.length){
+if(solverPaused())return true;
 if(pending){
 if(pending(queue[context.ci])){for(let k=context.ci+1;k<queue.length&&solverProof.need.length<solverProof.width;k++)pending(queue[k]);return true;}
 }
@@ -7078,6 +7140,7 @@ let orange;
 for(;;){
 const order=orange?args.pending:args.order;
 for(let next=orange?0:args.next;next<order.length;){
+if(solverPaused())return true;
 const i=order[next],e=filtered[i],cp=solverGenericSwapRank(e.genericSwap,ranks);
 if(cp!==2&&context.remote&&solverOffProve(context,e,orange,true)===undefined){for(let k=next+1;k<order.length&&solverProof.need.length<solverProof.width;k++)if(solverGenericSwapRank(filtered[order[k]].genericSwap,ranks)!==2)solverOffProve(context,filtered[order[k]],orange,true);return true;}
 next++;
@@ -7979,13 +8042,21 @@ return false;
 return{variants,late,sequence,canReach,reachesDepth,index,table};
 }
 function solverProofTag(kind,which){const g=_solverGoldState;return[kind,g&&g.gold?g.goldAt||(g.goldAt=g.below?'B':'A'):0,+!!(g&&g.below),+!!(g&&g.orange),which].join('|');}
-function solverProofAsk(work,tag,self,peek){
-const{remote,key,combo,hist}=work,id=[remote.id,key,hist.length,tag].join('\x1e'),task={id,ctx:remote.id,spec:remote.spec,key,combo,hist,tag};
+function solverPaused(){return!!solverProof&&Date.now()>solverProof.until&&(solverProof.pause=true);}
+function solverProofAsk(work,tag,self,peek,carry){
+const{remote,key,combo,hist}=work,id=[remote.id,key,hist.length,tag].join('\x1e'),task={id,ctx:remote.id,spec:remote.spec,key,combo,hist,tag,carry};
 let got=solverProof.inbox.get(id);
 if(!got&&self)solverProof.inbox.set(id,got=solverProveSelf(task));
 if(!got&&!solverProof.wanted.has(id)){solverProof.wanted.add(id);solverProof.need.push(task);}
 if(got&&!peek){work.hist=hist.concat(tag);solverSearchFlags(got);}
 return got;
+}
+function solverCarryOf(found){
+const s=found.state;
+if(!s||!s.raw||!s.battles||s.accept&&s.accept!==solverMercyChipPrefixOK)return null;
+const parties=s.battles.get(s.raw.assign.join(','));
+if(parties&&[...parties.values()].some(v=>v!==true&&v!==null))return null;
+return{combo:found.combo,raw:s.raw,tension:s.tension,fEls:s.fEls,mercy:!!s.accept,parties:parties&&[...parties]};
 }
 function solverRootInSpace(v,space,i){return!!v&&v.at>0&&v.at<=space.target&&(!space.depths||space.depths.length>0)&&(!space.roots||space.roots[i]);}
 function partitionSolverRoots(spec){

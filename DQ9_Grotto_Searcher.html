@@ -2231,7 +2231,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <tr><td>No</td><td>Step 39</td><td>Step 40</td><td>Step 41</td></tr>
 </table>Then calculate with this formula:
 <br><code>"Bat." = AT step matching the Drop Pattern − (AT step at battle start + 29 × Zoom count)</code>
-<br>The AT step matching a Drop Pattern is a fixed property of each Seed, and there are <a href=#ATorder-EN class=k1>several Patterns</a>
+<br>The AT step matching a Drop Pattern is a fixed property of each Seed, and there are <a href=#ATP-EN class=k1>several Patterns</a>
 <br><span style=color:#888>The "AT" and "M" buttons of this tool can already find the "Bat." of every Map Method map</span></li>
 <li>Move combination: all moves your party uses before the enemies act in a battle
 <br><strong>① It must hit the AT exactly</strong><span style=color:#888> (i.e. <code>total AT cost of all moves = "Bat."</code>)</span>
@@ -2312,7 +2312,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <br>Seed of life: Moosifer (Fire 5 / Fire 4)
 <br>Seed of magic: Sorcerer (Fire 2 / Ruins 4)
 <br>Others: the Map Methods themselves stay the same, but you can now summon the monsters in the Invincible Zones of faster B1F/B5F/B9F/B13F maps</li>
-<li>Meanwhile, maps such as <a href=?id=A16A8F target=_blank class=k1>Seed 6A8F</a>, which drop 3 rare items at once, also became usable on the overworld. リズ and other YouTubers made videos to spread them to a wider audience.</li></ul>
+<li>Meanwhile, maps such as <a href=?id=A16A8F target=_blank class=k1>Seed 6A8F</a>, which drop 3 rare items at once, also became usable on the overworld. The YouTuber リズ made a <a href=https://youtu.be/6rxjY_tmiiU target=_blank class=k1>video</a> to spread them to a wider audience.</li></ul>
 <h4 class=h1h4>4th-generation Map Method</h4>
 <ul class=k8>
 <li>Period: mid-2026</li>
@@ -2336,6 +2336,41 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </table>
 </div>
 </details>
+<h3 class="h1sec" style="margin-top:0">Drop Judgment</h3>
+<h4 class="h1h4 mt8">Drop Judgment Flow</h4>
+<p class=mb8>　After a battle ends, the game judges the next several consecutive AT steps, in the order below, to decide whether items drop.</p>
+<p class=k49>① When only 1 group of monsters is defeated:</p>
+<ol class=k8><li>Judge the Rare and Normal of "Drop"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 1"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 2"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 3"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 4"</li></ol>
+<p class=k49>② When multiple groups of monsters are defeated:</p>
+<ol class=k8><li>Judge the Rare and Normal of "Drop (group 1)"</li>
+<li>Judge the Rare and Normal of "Drop (group 2)"</li>
+<li>Judge the Rare and Normal of "Drop (group 3)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 1 (group 1)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 1 (group 2)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 1 (group 3)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 2 (group 1)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 2 (group 2)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 2 (group 3)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 3 (group 1)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 3 (group 2)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 3 (group 3)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 4 (group 1)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 4 (group 2)"</li>
+<li>Judge the Rare and Normal of "auto-steal by Thief's Theory 4 (group 3)"</li>
+</ol>
+<p class=k49>In all of the above, <strong style=color:magenta>the Rare is judged before the Normal.</strong><br>Judgment conditions:
+<ul class=k11>
+<li><strong>Drop judgment (D)</strong>: <code>AT ≤ Drop Rate × 32768</code></li>
+<li><strong>Thief's Theory judgment (B)</strong>: <code>AT ≤ int[32767 ÷ int(Drop Rate<sup>-1</sup> × 100 ÷ Lv)] + 1</code></li>
+<li><strong>Drop Rate</strong>: Probability of a monster dropping an item. Max 1/8, min 1/256 in-game.</li>
+</ul><strong style=color:magenta>If the Rare succeeds, the Normal is skipped; if it fails, the Normal is not skipped.</strong>
+<br>If all N Rare judgments succeed, N consecutive AT steps are judged.<br>If all N Rare judgments fail, 2N consecutive AT steps are judged.<br>If only some Rare judgments succeed, (2N - number of successful Rares) consecutive AT steps are judged.</p>
+<h4 class="h1h4 mt8" id=ATP-EN>Drop Pattern</h4>
+<p class=k49>　Following the Drop Judgment Flow above, if <strong style=color:#B5E61D>n consecutive AT steps (or AT steps that follow a specific ordering rule)</strong> in the AT RNG sequence generated from a map's Seed <strong style=color:pink>all meet the judgment conditions</strong>, then for a map with that Seed you can tell which judgment's item drops at which AT step. See the <a href=#ATP-Table-EN class=k1>reference table</a> below.</p>
 <h3 class="h3sec">How to search for Map Method maps and move combinations with this tool</h3>
 <table class="h3t">
 <tr class="hdr">
@@ -2355,7 +2390,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <td class="cc">Given <strong style=color:#FFAEC9>the map Seed, ①Type, ②FloorMR, ④Deftness cap, ⑤Zoom, ⑧Drop Pattern, ⑥Max Steps</strong>, <strong style=color:#99D9EA>Solver (Stats → apply the vocations and stats of the 4 party members, Multi → multiplayer; unlocks Egg On / scroll skills for multiple players)</strong>, <strong style=color:#B5E61D>the number of enemy groups, the support monsters, and the Lv of the Thief's Theory holders</strong>, it calculates <strong style=color:magenta>which move combination to use in battle to get the exact drops</strong>.<br>Note: DETAIL is a bonus tool unrelated to the searches. The author will provide a dedicated manual inside the DETAIL screen in the future (not started yet).<br>⑦Drop Rate is determined automatically from the monsters.</td>
 </tr>
 </table>
-<h3 class="h3sec" id=param-desc-EN>Panel Parameters</h3>
+<h4 class="h3sec" id=param-desc-EN>Panel Parameters</h4>
 <ul class=k8>
 <li><strong>①Type</strong>: Specify the terrain type.</li>
 <li><strong>②FloorMR</strong>: Specify the monster rank of the target floor.</li>
@@ -2363,40 +2398,25 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <li><strong>④Deftness</strong>: When the highest Deftness in the party ≥ the map's Deftness, a "preemptive strike" is triggered (shown in-game as "Too stunned to move" or "Doesn't notice the party's presence" — same effect). Entering a cap filters out maps that require a higher Deftness.</li>
 <li><strong>⑤Zoom</strong>: Using Zoom in an Invincible Zone (i.e. an AT-frozen zone) changes the AT step used when summoning monsters with "Whistle". Without Zoom it is step 35; after <code class=h2k>n</code> uses it is step <code class=h2k>35 + 29n</code>. When <strong style="color:#eee">the preceding checkbox</strong> is ticked, search results are sorted by the AT value at step <code class=h2k>35 + 29n</code>.</li>
 <li><strong>⑥Max Steps</strong>: Only look for AT results matching the Drop Rate and Drop Pattern within the specified number of steps.</li>
-<li><strong>⑦Drop Rate</strong>: Probability of a monster dropping an item. Max 1/8, min 1/256 in-game.<br>In this project it is set manually for "AT" and "M", which support searching up to 1/32, while "DETAIL" determines it automatically from the monsters.</li>
+<li><strong>⑦Drop Rate</strong>: Specify the probability of a monster dropping an item. In this tool it is set manually for "AT" and "M", which support searching up to 1/32, while "DETAIL" determines it automatically from the monsters.</li>
 <li><strong>⑧Drop Pattern</strong>: See below.</li>
 </ul>
-<h3 class="h3sec" id=ATorder-EN>Drop Judgment Flow & ⑧Drop Pattern Reference Table</h3>
-<div class="h3box">
-<p class=mb8>The judgment flow starting from the AT at step <strong>X</strong> is:</p>
-<p class=k49>① When only 1 group of monsters is defeated:</p>
-<ol class=k8>
-<li>First, judge the Rare of the "Drop". ("D" for short in the table below)</li>
-<li>If the Rare succeeds, skip the Normal and use step <strong>X+1</strong> to judge the Rare of "auto-steal by the 1st Thief's Theory". ("B1" for short; "B" means "Book", i.e. Thief's Theory)</li>
-<li>If the Rare fails, use step <strong>X+1</strong> to judge the Normal. Then, whether or not the Normal succeeds, use step <strong>X+2</strong> to judge the Rare of "auto-steal by the 2nd Thief's Theory".</li>
-<li>And so on. The overall order is "Drop → auto-steal by B1 → auto-steal by B2 → auto-steal by B3 → auto-steal by B4".</li>
-</ol>
-<p class=k49>② When multiple groups of monsters are defeated:</p>
-<ol class=k34>
-<li>First, judge the Rare of the "Drop from group 1".</li>
-<li>If the Rare succeeds, skip the Normal and use step <strong>X+1</strong> to judge the Rare of the "Drop from group 2".</li>
-<li>If the Rare fails, use step <strong>X+1</strong> to judge the Normal. Then, whether or not the Normal succeeds, use step <strong>X+2</strong> to judge the Rare of the "Drop from group 3".</li>
-<li>And so on. The overall order is "Drop from group 1 → group 2 → group 3 → auto-steal by B1 from group 1 → group 2 → group 3 → by B2 from group 1 → group 2 → group 3 → by B3 from group 1 → group 2 → group 3 → by B4 from group 1 → group 2 → group 3".</li>
-</ol>
-</div>
+<h4 class="h3sec" id=ATP-Table-EN>Drop Pattern Reference Table</h4>
 <table class="h3t sm ctr">
 <!--@ATPattern_List-->
 </table>
-<p class=k29>※ Note: "B" is Thief's Theory. Additional copies can only be obtained via multiplayer / multi-cartridge connection.</p>
+<p class=k29>※ Note: "B" is Thief's Theory. Each DQ9 cartridge has only one copy, so up to 4 in multiplayer.</p>
 <div class="h3box" style="margin-top:12px">
 <p class=mb4><strong class=h2m>Drop Attribution Quick-Ref</strong><span class=c888> (Premise: 4 players, each holding 1 Thief's Theory → B1–B4 all active)</span></p>
 <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px">
 <select id="dw_env_EN" onchange="dwUpd('EN')" style="background:#000;color:#0f0;border:1px solid #555;padding:2px;font-size:12px">
-<option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5" selected></option></select>
+<option value="1"></option><option value="2"></option><option value="3"></option><option value="4" selected></option><option value="5"></option></select>
 <select id="dw_mr_EN" onchange="dwUpd('EN')" style="background:#000;color:#0f0;border:1px solid #555;padding:2px;font-size:12px">
-<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" selected>8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
 <span class=k59>Main</span>
 <select id="dw_mon_EN" onchange="dwChanged('EN')" style="background:#000;color:#0f0;border:1px solid #555;padding:2px;font-size:12px;max-width:180px"></select>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px">
 <span class=k60>Sup1</span>
 <select id="dw_sup1_EN" onchange="dwChanged('EN')" style="background:#000;color:#a8f;border:1px solid #555;padding:2px;font-size:12px;max-width:140px"></select>
 <span class=k61>Sup2</span>
@@ -2407,7 +2427,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <input id="dw_seed_EN" maxlength="4" placeholder="7854" oninput="dwRenderDeb('EN')" style="background:#000;color:#39C5BB;border:1px solid #555;padding:2px;font-size:12px;width:52px;text-align:center">
 <span class=k17>Pattern</span>
 <select id="dw_pat_EN" onchange="dwChanged('EN')" style="background:#000;color:#0f0;border:1px solid #555;padding:2px;font-size:12px"></select>
-<span class=k17>Thief Lv</span>
+<span class=k17>Character Lv</span>
 <input type="number" id="dw_lv_EN" value="99" min="1" max="99" oninput="dwRenderDeb('EN')" style="background:#000;color:#39C5BB;border:1px solid #555;padding:2px;font-size:12px;width:45px;text-align:center">
 </div>
 <div id="dw_out_EN"></div>
@@ -2458,13 +2478,6 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </ul>
 <span class=c888>※ Source: Disassembly analysis by TKG</span>
 </div>
-<details class="h1det mb16">
-<summary>📖 Drop Judgment Formula</summary>
-<ul class=k11>
-<li><strong>Normal Drop:</strong> <code>AT ≤ Drop Rate × 32768</code></li>
-<li><strong>Thief's Theory:</strong> <code>AT ≤ int[32767 ÷ int(Drop Rate<sup>-1</sup> × 100 ÷ Lv)] + 1</code></li>
-</ul>
-</details>
 <h3 class="h3sec">Quick Reference</h3>
 <p class=k37>After a search completes, manually changing any of the following three panel options instantly updates the corresponding display results (no re-search needed):</p>
 <table class="h3t sm ctr" style="max-width:500px">
@@ -2520,7 +2533,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <tr><td>できない</td><td>39 ステップ目</td><td>40 ステップ目</td><td>41 ステップ目</td></tr>
 </table>続いて次の式で計算する：
 <br><code>「戦」＝ドロップパターンに合う AT ステップ数－(戦闘開始時の AT ステップ数＋29×ルーラの回数) </code>
-<br>ドロップパターンに合う AT ステップ数は Seed ごとに決まっており、<a href=#ATorder-JP class=k1>パターンは何種類かある</a>
+<br>ドロップパターンに合う AT ステップ数は Seed ごとに決まっており、<a href=#ATP-JP class=k1>パターンは何種類かある</a>
 <br><span style=color:#888>本ツールの「AT」ボタンと「M」ボタンで、どの地図法用の地図についても「戦」を検索できる</span></li>
 <li>技の組み合わせ：1 回の戦闘で、敵が動く前に味方が使う全ての技
 <br><strong>① AT がぴったり合うこと</strong><span style=color:#888> (つまり <code>全ての技の AT 消費量の合計＝「戦」</code>)</span>
@@ -2601,7 +2614,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <br>命のきのみ：アンクルホーン (火山 5 / 火山 4)
 <br>ふしぎなきのみ：ようじゅつし (火山 2 / 遺跡 4)
 <br>その他：地図法そのものは変わらないが、もっと速い B1F/B5F/B9F/B13F の地図の無敵ゾーンでモンスターを呼び出せるようになった</li>
-<li>同じころ、<a href=?id=A16A8F target=_blank class=k1>Seed 6A8F</a> のように、レアアイテムを一度に 3 個落とす地図もフィールドで使えるようになった。YouTuber の リズ らが動画を作り、多くのプレイヤーに広めた。</li></ul>
+<li>同じころ、<a href=?id=A16A8F target=_blank class=k1>Seed 6A8F</a> のように、レアアイテムを一度に 3 個落とす地図もフィールドで使えるようになった。YouTuber の リズ が<a href=https://youtu.be/6rxjY_tmiiU target=_blank class=k1>動画</a>を作り、多くのプレイヤーに広めた。</li></ul>
 <h4 class=h1h4>第 4 世代地図法</h4>
 <ul class=k8>
 <li>時期：2026 年半ば</li>
@@ -2625,6 +2638,41 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </table>
 </div>
 </details>
+<h3 class="h1sec" style="margin-top:0">ドロップ判定</h3>
+<h4 class="h1h4 mt8">ドロップ判定の流れ</h4>
+<p class=mb8>　戦闘が終わると、その後の連続した何ステップかの AT で、アイテムを落とすかどうかを以下の順番で判定する。</p>
+<p class=k49>① 1 グループだけ倒した場合：</p>
+<ol class=k8><li>「ドロップ」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 1 のオート盗む」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 2 のオート盗む」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 3 のオート盗む」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 4 のオート盗む」のレアと通常を判定</li></ol>
+<p class=k49>② 2 グループ以上倒した場合：</p>
+<ol class=k8><li>「ドロップ (1 グループ目)」のレアと通常を判定</li>
+<li>「ドロップ (2 グループ目)」のレアと通常を判定</li>
+<li>「ドロップ (3 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 1 のオート盗む (1 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 1 のオート盗む (2 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 1 のオート盗む (3 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 2 のオート盗む (1 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 2 のオート盗む (2 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 2 のオート盗む (3 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 3 のオート盗む (1 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 3 のオート盗む (2 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 3 のオート盗む (3 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 4 のオート盗む (1 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 4 のオート盗む (2 グループ目)」のレアと通常を判定</li>
+<li>「盗賊の秘伝書 4 のオート盗む (3 グループ目)」のレアと通常を判定</li>
+</ol>
+<p class=k49>いずれも <strong style=color:magenta>先にレア、次に通常を判定する。</strong><br>判定条件：
+<ul class=k11>
+<li><strong>ドロップ判定 (落)</strong>：<code>AT ≤ ドロップ率 × 32768</code></li>
+<li><strong>秘伝書のオート盗む判定 (盗)</strong>：<code>AT ≤ int[32767 ÷ int(ドロップ率の逆数 × 100 ÷ Lv)] + 1</code></li>
+<li><strong>ドロップ率</strong>：モンスターがアイテムを落とす確率。ゲーム内では最高 1/8、最低 1/256。</li>
+</ul><strong style=color:magenta>レアの判定に成功したら通常の判定を飛ばし、失敗したら飛ばさない。</strong>
+<br>N 回のレア判定が全て成功した場合、連続 N ステップの AT で判定する。<br>N 回のレア判定が全て失敗した場合、連続 2N ステップの AT で判定する。<br>レア判定の一部だけ成功した場合、連続 (2N - レアの成功回数) ステップの AT で判定する。</p>
+<h4 class="h1h4 mt8" id=ATP-JP>ドロップパターン</h4>
+<p class=k49>　上記のドロップ判定の流れに沿って、ある地図の Seed から展開される AT 乱数列の中で <strong style=color:#B5E61D>連続する n ステップの AT (または特定の並び順のルールに合う AT ステップ)</strong> が <strong style=color:pink>全て判定条件を満たす</strong> なら、その Seed の地図を使えば、何ステップ目の AT でどの判定のアイテムが落ちるかが分かる。詳しくは下の<a href=#ATP-Table-JP class=k1>一覧表</a>を参照。</p>
 <h3 class="h3sec">本ツールで「地図法用の地図」と「戦闘で使う技の組み合わせ」を探すには</h3>
 <table class="h3t">
 <tr class="hdr">
@@ -2644,7 +2692,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <td class="cc"><strong style=color:#FFAEC9>地図の Seed、①地形、②FloorMR、④きようさの上限、⑤ルーラ、⑧ドロップパターン、⑥最大ステップ数</strong>、<strong style=color:#99D9EA>Solver (Stats → パーティ 4 人の職業とステータスを反映する、Multi → マルチプレイ。おうえん／秘伝書の技を複数人で使えるようにする)</strong>、<strong style=color:#B5E61D>敵のグループ数、お供のモンスターの種類、盗賊の秘伝書を持つキャラの Lv</strong> を指定し、<strong style=color:magenta>狙い通りにドロップさせるには、戦闘でどの技をどう組み合わせればよいか</strong>を求める。<br>注：DETAIL はおまけのツールで、検索とは関係ない。専用の説明書は、いずれ DETAIL の画面内に用意する予定 (まだ手をつけていない)。<br>⑦ドロップ率 は、モンスターに応じて自動で決まる。</td>
 </tr>
 </table>
-<h3 class="h3sec" id=param-desc-JP>パネルの項目</h3>
+<h4 class="h3sec" id=param-desc-JP>パネルの項目</h4>
 <ul class=k8>
 <li><strong>①地形</strong>：地形を指定する。</li>
 <li><strong>②FloorMR</strong>：目当てのフロアの敵ランクを指定する。</li>
@@ -2652,40 +2700,25 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <li><strong>④きようさ</strong>：パーティで一番高いきようさ ≥ 地図のきようさ であれば、「先制攻撃」になる（ゲーム内では「おどろき とまどっている」または「まだ こちらに きづいていない」と表示されるが、効果は同じ）。上限を入力すると、それより高いきようさが必要な地図を除外できる。</li>
 <li><strong>⑤ルーラ</strong>：無敵ゾーン (AT が止まっているエリア) でルーラを使うと、「くちぶえ」でモンスターを呼び出すときに使われる AT のステップ数が変わる。使わなければ 35 ステップ目、<code class=h2k>n</code> 回使えば <code class=h2k>35 + 29n</code> ステップ目になる。<strong style="color:#eee">手前のチェックボックス</strong> にチェックを入れると、検索結果が <code class=h2k>35 + 29n</code> ステップ目の AT の値の順に並ぶ。</li>
 <li><strong>⑥最大ステップ数</strong>：指定したステップ数までの範囲で、ドロップ率とドロップパターンに合う AT を探す。</li>
-<li><strong>⑦ドロップ率</strong>：モンスターがアイテムを落とす確率。ゲーム内では最高 1/8、最低 1/256。<br>本ツールでは、「AT」と「M」は手動で指定し、1/32 まで検索できる。「DETAIL」ではモンスターに応じて自動で決まる。</li>
+<li><strong>⑦ドロップ率</strong>：モンスターがアイテムを落とす確率を指定する。本ツールでは、「AT」と「M」は手動で指定し、1/32 まで検索できる。「DETAIL」ではモンスターに応じて自動で決まる。</li>
 <li><strong>⑧ドロップパターン</strong>：下記を参照。</li>
 </ul>
-<h3 class="h3sec" id=ATorder-JP>ドロップ判定の流れと ⑧ドロップパターン一覧</h3>
-<div class="h3box">
-<p class=mb8><strong>X</strong> ステップ目の AT からの判定の流れは以下の通り：</p>
-<p class=k49>① 1 グループだけ倒した場合：</p>
-<ol class=k8>
-<li>まず「ドロップ」のレアを判定する (表では「落」と略す)。</li>
-<li>レアの判定に成功したら、通常の判定を飛ばし、<strong>X+1</strong> ステップ目で「1 冊目の盗賊の秘伝書のオート盗む」のレアを判定する (表では「盗1」と略す。以下同じ)。</li>
-<li>レアの判定に失敗したら、<strong>X+1</strong> ステップ目で通常を判定する。続いて、通常の判定に成功してもしなくても、<strong>X+2</strong> ステップ目で「2 冊目の盗賊の秘伝書のオート盗む」のレアを判定する。</li>
-<li>以下同様で、全体の順番は「ドロップ→秘伝書1のオート盗む→秘伝書2のオート盗む→秘伝書3のオート盗む→秘伝書4のオート盗む」となる。</li>
-</ol>
-<p class=k49>② 2 グループ以上倒した場合：</p>
-<ol class=k34>
-<li>まず「1 グループ目のドロップ」のレアを判定する。</li>
-<li>レアの判定に成功したら、通常の判定を飛ばし、<strong>X+1</strong> ステップ目で「2 グループ目のドロップ」のレアを判定する。</li>
-<li>レアの判定に失敗したら、<strong>X+1</strong> ステップ目で通常を判定する。続いて、通常の判定に成功してもしなくても、<strong>X+2</strong> ステップ目で「3 グループ目のドロップ」のレアを判定する。</li>
-<li>以下同様で、全体の順番は「ドロップ (1→2→3 グループ目)→秘伝書1のオート盗む (1→2→3 グループ目)→秘伝書2のオート盗む (1→2→3 グループ目)→秘伝書3のオート盗む (1→2→3 グループ目)→秘伝書4のオート盗む (1→2→3 グループ目)」となる。</li>
-</ol>
-</div>
+<h4 class="h3sec" id=ATP-Table-JP>ドロップパターン一覧</h4>
 <table class="h3t sm ctr">
 <!--@ATPattern_List-->
 </table>
-<p class=k29>※ 注：「盗」は盗賊の秘伝書のオート盗むのこと。秘伝書を増やせるのは、マルチプレイ／1人マルチのときだけ。</p>
+<p class=k29>※ 注：「盗」は盗賊の秘伝書のオート盗むのこと。秘伝書は DQ9 のソフト 1 本につき 1 冊だけで、マルチプレイでは最大 4 冊。</p>
 <div class="h3box" style="margin-top:12px">
 <p class=mb4><strong class=h2m>どのモンスターから落ちるかの早見表</strong><span class=c888>（前提：4 人プレイで、全員が盗賊の秘伝書を 1 冊ずつ持っている → 盗1～盗4 が全て有効）</span></p>
 <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px">
 <select id="dw_env_JP" onchange="dwUpd('JP')" style="background:#000;color:#0f0;border:1px solid #555;padding:2px;font-size:12px">
-<option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5" selected></option></select>
+<option value="1"></option><option value="2"></option><option value="3"></option><option value="4" selected></option><option value="5"></option></select>
 <select id="dw_mr_JP" onchange="dwUpd('JP')" style="background:#000;color:#0f0;border:1px solid #555;padding:2px;font-size:12px">
-<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" selected>8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
 <span class=k59>メイン</span>
 <select id="dw_mon_JP" onchange="dwChanged('JP')" style="background:#000;color:#0f0;border:1px solid #555;padding:2px;font-size:12px;max-width:180px"></select>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px">
 <span class=k60>取り巻き1</span>
 <select id="dw_sup1_JP" onchange="dwChanged('JP')" style="background:#000;color:#a8f;border:1px solid #555;padding:2px;font-size:12px;max-width:140px"></select>
 <span class=k61>取り巻き2</span>
@@ -2696,7 +2729,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <input id="dw_seed_JP" maxlength="4" placeholder="7854" oninput="dwRenderDeb('JP')" style="background:#000;color:#39C5BB;border:1px solid #555;padding:2px;font-size:12px;width:52px;text-align:center">
 <span class=k17>パターン</span>
 <select id="dw_pat_JP" onchange="dwChanged('JP')" style="background:#000;color:#0f0;border:1px solid #555;padding:2px;font-size:12px"></select>
-<span class=k17>盗賊Lv</span>
+<span class=k17>キャラLv</span>
 <input type="number" id="dw_lv_JP" value="99" min="1" max="99" oninput="dwRenderDeb('JP')" style="background:#000;color:#39C5BB;border:1px solid #555;padding:2px;font-size:12px;width:45px;text-align:center">
 </div>
 <div id="dw_out_JP"></div>
@@ -2746,13 +2779,6 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </ul>
 <span class=c888>※ 出典：TKG による逆アセンブル解析</span>
 </div>
-<details class="h1det mb16">
-<summary>📖 ドロップ判定の計算式</summary>
-<ul class=k11>
-<li><strong>通常ドロップ判定 (落)：</strong><code>AT ≤ ドロップ率 × 32768</code></li>
-<li><strong>秘伝書のオート盗む判定 (盗) ：</strong><code>AT ≤ int[32767 ÷ int(ドロップ率の逆数 × 100 ÷ Lv)] + 1</code></li>
-</ul>
-</details>
 <h3 class="h3sec">リアルタイム更新とクイックリファレンス</h3>
 <p class=k37>検索完了後、以下の 3 つのパネルオプションを手動で変更すると、対応する表示結果が即座に更新される（再検索は不要）：</p>
 <table class="h3t sm ctr" style="max-width:500px">

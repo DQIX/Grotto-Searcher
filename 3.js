@@ -268,7 +268,7 @@ return at<0?-2:p.idle.splice(at,1)[0];
 }
 function dispatchSolveQueue(){
 const pool=_dq9Pool;
-if(pool&&pool.waiting)for(const[op,start]of pool.waiting){
+if(pool&&pool.waiting)for(const[op,start]of[...pool.waiting].sort((a,b)=>(a[0].owner==='probe')-(b[0].owner==='probe')||b[0].size-a[0].size)){
 if(pool.reserved+op.slots<=pool.workers.length){pool.reserved+=op.slots;op.admitted=true;start();}
 else if(!_siSolveQueue.length&&pool.idle.some(w=>!pool.parked.has(w)))start();
 else break;
@@ -285,12 +285,13 @@ worker.postMessage(spec&&spec===worker.solverSpec?{...t.msg,spec:null}:t.msg);
 worker.solverSpec=spec;worker.solverType=t.msg.type;if(t.msg.task)worker.solverProofCtx=t.msg.task.ctx;
 }
 }
-const solverIdleWorkers=(except,taken,parallelOnly)=>Math.max(0,(_dq9Pool?_dq9Pool.idle.length-Number(_dq9Pool.idle.includes(except)):0)-(parallelOnly?0:_siSolveQueue.length)-(taken||0));
+const solverIdleWorkers=(except,taken,parallelOnly)=>Math.max(0,(_dq9Pool?_dq9Pool.idle.length-Number(_dq9Pool.idle.includes(except))-(_dq9Pool.waiting?_dq9Pool.waiting.size:0):0)-(parallelOnly?0:_siSolveQueue.length)-(taken||0));
 const SOLVER_DONE_TYPES=new Set(['solveDone','solveKmcShardDone','solveKillAllShardDone','solveProveDone']);
 function handleSolveMessage(workerIdx,m){
 const t=_siSolveBusy.get(workerIdx);
 if(!t||m.solveId!==t.solveId)return;
 _siSolveBusy.delete(workerIdx);
+if(m.needsProofs)_dq9Pool.parked.add(workerIdx);
 releasePoolWorker(workerIdx);
 if(SOLVER_DONE_TYPES.has(m.type))t.resolve(Object.assign(m,{worker:workerIdx}));
 else t.reject(new Error(m.message||'Solver Worker error'));
@@ -357,7 +358,7 @@ const pool=getSearchWorkerPool();
 if(!pool)return Promise.reject(new Error('Worker pool unavailable'));
 const probeWork=window._solverProbeWork||(window._solverProbeWork=new Map()),work=owner==='probe'?null:probeWork.get(cacheKey);
 if(work)probeWork.delete(cacheKey);
-const operation={gen:_siSolveGen,owner:owner==='probe'?'probe':'view',cancelled:false,stages:work?work.stages:options.blockStages||new Map(),promise:null,stopped:null};
+const operation={gen:_siSolveGen,owner:owner==='probe'?'probe':'view',cancelled:false,stages:work?work.stages:options.blockStages||new Map(),promise:null,stopped:null,size:groupTotal(render.monGroups)};
 if(work&&work.stopped)operation.proveKeys=new Set([work.stopped.proveKey||work.stopped.key]);
 _solverResultPending.set(cacheKey,operation);
 const parallelOnly=!options.useStats&&solverAllowsRound2(render.mapDeft,render.canRound2)&&solverLongBat(groupTotal(render.monGroups),render.bat);
@@ -385,14 +386,14 @@ for(const w of holders)pool.workers[w].postMessage({type:'solveProveDrop',confir
 }
 const fresh=result.needsProofs.filter(t=>!proving.done.has(t.id)&&!proving.pending.has(t.id));
 for(let i=fresh.length-1;i>=0;i--){
-const t=fresh[i],route={key:t.ctx+'\x1e'+t.key,owners:proving.owner,shutFor};
+const t=fresh[i],route={key:t.ctx+'\x1e'+t.key+(t.carry?'\x1ec':''),owners:proving.owner,shutFor};
 const p=queueSolverWorkerMessage({...common,type:'solveProve',task:t},true,operation,undefined,route).then(r=>{proving.pending.delete(t.id);const learned=r.result.learned;delete r.result.learned;proving.done.set(t.id,r.result);if(learned.length)shutLog(t.ctx).log.push([r.worker,learned]);});
 p.catch(()=>{});proving.pending.set(t.id,p);
 }
 if(fresh.length)dispatchSolveQueue();
-const first=result.needsProofs[0].id;
+const first=result.needsProofs.length&&result.needsProofs[0].id;
 if(result.waitAll)await Promise.all(result.needsProofs.map(t=>proving.pending.get(t.id)));
-else while(!proving.done.has(first)){
+else while(first&&!proving.done.has(first)){
 await Promise.race(proving.pending.values());
 if(proving.done.size&&!_siSolveQueue.length&&pool.idle.some(w=>!pool.parked.has(w)))break;
 }
@@ -452,7 +453,7 @@ return result;
 };
 const execute=async()=>{
 if(!pool.waiting){pool.waiting=new Map();pool.reserved=0;}
-operation.slots=options.useStats?1:Math.min(pool.workers.length,Math.max(2,Math.ceil(pool.workers.length*(parallelOnly&&groupTotal(render.monGroups)>=SOLVER_ROUND_SIZE?Math.max(1,render.monGroups.length-1):1)/(parallelOnly?8:4))));
+operation.slots=1;
 await new Promise(resolve=>{
 operation.wake=()=>{pool.waiting.delete(operation);operation.wake=null;resolve();};
 pool.waiting.set(operation,operation.wake);
