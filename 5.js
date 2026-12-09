@@ -117,7 +117,7 @@ finally{[_solverGoldState,_solverSearchIncomplete,_solverSearchLimited,raceMulKi
 }
 function solveSolverStep(m,inbox,live,idle,since){
 setupSolverWorker(m);
-if(solverProof){if(inbox)solverProof.inbox=inbox;if(m.parallelOnly&&idle>0)solverProof.width=Math.max(solverProof.width,idle+1);solverProof.busy=!idle&&inbox&&inbox.distributed;solverProof.since=since;}
+if(solverProof){if(inbox)solverProof.inbox=inbox;if(idle>0)solverProof.width=Math.max(solverProof.width,idle+1);solverProof.since=since;}
 const kept=live||(m.resume?_solverResumeStore.get(m.resume):null);
 let html;
 if(kept){
@@ -174,7 +174,6 @@ finally{if(run)run.spent+=Date.now()-t0;}
 };
 if(m.rerun){
 if(!run)throw new Error('Solver proof run lost');
-if(m.proofs.length)run.inbox.distributed=true;
 for(const r of m.proofs)if(!run.inbox.has(r.id))run.inbox.set(r.id,r);
 for(const[ctx,events]of m.shut||[]){const st=solverProveStores.get(ctx);if(st)solverShutApply(st.ctx,events);}
 at=run.live?run.live.at:0;

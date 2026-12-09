@@ -3702,6 +3702,7 @@ const slots=forms.map(form=>mode===2?form.all:form.plain),picked=[];
 if(slots.some(choices=>choices.length===0))continue;
 const last=slots.reduce((index,choices,i)=>choices.some(choice=>choice.kind>=mode)?i:index,-1);
 if(last<0)continue;
+const prev=combo.map((v,i)=>{const base=solverComboActionSignature([v],true);for(let j=i-1;j>=0;j--)if(solverComboActionSignature([combo[j]],true)===base)return j;return-1;}),at=[];
 const enumerate=(slot,matched)=>{
 if(slot===combo.length){
 const equipped=picked.slice(),sorted=sortComboByPriority(equipped);
@@ -3716,10 +3717,10 @@ seen.add(key);
 result.push(sorted);
 return;
 }
-for(const choice of slots[slot]){
-const hasMatch=matched||choice.kind>=mode;
+for(let k=prev[slot]<0?0:at[prev[slot]];k<slots[slot].length;k++){
+const choice=slots[slot][k],hasMatch=matched||choice.kind>=mode;
 if(!hasMatch&&slot>=last)continue;
-picked[slot]=choice.action;
+picked[slot]=choice.action;at[slot]=k;
 enumerate(slot+1,hasMatch);
 }
 };
@@ -4975,15 +4976,10 @@ bonds.push(q.cap?{any:[gap,ready({expr:[{t:valueTerm(q.vi),part:'val',sign:1}],o
 }
 const fin=solverFinalActionIndex(combo,true),finSk=skills[fin];
 const finKeys=finSk&&['A','G'].includes(SolverActionGate.targetKind(finSk))&&!isSolverNonDamageRemoval(combo[fin])&&solverConditionStatKeys(finSk,false,combo,proof.assign,fin),lead=finKeys?vars.findIndex(v=>solverVarReads(v,proof.assign[fin],finKeys)):-1;
-const limits=(c,box,point)=>{
-if(c.all||c.open===false)return!!c.all;
-if(c.axis>=0&&c.limitAt!==undefined){const i=c.axis;return c.lower?(point?point[i]:box[i].hi)>=c.limitAt:(point?point[i]:box[i].lo)<=c.limitAt;}
-if(c.any)return c.any.some(x=>limits(x,box,point));
-let value=0;
-for(const x of c.expr){
+const part=(c,x,box,point)=>{
 const t=x.term,upper=(c.op==='ge')===(x.sign>0),key=t.single>=0?(point?point[t.single]:upper?box[t.single].hi:box[t.single].lo):undefined;
 if(seek&&!point){
-if(t.single<0&&!t.total){if(t.depends.some(vi=>box[vi].lo<box[vi].hi))return true;}
+if(t.single<0&&!t.total){if(t.depends.some(vi=>box[vi].lo<box[vi].hi))return null;}
 else{
 const b=t.span(box);
 if(b.lo<b.hi&&(!t.dips[x.part]||t.dips[x.part].length)&&t.dip(x.part,b)){
@@ -4994,13 +4990,19 @@ far=upper?-Infinity:Infinity;
 for(let at=b.lo;at<=b.hi;at++)far=Math[upper?'max':'min'](far,t.at(at)[x.part]);
 t.dips[memo]=far;
 }
-value+=x.sign*far;continue;
+return x.sign*far;
 }
 }
 }
 const d=key===undefined?t.read(point,box,upper):t.cache[key]===undefined?t.read(point,box,upper):t.cache[key];
-value+=x.sign*d[x.part];
-}
+return x.sign*d[x.part];
+};
+const limits=(c,box,point)=>{
+if(c.all||c.open===false)return!!c.all;
+if(c.axis>=0&&c.limitAt!==undefined){const i=c.axis;return c.lower?(point?point[i]:box[i].hi)>=c.limitAt:(point?point[i]:box[i].lo)<=c.limitAt;}
+if(c.any)return c.any.some(x=>limits(x,box,point));
+let value=0;
+for(const x of c.expr){const v=part(c,x,box,point);if(v===null)return true;value+=v;}
 return meets(c,value);
 };
 const propagate=box=>{
@@ -5040,9 +5042,16 @@ const direction=directionAt(c,vi);
 if(!direction||direction===3)continue;
 const lower=(c.op==='ge')===(direction===1),b=box[vi];
 if(b.lo===b.hi||seek&&c.expr.some(x=>x.term.single<0&&!x.term.total&&x.term.depends.includes(vi)))continue;
+const own=c.expr.filter(x=>x.term.depends.includes(vi));
+let rest=0;
+for(const x of c.expr)if(!x.term.depends.includes(vi)){const v=part(c,x,box);if(v===null){rest=null;break;}rest+=v;}
+if(rest===null)continue;
 const possible=value=>{
 const lo=b.lo,hi=b.hi;b.lo=value;b.hi=value;
-const ok=limits(c,box);b.lo=lo;b.hi=hi;return ok;
+let sum=rest;
+for(const x of own){const v=part(c,x,box);if(v===null){sum=null;break;}sum+=v;}
+b.lo=lo;b.hi=hi;
+return sum===null||meets(c,sum);
 };
 if(seek&&c.expr.some(x=>x.term.depends.includes(vi)&&x.term.dip(x.part,x.term.span(box)))){
 let lo=b.lo,hi=b.hi;
@@ -5255,104 +5264,68 @@ return--fuel<0||dive(s+1,vals);
 });
 if(!dive(0,[]))return false;
 if(fuel<0){
-const bounds=stages.map(()=>[]),pairs=layout.pairs||(layout.pairs=[]);
-if(!layout.pairIndex){
-layout.pairIndex=stages.map(({groups})=>{
-const byRow=[];
-groups.forEach((g,i)=>{for(const k of g.ge)byRow[k]=i;for(const k of g.le)byRow[k]=i;});
-return byRow;
-});
-for(let a=0;a<rows.length;a++)if(layout.live[a])for(let b=0;b<a;b++)if(layout.live[b]&&rows[a].own.some(vi=>at[vi][b]>=0)){
-pairs.push([a,b,1,1]);
-if(instances.length<2||(combo.length!==6&&combo.length!==8))continue;
-const weights=new Set();
-for(const vi of rows[a].own){
-const i=at[vi][a],j=at[vi][b];
-if(j<0)continue;
-const vec=kinds[vi],first=vec[0],last=vec[vec.length-1],dx=rows[a].sign*(last[i]-first[i]),dy=rows[b].sign*(last[j]-first[j]);
-if(dx*dy>=0)continue;
-const w=Math.round(64*Math.abs(dy/dx));
-if(w>0&&w!==64&&!weights.has(w)){weights.add(w);pairs.push([a,b,w,64]);}
+const live=rows.map((r,k)=>k).filter(k=>layout.live[k]);
+const holds=pick=>live.every(k=>{let n=0;for(const vi of rows[k].own)n+=span[vi].list[pick[stage[vi]]][at[vi][k]];return rows[k].ge?n>=rows[k].c.rhs:n<=rows[k].c.rhs;});
+const take=pick=>{pick.forEach((x,s)=>path[s]=x);return true;},hullOf=new Map();
+const search=(lo,hi)=>{
+for(const k of live){
+let n=0;
+for(const vi of rows[k].own){
+const s=stage[vi],list=span[vi].list,i=at[vi][k],d=span[vi].dir[i],up=rows[k].ge;
+let b=list[d&&(d>0)===up?hi[s]:lo[s]][i];
+if(!d)for(let x=lo[s]+1;x<=hi[s];x++)b=up?Math.max(b,list[x][i]):Math.min(b,list[x][i]);
+n+=b;
+}
+if(rows[k].ge?n<rows[k].c.rhs:n>rows[k].c.rhs)return false;
+}
+if(holds(lo))return take(lo);
+if(holds(hi))return take(hi);
+for(const a of live)for(const b of live){
+if(b<=a||!rows[a].own.some(vi=>rows[b].own.includes(vi)))continue;
+const sa=rows[a].ge?1:-1,sb=rows[b].ge?1:-1,hulls=[],steps=[[1,0],[0,1]];
+for(const vi of new Set(rows[a].own.concat(rows[b].own))){
+const s=stage[vi],key=vi+','+a+','+b+','+lo[s]+','+hi[s];
+let top=hullOf.get(key);
+if(!top){
+const list=span[vi].list,i=at[vi][a],j=at[vi][b],da=i<0?0:sa*span[vi].dir[i],db=j<0?0:sb*span[vi].dir[j],pts=[],cell=x=>[i<0?0:sa*list[x][i],j<0?0:sb*list[x][j],x];
+if(da&&db&&da!==db)for(let t=0;t<=hi[s]-lo[s];t++)pts.push(cell(da>0?hi[s]-t:lo[s]+t));
+else if((da||i<0)&&(db||j<0))pts.push(cell((da||db)>0?hi[s]:lo[s]));
+else{for(let x=lo[s];x<=hi[s];x++)pts.push(cell(x));pts.sort((u,w)=>w[0]-u[0]||w[1]-u[1]);}
+top=[];
+let high=-Infinity;
+for(const pt of pts){
+if(pt[1]<=high)continue;
+high=pt[1];
+while(top.length>1){const[x1,y1]=top[top.length-2],[x2,y2]=top[top.length-1];if((x2-x1)*(pt[1]-y2)<=(y2-y1)*(pt[0]-x2))top.pop();else break;}
+top.push(pt);
+}
+hullOf.set(key,top);
+}
+for(let t=1;t<top.length;t++)steps.push([top[t][1]-top[t-1][1],top[t-1][0]-top[t][0]]);
+hulls.push([s,top]);
+}
+for(const[q,p]of steps){
+let n=0;const picks=[lo.slice(),hi.slice()],ties=[];
+for(const[s,top]of hulls){
+let best=-Infinity,all=[];
+for(const pt of top){const v=q*pt[0]+p*pt[1];if(v>best){best=v;all=[pt[2]];}else if(v===best)all.push(pt[2]);}
+n+=best;for(const pick of picks)pick[s]=all[0];if(all.length>1)ties.push([s,all]);
+}
+if(n<q*sa*rows[a].c.rhs+p*sb*rows[b].c.rhs)return false;
+for(const pick of picks){
+if(holds(pick))return take(pick);
+for(const[s,all]of ties){const keep=pick[s];for(const x of all){pick[s]=x;if(holds(pick))return take(pick);}pick[s]=keep;}
 }
 }
 }
-const appendBounds=weighted=>{
-for(let pairId=0;pairId<pairs.length;pairId++){
-if((pairs[pairId][3]!==1)!==weighted)continue;
-const[a,b,wa,wb]=pairs[pairId],sa=wa*rows[a].sign,sb=wb*rows[b].sign,rhs=sa*rows[a].c.rhs+sb*rows[b].c.rhs;
-let joint=0,apart=0;
-for(let s=stages.length-1;s>=0;s--){
-const vi=stages[s].vi,i=at[vi][a],j=at[vi][b],h=span[vi];
-const separate=(i<0?0:sa*(sa>0?h.min[i]:h.max[i]))+(j<0?0:sb*(sb>0?h.min[j]:h.max[j]));
-apart+=separate;
-if(i<0||j<0)joint+=separate;
-else{
-const known=h.pairs||(h.pairs=new Map()),key=pairId;
-let low=known.get(key);
-if(low===undefined){low=Infinity;for(const v of h.list)low=Math.min(low,sa*v[i]+sb*v[j]);known.set(key,low);}
-joint+=low;
-}
-if(joint<=apart)continue;
-const prior=s?layout.pairIndex[s-1]:[],left=prior[a],right=prior[b];
-if(left===undefined&&right===undefined){if(joint>rhs)return false;}
-else bounds[s].push({left,right,sa,sb,limit:rhs-joint});
-}
-}
-return true;
+let s=-1,w=0;
+for(let t=0;t<lo.length;t++)if(hi[t]-lo[t]>w){w=hi[t]-lo[t];s=t;}
+if(s<0)return false;
+const m=(lo[s]+hi[s])>>1,left=hi.slice(),right=lo.slice();
+left[s]=m;right[s]=m+1;
+return search(lo,left)||search(right,hi);
 };
-if(!appendBounds(false))return false;
-let states=[[]],pi,strong=instances.length>1&&combo.length===6;const trail=[];
-if(strong&&!appendBounds(true))return false;
-for(let s=0;s<stages.length;s++){
-const{pivot,exact,better}=stages[s],G=stages[s].groups.length,next=new Map(),only=exact.length===1?exact[0]:-1,last=s===stages.length-1;
-if(!strong&&instances.length>1&&combo.length===8&&states.length*plan[s].pool.length>=65536){
-strong=true;if(!appendBounds(true))return false;
-}
-const keep=(vals,ci)=>{
-let id=only>=0?vals[only]:'';
-if(exact.length>1){id=String(vals[exact[0]]);for(let i=1;i<exact.length;i++)id+=','+vals[exact[i]];}
-const kept=next.get(id);
-if(!kept){vals[G]=pi;vals[G+1]=ci;next.set(id,vals.slice());}
-else if(better*(vals[pivot]-kept[pivot])>0){
-for(let g=0;g<G;g++)kept[g]=vals[g];
-kept[G]=pi;kept[G+1]=ci;
-}
-return last;
-};
-priorState:for(pi=0;pi<states.length;pi++){
-const prev=states[pi];
-for(const c of bounds[s])if((c.left===undefined?0:c.sa*prev[c.left])+(c.right===undefined?0:c.sb*prev[c.right])>c.limit)continue priorState;
-if(sweep(s,prev,keep))break;
-}
-states=[...next.values()];
-if(states.length>1){
-const dir=stages[s].groups.map(q=>q.ge.length&&q.le.length?0:q.ge.length?1:-1),one=[],same=[],buckets=new Map(),kept=[];
-dir.forEach((d,g)=>(d?one:same).push(g));
-for(const st of states){let k='';for(const g of same)k+=st[g]+',';const list=buckets.get(k);if(list)list.push(st);else buckets.set(k,[st]);}
-for(const list of buckets.values()){
-list.sort((a,b)=>{for(const g of one){const d=dir[g]*(b[g]-a[g]);if(d)return d;}return 0;});
-if(one.length<2){kept.push(list[0]);continue;}
-const[g1,g2]=one.length===2?[one[1],one[1]]:[one[1],one[2]],xs=[],ys=[],front=[];
-for(const st of list){
-const x=dir[g1]*st[g1],y=dir[g2]*st[g2];
-if(one.length>3){if(!front.some(f=>one.every(g=>dir[g]*f[g]>=dir[g]*st[g]))){front.push(st);kept.push(st);}continue;}
-let lo=0,hi=xs.length;
-while(lo<hi){const mid=(lo+hi)>>1;if(xs[mid]>=x)lo=mid+1;else hi=mid;}
-if(lo&&ys[lo-1]>=y)continue;
-let end=lo;
-while(end<xs.length&&ys[end]<=y)end++;
-xs.splice(lo,end-lo,x);ys.splice(lo,end-lo,y);
-kept.push(st);
-}
-}
-states=kept;
-}
-if(!states.length)return false;
-const links=new Uint32Array(states.length*2);
-for(let i=0;i<states.length;i++){links[2*i]=states[i][G];links[2*i+1]=states[i][G+1];states[i].length=G;}
-trail.push(links);
-}
-for(let s=stages.length-1,back=0;s>=0;s--){const links=trail[s];path[s]=links[2*back+1];back=links[2*back];}
+if(!search(stages.map(()=>0),stages.map(({vi})=>span[vi].list.length-1)))return false;
 }
 stages.forEach(({vi},s)=>{point[vi]=span[vi].xs[path[s]];});
 layout.points.push(point);
@@ -5376,7 +5349,7 @@ let vi=-1,width=0;
 box.forEach((b,i)=>{if(b.hi-b.lo>width&&(!seek||constraints.some(c=>directionAt(c,i)))){vi=i;width=b.hi-b.lo;}});
 if(vi<0)return null;
 if(run.reach===undefined)run.reach=box.reduce((n,b)=>n+Math.ceil(Math.log2(b.hi-b.lo+1)),0);
-if(run.nodes>run.reach&&!feasible(box)){run.cut=run.path.findIndex(b=>!feasible(b));return null;}
+if(run.nodes>run.reach&&!feasible(box)){let k=run.path.length;while(k>0&&!feasible(run.path[k-1]))k--;run.cut=k<run.path.length?k:-1;return null;}
 const mid=(box[vi].lo+box[vi].hi)>>1;
 run.path.push(box);
 const found=find(copyBox(box,vi,box[vi].lo,mid),preferred,run);
@@ -6235,8 +6208,13 @@ for(const v of e.combo){
 if(!(v.at>0)||isSolverNonDamageRemoval(v))continue;
 const sk=lookupSkill(v.jp),stat=sk?solverConditionStatKeys(sk):[];
 if(stat.length!==1)return;
-const hits=SolverActionGate.hits(v),eff=actionPlus1(sk,v.equip),boosts=solverEggDamageAction(v,sk)?muls:[1];
+const hits=SolverActionGate.hits(v),eff=actionPlus1(sk,v.equip),boosts=solverEggDamageAction(v,sk)?muls:[1],own=envelope.pairs.get(solverComboActionSignature([v],true)+'|'+inst.hex+'|'+(fEls||'')+'|'+T);
+if(own){
+if(!own.rho){own.rho=[0,1];for(let i=0;i<own.pairs.length;i+=2)if(own.pairs[i]*own.rho[1]>own.rho[0]*own.pairs[i+1])own.rho=[own.pairs[i],own.pairs[i+1]];}
+if(own.rho[0]*q>p*own.rho[1]){p=own.rho[0];q=own.rho[1];}
+}
 for(let n=1;n<=(atkDecay(sk)?Math.min(T,5):1);n++)for(const els of fEls?[null,fEls]:[null])for(const mul of boosts){
+if(own&&mul===1)continue;
 const key=solverComboActionSignature([v],true)+'|'+inst.hex+'|'+n+'|'+(els||'')+'|'+mul;
 let r=ratios.get(key);
 if(!r){
@@ -6620,6 +6598,7 @@ if(fits<2){trials.push({combo:c,state,acceptActions});return won();}
 if(!initial&&plain&&!below&&solverGoldFound()&&fieldProof&&!form().eggs&&!form().fEls&&!c.some(v=>isSolverRandomTargetSkill(lookupSkill(v.jp)))){
 const{targets:field,choices,main,mercyAction}=fieldProof,party=neutralMemo?neutralMemo.party:NEUTRAL_PARTY(),tables=_solverDmgCache.search.coupled||(_solverDmgCache.search.coupled=new Map());
 let open=false;
+const extra=bat-c.reduce((n,v)=>n+(v.at||0),0),round=solverRoundCost(c,field.length,true);
 solverNeutralLayouts(c,party,neutralMemo,new Map(),assign=>{
 const vars=solverConditionVariables(c,assign,_offTargets),use=[];
 for(let ci=0;ci<c.length;ci++){
@@ -6632,11 +6611,11 @@ const v=c[ci],x=use[ci]<0?null:vars[use[ci]],lo=x?x.floor:0,top=x?x.ceiling||999
 let r=tables.get(key);
 if(!r){
 const sk=lookupSkill(v.jp),hits=SolverActionGate.hits(v),base=party[assign[ci]].stats;
-r={mn:new Float64Array(top-lo+1),mx:new Float64Array(top-lo+1),up:true};
+r={mn:new Float64Array(top-lo+1),mx:new Float64Array(top-lo+1),hd:new Float64Array(top-lo+1),up:true};
 for(let i=0;i<=top-lo;i++){
 const w=solverActionDamage(sk,field[t].hex,null,skillDamagePerHit(sk,v,field[t].hex,x?{...base,[x.key]:lo+i}:base,null,n),hits,1,99);
-r.mn[i]=w.min;r.mx[i]=w.max;
-if(i&&(r.mn[i]<r.mn[i-1]||r.mx[i]<r.mx[i-1]))r.up=false;
+r.mn[i]=w.min;r.mx[i]=w.max;r.hd[i]=w.head;
+if(i&&(r.mn[i]<r.mn[i-1]||r.mx[i]<r.mx[i-1]||r.hd[i]<r.hd[i-1]))r.up=false;
 }
 const end=r.mx.length-1,a=r.mx[end]>0?r.mn[end]/r.mx[end]:0;
 r.a=a;r.b=-Infinity;for(let i=0;i<=end;i++)r.b=Math.max(r.b,r.mn[i]-a*r.mx[i]);
@@ -6661,7 +6640,7 @@ while(a<b){const m=(a+b)>>1;if(killer.r.mn[m]>=need)b=m;else a=m+1;}
 if(a>L[u]){L[u]=a;changed=true;}
 }
 }
-const sum=(u,i)=>{let s=0;for(const q of list)if(q.vi===u)s+=(ge?q.r.mn:q.r.mx)[q.vi<0?0:i];return s;};
+const sum=(u,i)=>{let s=0;for(const q of list)if(q.vi===u)s+=(q.a||(ge?q.r.mn:q.r.mx))[q.vi<0?0:i];return s;};
 let total=0;
 const owners=[...new Set(list.map(q=>q.vi))];
 for(const u of owners)total+=sum(u,u<0?0:ge?H[u]:L[u]);
@@ -6678,13 +6657,50 @@ if(L[u]>H[u])return false;
 }
 return true;
 };
-const walk=(ci,mask,L,H,hits,cons)=>{
+const walk=(ci,mask,L,H,hits,cons,r1)=>{
 if(open)return true;
 if(ci===c.length){
-if(mask)return false;
-const used=[...new Set(cons.flatMap(x=>x.list.map(q=>q.vi)))].filter(u=>u>=0);
+if(mask||extra!==(r1?round:0))return false;
+const used=[...new Set(cons.flatMap(x=>x.list.map(q=>q.vi)))].filter(u=>u>=0),side=(x,q)=>q.a||(x.ge?q.r.mn:q.r.mx);
+const lowest=(L,H,order)=>{
+const P=H.slice();
+for(const u of order){
+let a=L[u],b=P[u];
+while(a<b){const m=(a+b)>>1;P[u]=m;if(cons.every(x=>!x.ge||x.list.reduce((s,q)=>s+side(x,q)[q.vi<0?0:P[q.vi]],0)>=x.rhs))b=m;else a=m+1;}
+P[u]=a;
+}
+return fits(P,P.slice(),cons);
+};
+const apart=(L,H)=>cons.some(g=>g.ge&&cons.some(l=>{
+if(l.ge||!l.list.some(q=>q.vi>=0&&g.list.some(p=>p.vi===q.vi)))return false;
+const own=new Set(),hulls=[],steps=[];
+let kg=0,kl=0;
+for(const q of g.list)if(q.vi<0)kg+=side(g,q)[0];else own.add(q.vi);
+for(const q of l.list)if(q.vi<0)kl+=side(l,q)[0];else own.add(q.vi);
+for(const u of own){
+const pts=[];
+for(let x=L[u];x<=H[u];x++){
+let y=0,z=0;
+for(const q of g.list)if(q.vi===u)y+=side(g,q)[x];
+for(const q of l.list)if(q.vi===u)z+=side(l,q)[x];
+while(pts.length&&pts[pts.length-1][0]===z&&pts[pts.length-1][1]<=y)pts.pop();
+if(pts.length&&y<=pts[pts.length-1][1])continue;
+while(pts.length>1){const[z1,y1]=pts[pts.length-2],[z2,y2]=pts[pts.length-1];if((y2-y1)*(z-z2)<=(y-y2)*(z2-z1))pts.pop();else break;}
+pts.push([z,y]);
+}
+for(let i=1;i<pts.length;i++)steps.push([pts[i][1]-pts[i-1][1],pts[i][0]-pts[i-1][0]]);
+hulls.push(pts);
+}
+return steps.some(([p,q])=>{
+let s=q*kg-p*kl;
+for(const pts of hulls){let b=-Infinity;for(const[z,y]of pts)b=Math.max(b,q*y-p*z);s+=b;}
+return s<q*g.rhs-p*l.rhs;
+});
+}));
 const exact=(L,H)=>{
 if(!fits(L,H,cons))return false;
+if(fits(L.slice(),L.slice(),cons)||fits(H.slice(),H.slice(),cons)||lowest(L,H,used)||lowest(L,H,used.slice().reverse()))return true;
+if(apart(L,H))return false;
 let u=-1,w=0;
 for(const i of used)if(H[i]-L[i]>w){w=H[i]-L[i];u=i;}
 if(u<0)return true;
@@ -6698,7 +6714,7 @@ const v=c[ci],states=choices.get(v)||(v.jp==='みのがす'&&choices.get(mercyAc
 if(!states)return open=true;
 for(const edge of states[mask]){
 if(edge.random&&!last)continue;
-if(!(v.at>0)||isSolverNonDamageRemoval(v)){if(!(mask^(edge.take||0))===last&&walk(ci+1,mask^(edge.take||0),L,H,hits,cons))return true;continue;}
+if(!(v.at>0)||isSolverNonDamageRemoval(v)){if(!(mask^(edge.take||0))===last&&walk(ci+1,mask^(edge.take||0),L,H,hits,cons,r1||ci<SOLVER_ROUND_SIZE&&!!edge.take))return true;continue;}
 const hit=edge.hit&mask,sk=lookupSkill(v.jp),fresh=[];
 for(let t=0,k=0;t<field.length;t++)if(hit>>t&1){
 const r=table(ci,t,atkDecay(sk)?Math.min(++k,5):1);
@@ -6709,16 +6725,21 @@ for(let take=hit;;take=(take-1)&hit){
 const left=mask^take;
 if(!left===last&&(!(take&~main)||(mask&main)!==main||(take&main))){
 const next=cons.slice(),own=hits.slice();
-for(let t=0;t<field.length;t++)if(hit>>t&1){own[t]=fresh[t];next.push(take>>t&1?{list:fresh[t],rhs:field[t].hp,ge:true,cap:field[t].hpLow-1}:{list:fresh[t],rhs:field[t].hpLow-1,ge:false});}
+for(let t=0;t<field.length;t++)if(hit>>t&1){
+own[t]=fresh[t];
+next.push(take>>t&1?{list:fresh[t],rhs:field[t].hp,ge:true,cap:field[t].hpLow-1}:{list:fresh[t],rhs:field[t].hpLow-1,ge:false});
+const q=fresh[t][fresh[t].length-1];
+if(take>>t&1&&SolverActionGate.hits(v)>1)next.push({list:hits[t].concat({vi:q.vi,r:q.r,a:q.r.hd}),rhs:field[t].hpLow-1,ge:false});
+}
 const L2=L.slice(),H2=H.slice();
-if(fits(L2,H2,next)&&walk(ci+1,left,L2,H2,own,next))return true;
+if(fits(L2,H2,next)&&walk(ci+1,left,L2,H2,own,next,r1||ci<SOLVER_ROUND_SIZE&&!!take))return true;
 }
 if(!take)break;
 }
 }
 return false;
 };
-if(walk(0,(1<<field.length)-1,vars.map(()=>0),vars.map(x=>(x.ceiling||999)-x.floor),field.map(()=>[]),[]))open=true;
+if(walk(0,(1<<field.length)-1,vars.map(()=>0),vars.map(x=>(x.ceiling||999)-x.floor),field.map(()=>[]),[],false))open=true;
 return open;
 });
 if(!open)return false;
@@ -6750,7 +6771,7 @@ if(context.remote){
 const tag=solverProofTag('P',orange?'1':'');
 let work=_offProofs.get(key);
 if(!work||due(work)){
-const ask=work||{remote:context.remote,key,combo:e.combo,hist:[],handles:{}},local=!peek||(work?work.self:!solverProof.parallelOnly&&(Date.now()-solverProof.since<1000||solverProof.busy&&(g.gold||g.orange||T<=1||e.combo.length<=SOLVER_ROUND_SIZE||solverMercyIndex(e.combo,context.walk)<0)));
+const ask=work||{remote:context.remote,key,combo:e.combo,hist:[],handles:{}},local=!peek||(work?work.self:!solverProof.parallelOnly&&(Date.now()-solverProof.since<1000));
 if(peek&&local)return true;
 if(work&&!work.trials){
 if(peek)return true;
