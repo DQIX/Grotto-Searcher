@@ -45,7 +45,7 @@ function releasePoolWorker(wi){const p=_dq9Pool;if(p&&!p.idle.includes(wi))p.idl
 function getSearchWorkerPool(){
 if(!_dq9PreflightDone||_dq9PoolFailed)return null;
 if(_dq9Pool)return _dq9Pool;
-const pool={workers:[],idle:[]},count=getWorkerCount();
+const pool={workers:[],idle:[],parked:new Set()},count=getWorkerCount();
 try{
 const url=getWorkerBlobURL();
 for(let i=0;i<count;i++){
@@ -254,11 +254,13 @@ if(msg.task){
 const same=p.idle.findIndex(w=>p.workers[w].solverProofCtx===msg.task.ctx);
 return p.idle.splice(same<0?0:same,1)[0];
 }
+const free=i=>msg.type!=='solve'||!p.parked.has(p.idle[i]);
 for(let i=p.idle.length-1;i>=0;i--){
 const w=p.workers[p.idle[i]];
-if(msg.spec?w.solverSpec===msg.spec:w.solverType===msg.type)return p.idle.splice(i,1)[0];
+if(free(i)&&(msg.spec?w.solverSpec===msg.spec:w.solverType===msg.type))return p.idle.splice(i,1)[0];
 }
-return p.idle.pop();
+for(let i=p.idle.length-1;i>=0;i--)if(free(i))return p.idle.splice(i,1)[0];
+return-2;
 }
 const at=p.idle.indexOf(prefer);
 return at<0?-2:p.idle.splice(at,1)[0];
@@ -266,15 +268,16 @@ return at<0?-2:p.idle.splice(at,1)[0];
 function dispatchSolveQueue(){
 const pool=_dq9Pool;
 if(pool&&pool.waiting)for(const[op,start]of pool.waiting){
-if(pool.reserved+op.slots>pool.workers.length)break;
-pool.reserved+=op.slots;op.admitted=true;start();
+if(pool.reserved+op.slots<=pool.workers.length){pool.reserved+=op.slots;op.admitted=true;start();}
+else if(!_siSolveQueue.length&&pool.idle.some(w=>!pool.parked.has(w)))start();
+else break;
 }
 for(let i=0;i<_siSolveQueue.length;){
 const t=_siSolveQueue[i],route=t.route,wi=takeIdlePoolWorker(route?route.owners.get(route.key):t.prefer,t.msg);
 if(wi===-1)return;
 if(wi<0){i++;continue;}
 _siSolveQueue.splice(i,1);
-_siSolveBusy.set(wi,t);
+_siSolveBusy.set(wi,t);_dq9Pool.parked.delete(wi);
 if(route){route.owners.set(route.key,wi);t.msg.task.shut=route.shutFor(t.msg.task.ctx,wi);}
 const worker=_dq9Pool.workers[wi],spec=t.msg.spec;
 worker.postMessage(spec&&spec===worker.solverSpec?{...t.msg,spec:null}:t.msg);
@@ -372,6 +375,7 @@ ensureCurrent();
 const chain=msg.proveKey&&solverMapEntry(operation.chains||(operation.chains=new Map()),msg.proveKey,()=>[]);
 if(chain&&!chain.includes(msg))chain.push(msg);
 while(result.needsProofs){
+pool.parked.add(result.worker);
 for(const[ctx,events]of result.learned||[])shutLog(ctx).log.push([result.worker,events]);
 if(!proving.confirmed&&result.needsProofs.some(t=>t.tag.split('|')[1]==='A')){
 proving.confirmed=true;
