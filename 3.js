@@ -291,7 +291,7 @@ function handleSolveMessage(workerIdx,m){
 const t=_siSolveBusy.get(workerIdx);
 if(!t||m.solveId!==t.solveId)return;
 _siSolveBusy.delete(workerIdx);
-if(m.needsProofs)_dq9Pool.parked.add(workerIdx);
+const pk=_dq9Pool.parked;if(m.needsProofs&&(pk.has(workerIdx)||pk.size<_dq9Pool.workers.length-1))pk.add(workerIdx);
 releasePoolWorker(workerIdx);
 if(SOLVER_DONE_TYPES.has(m.type))t.resolve(Object.assign(m,{worker:workerIdx}));
 else t.reject(new Error(m.message||'Solver Worker error'));
@@ -342,6 +342,20 @@ if(!idle&&!(keys&&keys.size))return;
 const msg={type:'solveProveDrop',keys:Array.from(keys||[]),idle};
 for(const w of pool.workers){w.solverSpec=null;w.postMessage(msg);}
 }
+const solverTimes=[],solverTimeMark={gen:-1,at:0};
+function noteSolverTime(render,options,operation,began){
+const now=performance.now();
+if(solverTimeMark.gen!==operation.gen){solverTimeMark.gen=operation.gen;solverTimeMark.at=began;}
+const diff=Math.round(now-Math.max(solverTimeMark.at,began));
+solverTimeMark.at=Math.max(solverTimeMark.at,now);
+const row={diff,enemy:render.monGroups.map(g=>g.hex+'x'+g.count).join('+'),bat:render.bat,round2:!!render.canRound2,owner:operation.owner,cancelled:operation.cancelled||operation.gen!==_siSolveGen};
+row.task={render,options:{useStats:!!options.useStats,multiPlayer:!!options.multiPlayer,chars:options.chars,blockFallback:!!options.blockFallback,metalGate:!!options.metalGate}};
+solverTimes.push(row);
+if(solverTimes.length>5000)solverTimes.splice(0,1000);
+if(row.diff>=1000&&!row.cancelled)console.log('[Solver] +'+row.diff+'ms '+row.enemy+' AT'+row.bat+(row.round2?' R2':'')+' '+row.owner+' #'+(solverTimes.length-1));
+}
+function solverSlowest(n=20){console.table(solverTimes.map((r,i)=>({i,diff:r.diff,enemy:r.enemy,bat:r.bat,round2:r.round2,owner:r.owner,cancelled:r.cancelled})).sort((a,b)=>b.diff-a.diff).slice(0,n));}
+function copySolverTask(i){const r=i===undefined?solverTimes.slice().sort((a,b)=>b.diff-a.diff)[0]:solverTimes[i];if(!r)return;const text=JSON.stringify(r.task);navigator.clipboard.writeText(text).then(()=>console.log('[Solver] copied +'+r.diff+'ms '+r.enemy+' AT'+r.bat),()=>console.log(text));}
 function queueSolveTask(render,options,idBase,bucketBase,owner){
 const cacheKey=solverResultCacheKey(render,options);
 const cached=getCachedSolverResult(cacheKey,idBase,bucketBase);
@@ -377,7 +391,7 @@ ensureCurrent();
 const chain=msg.proveKey&&solverMapEntry(operation.chains||(operation.chains=new Map()),msg.proveKey,()=>[]);
 if(chain&&!chain.includes(msg))chain.push(msg);
 while(result.needsProofs){
-pool.parked.add(result.worker);
+if(pool.parked.has(result.worker)||pool.parked.size<pool.workers.length-1)pool.parked.add(result.worker);
 for(const[ctx,events]of result.learned||[])shutLog(ctx).log.push([result.worker,events]);
 if(!proving.confirmed&&result.needsProofs.some(t=>t.tag.split('|')[1]==='A')){
 proving.confirmed=true;
@@ -440,7 +454,7 @@ return result;
 };
 const buildStage=async(kind,stage)=>{
 ensureCurrent();
-const key=kind+':'+(stage||'')+(options.blockFallback&&render.monGroups.every(g=>!(g.count>0)||solverHexBlock(g.hex)>0)?':open':'');
+const key=kind+':'+(stage||'')+(options.blockFallback&&render.monGroups.every(g=>!(g.count>0)||MONSTER_DB[g.hex].s[4]>0)?':open':'');
 let pending=operation.stages.get(key);
 if(!pending){
 const spec=prepareParallelSolverSpec(render,options,kind,stage);
@@ -471,6 +485,7 @@ return finalRender(killAllR1&&{prebuiltKillAll:killAllR1,deferKillAll:true});
 const prebuiltKmc=planType==='kill_mercy_clear'?await buildStage('kmc','r1'):null;
 return finalRender({prebuiltKmc,deferKillAll:true});
 };
+const began=performance.now();
 operation.promise=execute().then(result=>{
 ensureCurrent();
 if(result&&result.verdictOnly){
@@ -492,6 +507,7 @@ return setCachedSolverResult(cacheKey,result,idBase,bucketBase);
 solverRejectQueued(err,task=>task.owner!==operation);
 throw err;
 }).finally(()=>{
+noteSolverTime(render,options,operation,began);
 if(operation.admitted)pool.reserved-=operation.slots;
 if(_solverResultPending.get(cacheKey)===operation)_solverResultPending.delete(cacheKey);
 solverReleaseWork(pool,operation.proveKeys);
