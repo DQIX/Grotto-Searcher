@@ -2233,7 +2233,7 @@ const context=JSON.stringify([useStats,useStats?chars:null,hex]);
 if(_solverDmgCache.context===context)return;
 _solverDmgCache=new WeakMap();
 _solverDmgCache.context=context;
-_solverDmgCache.search={paper:new Map(),damage:new Map(),...solverEstimates(),variables:new Map(),terms:new Map(),kmcTails:new Map(),kmcTailContext:null,equipOptions:new Map(),killer:new Map(),guaranteed:new Map(),mercyFields:new WeakMap(),metalTails:new WeakMap(),blockFields:new WeakMap(),shards:new WeakMap()};
+_solverDmgCache.search={paper:new Map(),damage:new Map(),...solverEstimates(),variables:new Map(),terms:new Map(),kmcTailContext:null,equipOptions:new Map(),killer:new Map(),guaranteed:new Map(),mercyFields:new WeakMap(),metalTails:new WeakMap(),blockFields:new WeakMap(),shards:new WeakMap()};
 }
 function trimGroups(groups,max){
 const out=groups.slice();
@@ -6109,23 +6109,13 @@ groups.forEach((q,g)=>{if(!q.ge.length!==!q.le.length&&(pivot<0||q.reach>groups[
 groups.forEach((q,g)=>{if(g!==pivot)exact.push(g);});
 return{vi,groups,closing,pivot,exact,better:pivot<0?0:groups[pivot].ge.length?1:-1};
 });
-layout={extra,axes,list:constraints.slice(),broken,live,multi,rows,at,kinds,label,stage,stages,memo:new Map(),seen:new Map(),points:kinds.map(k=>k&&[]),found:0};
+layout={extra,axes,list:constraints.slice(),broken,live,multi,rows,at,kinds,label,stage,stages,memo:new Map(),seen:new Map(),points:[]};
 }
 if(layout.broken)return false;
 if(layout.extra.length)box=box.concat(layout.extra.map(t=>t.span(box)));
 const known=box.map(b=>b.lo+','+b.hi).join(),answer=layout.seen.get(known);
 if(answer!==undefined)return answer;
-if(layout.found){
-let pick=null,from=0,size=Infinity;
-for(let i=0;i<box.length&&size;i++){
-const list=layout.points[i];
-if(!list)continue;
-const a=solverFirstAtLeast(list,i,box[i].lo),n=solverFirstAtLeast(list,i,box[i].hi+1)-a;
-if(n<size){pick=list;from=a;size=n;}
-}
-if(!pick&&size)return true;
-for(let j=from;j<from+size;j++)if(pick[j].every((x,i)=>!layout.kinds[i]||x>=box[i].lo&&x<=box[i].hi))return true;
-}
+for(const point of layout.points)if(point.every((x,i)=>!layout.kinds[i]||x>=box[i].lo&&x<=box[i].hi))return true;
 const{multi,rows,at,kinds,label,stage,stages,memo}=layout,span=[],result=(()=>{
 for(let vi=0;vi<box.length;vi++){
 if(!kinds[vi])continue;
@@ -6301,22 +6291,28 @@ return search(lo,left)||search(right,hi);
 if(!search(stages.map(()=>0),stages.map(({vi})=>span[vi].list.length-1)))return false;
 }
 stages.forEach(({vi},s)=>{point[vi]=span[vi].xs[path[s]];});
-layout.points.forEach((list,i)=>{if(list)list.splice(solverFirstAtLeast(list,i,point[i]),0,point);});
-layout.found++;
+if(layout.points.push(point)>64)layout.points.shift();
 return true;
 })();
 layout.seen.set(known,result);
 return result;
 };
 const copyBox=(box,axis,lo,hi)=>box.map((b,i)=>i===axis?{lo,hi}:{...b});
-const find=(input,preferred,run={nodes:0,path:[],cut:-1})=>{
+const find=(input,preferred,run={nodes:0,path:[],cut:-1,limit:Infinity})=>{
 if(boundsExhausted)return null;
 if(--findBudget<0){boundsExhausted=true;return null;}
-run.nodes++;
+if(++run.nodes>run.limit){run.over=true;return null;}
 const box=propagate(input);if(!box)return null;
+const key=run.done&&box.map(b=>b.lo+':'+b.hi).join();if(key&&run.done.has(key))return null;
 if(below&&constraints.length&&box.every((b,i)=>b.lo>=below[i]))return null;
 const steer=seek?constraints.reduce((m,c)=>m|c.directions,0):0,moving=i=>(steer>>>(2*i)&3)!==0;
 const candidate=box.map((b,i)=>Math.max(b.lo,Math.min(b.hi,preferred[i])));
+if(seek&&!below&&run.nodes===1){
+const root=vars.map((v,i)=>i),up=i=>root[i]===i?i:root[i]=up(root[i]),each=(c,f)=>c.any?c.any.forEach(x=>each(x,f)):c.expr&&c.expr.forEach(x=>x.term.depends.forEach(f));
+for(const c of constraints){let a=-1;each(c,vi=>{const r=up(vi);if(a<0)a=r;else if(r!==a)root[r]=a;});}
+const live=new Set();vars.forEach((v,i)=>{if(moving(i))live.add(up(i));});
+for(const c of constraints){let open=false;each(c,vi=>{if(live.has(up(vi)))open=true;});if(!open&&!limits(c,null,candidate))return null;}
+}
 if(seek&&below&&constraints.length&&candidate.every((x,i)=>x>=below[i])){const free=box.findIndex((b,i)=>b.lo<below[i]&&!moving(i));if(free>=0)candidate[free]=box[free].lo;}
 if(checked(candidate))return candidate;
 const low=box.map((b,i)=>seek&&!moving(i)?candidate[i]:b.lo);if(checked(low))return low;
@@ -6325,13 +6321,35 @@ box.forEach((b,i)=>{if(b.hi-b.lo>width&&(!seek||moving(i))){vi=i;width=b.hi-b.lo
 if(vi<0)return null;
 if(run.reach===undefined)run.reach=box.reduce((n,b)=>n+Math.ceil(Math.log2(b.hi-b.lo+1)),0);
 if(run.nodes>run.reach&&!feasible(box)){let k=run.path.length;while(k>0&&!feasible(run.path[k-1]))k--;run.cut=k<run.path.length?k:-1;return null;}
+const at=run.nodes>run.reach&&!run.plain?constraints.findIndex(c=>c.any&&c.any.filter(o=>limits(o,box)).length>1):-1;
+if(at>=0){
+const c=constraints[at],options=c.any.filter(o=>limits(o,box)),open=options.map(()=>true),done=new Set(),dones=options.map(()=>new Set());
+for(let size=4096;;size*=2){
+if(run.nodes>=run.limit){run.over=true;return null;}
+const whole={nodes:run.nodes,path:run.path,cut:-1,reach:run.reach,limit:Math.min(run.nodes+size,run.limit),plain:true,done},found=find(box,preferred,whole);
+run.nodes=whole.nodes;
+if(found)return found;
+if(!whole.over){run.cut=whole.cut<run.path.length?whole.cut:-1;return null;}
+for(let i=0;i<options.length;i++){
+if(!open[i])continue;
+if(run.nodes>=run.limit){run.over=true;return null;}
+constraints[at]=options[i];
+const sub={nodes:run.nodes,path:[],cut:-1,reach:run.reach,limit:Math.min(run.nodes+(size>>3),run.limit),plain:true,done:dones[i]},hit=find(box,preferred,sub);
+constraints[at]=c;run.nodes=sub.nodes;
+if(hit)return hit;
+if(!sub.over)open[i]=false;
+}
+if(!open.some(x=>x)){run.cut=-1;return null;}
+}
+}
 const mid=(box[vi].lo+box[vi].hi)>>1;
 run.path.push(box);
 const found=find(copyBox(box,vi,box[vi].lo,mid),preferred,run);
-if(found||run.cut>=0&&run.cut<run.path.length){run.path.pop();return found;}
+if(found||run.over||run.cut>=0&&run.cut<run.path.length){run.path.pop();if(key&&!found&&!run.over)run.done.add(key);return found;}
 run.cut=-1;
 const result=find(copyBox(box,vi,mid+1,box[vi].hi),preferred,run);
 run.path.pop();
+if(key&&!result&&!run.over)run.done.add(key);
 return result;
 };
 if(seek){
@@ -6628,6 +6646,10 @@ add(expression(cumulative[i],'max'),'ge',inst.hpLow);
 orange.push({expr:expression(cumulative[i],'min'),op:'le',rhs:inst.hp-1});
 }else if(step.dead)add(expression(cumulative[i],part),'ge',mode==='min'?inst.hp:inst.hpLow);
 else add(expression(cumulative[i],'max'),'le',inst.hpLow-1);
+}
+if(proof.rating==='orange'&&mode==='min'&&ci===combo.length-1)for(let k=0;k<row.targets.length;k++)if(k!==row.steps.length-1){
+const i=row.targets[k],inst=instances[i],sum=k<row.steps.length?cumulative[i]:[...cumulative[i],term(ci,inst.hex,row.fourceOn,undefined,k+1)];
+add({any:[{expr:expression(sum,'max'),op:'le',rhs:inst.hpLow-1},{expr:expression(sum,'min'),op:'ge',rhs:inst.hp}]});
 }
 }
 if(orange.length)add({any:orange});
@@ -7030,7 +7052,6 @@ if(sample)root.eggAssign=sample.eggAssign;
 const result=solveSolverConditionBounds(combo,targets,hexId,bat,root,tensionMul,fourceEls);
 return sample?regions:result;
 }
-function solverFirstAtLeast(list,i,v){let lo=0,hi=list.length;while(lo<hi){const mid=(lo+hi)>>1;if(list[mid][i]<v)lo=mid+1;else hi=mid;}return lo;}
 function findSolverConditionProof(combo,targets,hexId,bat,acceptActions,goldOnly,state,neutralMemo){
 if(solverGoldFound())goldOnly=true;
 const below=!!(_solverGoldState&&_solverGoldState.below),work=(_solverGoldState&&_solverGoldState.orangeWork)||state.orangeWork;
@@ -8296,39 +8317,19 @@ if(benefit>best)best=benefit;
 }
 return best;
 };
-let tails=null,tailShape=null;
+let tailShape=null;
 if(spec.maxPostAlive>0){
 const state=_solverDmgCache.search,context=JSON.stringify([spec.bat,spec.T,spec.postAlive,spec.maxPostAlive,spec.round2Cost,spec.canRound2,spec.hexId,solverApplyBuildContext(),solverBlockRuleEnabled(),solverMultiPlayerEnabled(),DISPLAY_LANG]);
 if(state.kmcTailContext!==context){
-state.kmcTails.clear();state.kmcTailContext=context;
+state.kmcTailContext=context;
 state.kmcTailShape={maxMonCount:spec.maxPostAlive,hex:spec.hexId,atLimits:{bat:spec.bat,slots:(spec.canRound2?SOLVER_MAX_ACTIONS:SOLVER_ROUND_SIZE)-2}};
 }
-tails=state.kmcTails;tailShape=state.kmcTailShape;
+tailShape=state.kmcTailShape;
 }
-const tailCombos=(target,maxLen,lateOnly,whole)=>{
-const key=target+':'+maxLen+':'+lateOnly,known=tails.get(key);
-if(known&&(known.whole||!whole)){solverSearchFlags(known);return known;}
-const outer=solverSearchFlags(),part=[];
-_solverSearchIncomplete=false;_solverSearchLimited=false;
-try{
-const raw=solveBattleCombo(target,spec.postAlive,maxLen,null,{...tailShape,plain:!lateOnly,lateOnly,keep:!whole&&(c=>{if((!metals||solverMetalSupOK(c,metals))&&part.push(c.slice())>=1024)throw part;return null;})});
-const combos=whole?metals?raw.filter(c=>solverMetalSupOK(c,metals)):raw:part,entry={combos,whole:true,...solverSearchFlags()};
-tails.set(key,entry);
-return entry;
-}catch(stop){
-if(stop!==part)throw stop;
-const entry={combos:part,whole:false,...solverSearchFlags()};
-tails.set(key,entry);
-return entry;
-}finally{solverSearchFlags(outer);}
-};
 const append=(out,head,remaining,free,lateOnly,buffs)=>{
 if(full(out)||metals&&remaining===0)return buffs;
-let source=remaining===0?null:tailCombos(remaining,free,lateOnly),parts=source&&source.combos;
-if(parts&&!parts.length)return buffs;
-const headMercy=[...head,ACT_MERCY];
-for(let i=0,n=parts?parts.length:1;i<n;i++){
-const b=parts&&parts[i],bare=b?headMercy.concat(b):headMercy;
+const headMercy=[...head,ACT_MERCY],each=b=>{
+const bare=b?headMercy.concat(b):headMercy;
 push(out,bare);
 if(bare.length<space.hiLen){
 if(buffs===undefined)buffs=bestBenefit(head);
@@ -8340,9 +8341,11 @@ if(benefit===2)push(out,[fource,...bare]);
 if(tail===2)push(out,[...headMercy,fource,...b]);
 for(let k=tail>0?2:1;k<placed.length;k++)if(ok(placed[k]))extra.push(placed[k]);
 }
-if(parts&&full(out))break;
-if(parts&&i===n-1&&!source.whole){source=tailCombos(remaining,free,lateOnly,true);parts=source.combos;n=parts.length;}
-}
+return full(out);
+};
+if(remaining===0)each(null);
+else try{solveBattleCombo(remaining,spec.postAlive,free,null,{...tailShape,plain:!lateOnly,lateOnly,keep:c=>{if((!metals||solverMetalSupOK(c,metals))&&each(c))throw each;return null;}});}
+catch(stop){if(stop!==each)throw stop;}
 return buffs;
 };
 const visit=(start,head,sum)=>{

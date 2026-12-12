@@ -413,7 +413,7 @@ if(proving.done.size&&!_siSolveQueue.length&&pool.idle.some(w=>!pool.parked.has(
 }
 ensureCurrent();
 const delivered=[...proving.done.values()];proving.done.clear();
-const rerun={...common,type:'solve',rerun:true,proveKey:msg.proveKey,proofs:delivered,proveIdle:solverIdleWorkers(result.worker,0,parallelOnly),shut:[...proving.shut.keys()].map(ctx=>[ctx,shutFor(ctx,result.worker)]).filter(x=>x[1].length)};
+const rerun={...common,type:'solve',rerun:true,proveKey:msg.proveKey,proveWidth:msg.proveWidth,proofs:delivered,proveIdle:Math.max(+(operation.size===1),solverIdleWorkers(result.worker,0,parallelOnly)),shut:[...proving.shut.keys()].map(ctx=>[ctx,shutFor(ctx,result.worker)]).filter(x=>x[1].length)};
 result=await queueSolverWorkerMessage(rerun,true,operation,result.worker).catch(err=>{
 if(!/proof run lost/.test(err&&err.message))throw err;
 ensureCurrent();
@@ -441,9 +441,9 @@ const msg={...common,type:'solve',render,idBase,bucketBase,...extra},resume=work
 if(resume){Object.assign(msg,{resume:resume.key,proveKey:resume.proveKey,proveWidth:resume.proveWidth});if(resume.chain)(operation.chains||(operation.chains=new Map())).set(resume.proveKey,resume.chain.slice());if(resume.owners)for(const[k,w]of resume.owners)proving.owner.set(k,w);}
 else{
 if(operation.owner==='probe')Object.assign(msg,{verdict:true,resumeKey:'r#'+(++_siSolveSeq)});
-if(pool.workers.length>1&&!options.useStats)Object.assign(msg,{proveKey:'p#'+(++_siSolveSeq),proveWidth:Math.max(operation.slots+pool.workers.length-pool.reserved,solverIdleWorkers(-1,0,parallelOnly))*(parallelOnly?1:2)});
+if(pool.workers.length>1&&!options.useStats)Object.assign(msg,{proveKey:'p#'+(++_siSolveSeq),proveWidth:Math.max(operation.slots+pool.workers.length-pool.reserved,solverIdleWorkers(-1,0,parallelOnly))*(operation.size===1?8:parallelOnly?1:2)});
 }
-if(msg.proveKey){(operation.proveKeys||(operation.proveKeys=new Set())).add(msg.proveKey);msg.proveIdle=solverIdleWorkers(-1,1,parallelOnly);}
+if(msg.proveKey){(operation.proveKeys||(operation.proveKeys=new Set())).add(msg.proveKey);msg.proveIdle=Math.max(+(operation.size===1),solverIdleWorkers(-1,1,parallelOnly));}
 let result=await round2(msg,await proofs(msg,resume?resume.worker:undefined));
 if(result.verdictOnly&&operation.owner!=='probe'){
 const take={...msg,verdict:false,resume:msg.resumeKey};
