@@ -268,10 +268,15 @@ return at<0?-2:p.idle.splice(at,1)[0];
 }
 function dispatchSolveQueue(){
 const pool=_dq9Pool;
-if(pool&&pool.waiting)for(const[op,start]of[...pool.waiting].sort((a,b)=>(a[0].owner==='probe')-(b[0].owner==='probe')||b[0].size-a[0].size)){
+let available;
+if(pool&&pool.waiting&&pool.waiting.size)for(const[op,start]of[...pool.waiting].sort((a,b)=>(a[0].owner==='probe')-(b[0].owner==='probe')||b[0].size-a[0].size)){
 if(pool.reserved+op.slots<=pool.workers.length){pool.reserved+=op.slots;op.admitted=true;start();}
-else if(!_siSolveQueue.length&&pool.idle.some(w=>!pool.parked.has(w)))start();
-else break;
+else{
+if(_siSolveQueue.length||pool.idle.length<=pool.waking)break;
+if(available===undefined){available=pool.idle.length;for(const w of pool.idle)if(pool.parked.has(w))available--;}
+if(available<=pool.waking)break;
+start();
+}
 }
 for(let i=0;i<_siSolveQueue.length;){
 const t=_siSolveQueue[i],route=t.route,wi=takeIdlePoolWorker(route?route.owners.get(route.key):t.prefer,t.msg);
@@ -279,7 +284,11 @@ if(wi===-1)return;
 if(wi<0){i++;continue;}
 _siSolveQueue.splice(i,1);
 _siSolveBusy.set(wi,t);_dq9Pool.parked.delete(wi);
-if(route){route.owners.set(route.key,wi);t.msg.task.shut=route.shutFor(t.msg.task.ctx,wi);}
+if(route){
+if(route.keys)for(const key of route.keys)route.owners.set(key,wi);
+else route.owners.set(route.key,wi);
+t.msg.task.shut=route.shutFor(t.msg.task.ctx,wi);
+}
 const worker=_dq9Pool.workers[wi],spec=t.msg.spec;
 worker.postMessage(spec&&spec===worker.solverSpec?{...t.msg,spec:null}:t.msg);
 worker.solverSpec=spec;worker.solverType=t.msg.type;if(t.msg.task)worker.solverProofCtx=t.msg.task.ctx;
@@ -291,7 +300,11 @@ function handleSolveMessage(workerIdx,m){
 const t=_siSolveBusy.get(workerIdx);
 if(!t||m.solveId!==t.solveId)return;
 _siSolveBusy.delete(workerIdx);
-const pk=_dq9Pool.parked;if(m.needsProofs&&(pk.has(workerIdx)||pk.size<_dq9Pool.workers.length-1))pk.add(workerIdx);
+const pk=_dq9Pool.parked;
+if(m.needsProofs){
+_dq9Pool.workers[workerIdx].solverPausedKey=t.msg.proveKey;
+if(pk.size<_dq9Pool.workers.length-1)pk.add(workerIdx);
+}
 releasePoolWorker(workerIdx);
 if(SOLVER_DONE_TYPES.has(m.type))t.resolve(Object.assign(m,{worker:workerIdx}));
 else t.reject(new Error(m.message||'Solver Worker error'));
@@ -339,6 +352,7 @@ function solverReleaseWork(pool,keys){
 if(!pool||pool!==_dq9Pool)return;
 const idle=!pool.reserved&&!(pool.waiting&&pool.waiting.size);
 if(!idle&&!(keys&&keys.size))return;
+if(keys)for(const wi of pool.parked)if(keys.has(pool.workers[wi].solverPausedKey))pool.parked.delete(wi);
 const msg={type:'solveProveDrop',keys:Array.from(keys||[]),idle};
 for(const w of pool.workers){w.solverSpec=null;w.postMessage(msg);}
 }
@@ -390,38 +404,68 @@ if(!msg.proveKey&&result.resumeKey)(operation.proveKeys||(operation.proveKeys=ne
 ensureCurrent();
 const chain=msg.proveKey&&solverMapEntry(operation.chains||(operation.chains=new Map()),msg.proveKey,()=>[]);
 if(chain&&!chain.includes(msg))chain.push(msg);
-while(result.needsProofs){
+let wave=0;
+for(;;){
+if(result.confirmed){
+const holders=new Set(proving.owner.values());holders.add(result.worker);
+for(const t of _siSolveQueue)if(t.owner===operation&&t.msg.task){
+if(t.msg.batch)for(const item of t.msg.batch)item.confirmed=result.confirmed;
+else t.msg.task.confirmed=result.confirmed;
+}
+for(const w of holders)pool.workers[w].postMessage({type:'solveProveDrop',confirmed:msg.proveKey,below:result.confirmed==='B'});
+delete result.confirmed;
+}
+if(!result.needsProofs)break;
 if(pool.parked.has(result.worker)||pool.parked.size<pool.workers.length-1)pool.parked.add(result.worker);
 for(const[ctx,events]of result.learned||[])shutLog(ctx).log.push([result.worker,events]);
-if(!proving.confirmed&&result.needsProofs.some(t=>t.tag.split('|')[1]==='A')){
-proving.confirmed=true;
-const holders=new Set(proving.owner.values());holders.add(result.worker);
-for(const w of holders)pool.workers[w].postMessage({type:'solveProveDrop',confirmed:msg.proveKey});
-}
 const fresh=result.needsProofs.filter(t=>!proving.done.has(t.id)&&!proving.pending.has(t.id));
-for(let i=fresh.length-1;i>=0;i--){
-const t=fresh[i],route={key:t.ctx+'\x1e'+t.key+(t.carry?'\x1ec':''),owners:proving.owner,shutFor};
-const p=queueSolverWorkerMessage({...common,type:'solveProve',task:t},true,operation,undefined,route).then(r=>{proving.pending.delete(t.id);const learned=r.result.learned;delete r.result.learned;proving.done.set(t.id,r.result);if(learned.length)shutLog(t.ctx).log.push([r.worker,learned]);});
-p.catch(()=>{});proving.pending.set(t.id,p);
+const dense=fresh.length>1&&fresh.every(t=>t.ctx===fresh[0].ctx&&t.tag[0]==='P'&&t.hist&&!t.hist.length&&!t.carry&&!proving.owner.has(t.ctx+'\x1e'+t.key));
+const lanes=Math.max(1,pool.idle.length-Number(!!result.more&&proving.pending.size>0&&pool.parked.has(result.worker)&&pool.idle.includes(result.worker)));
+const size=dense?Math.max(1,Math.min(4,Math.floor(fresh.length/lanes))):1;
+if(!result.more)wave=0;
+else if(dense)wave=Math.max(wave,4*lanes);
+for(let end=fresh.length;end>0;){
+const i=Math.max(0,end-size),t=fresh[i],batch=end-i>1?fresh.slice(i,end):null;
+const route={key:t.ctx+'\x1e'+t.key+(t.carry?'\x1ec':''),owners:proving.owner,shutFor};
+if(batch)route.keys=batch.map(item=>item.ctx+'\x1e'+item.key);
+const p=queueSolverWorkerMessage({...common,type:'solveProve',task:t,batch},true,operation,undefined,route).then(r=>{
+for(let j=0;j<(batch?batch.length:1);j++){
+const item=batch?r.results[j]:r.result,learned=item.learned;
+delete item.learned;
+if(item.released){proving.owner.delete(batch?route.keys[j]:route.key);delete item.released;}
+if(learned.length)shutLog(t.ctx).log.push([r.worker,learned]);
+proving.done.set(item.id,item);proving.pending.delete(item.id);
+}
+if(proving.wake)proving.wake();
+});
+p.catch(err=>{if(proving.pending.get(t.id)===p){proving.error=err;if(proving.wake)proving.wake();}});
+for(let j=i;j<end;j++)proving.pending.set(fresh[j].id,p);
+end=i;
 }
 if(fresh.length)dispatchSolveQueue();
 const first=result.needsProofs.length&&result.needsProofs[0].id;
 if(result.waitAll)await Promise.all(result.needsProofs.map(t=>proving.pending.get(t.id)));
-else while(first&&!proving.done.has(first)){
-await Promise.race(proving.pending.values());
-if(proving.done.size&&!_siSolveQueue.length&&pool.idle.some(w=>!pool.parked.has(w)))break;
+else while(first&&!proving.done.has(first)&&!proving.error){
+if(result.more&&proving.done.size&&!_siSolveQueue.length&&solverIdleWorkers(result.worker,0,parallelOnly)>=result.more&&pool.idle.some(w=>!pool.parked.has(w)))break;
+await new Promise(resolve=>{proving.wake=resolve;});
+proving.wake=null;
 }
+if(proving.error)throw proving.error;
 ensureCurrent();
 const delivered=[...proving.done.values()];proving.done.clear();
-const rerun={...common,type:'solve',rerun:true,proveKey:msg.proveKey,proveWidth:msg.proveWidth,proofs:delivered,proveIdle:Math.max(+(operation.size===1),solverIdleWorkers(result.worker,0,parallelOnly)),shut:[...proving.shut.keys()].map(ctx=>[ctx,shutFor(ctx,result.worker)]).filter(x=>x[1].length)};
+const rerun={...common,type:'solve',rerun:true,proveKey:msg.proveKey,proveWidth:Math.max(msg.proveWidth,wave),proofs:delivered,proveIdle:Math.max(+(operation.size===1),solverIdleWorkers(result.worker,0,parallelOnly)),shut:[...proving.shut.keys()].map(ctx=>[ctx,shutFor(ctx,result.worker)]).filter(x=>x[1].length)};
 result=await queueSolverWorkerMessage(rerun,true,operation,result.worker).catch(err=>{
 if(!/proof run lost/.test(err&&err.message))throw err;
 ensureCurrent();
-return queueSolverWorkerMessage(Object.assign(rerun,{restore:chain}),true,operation,result.worker);
+return queueSolverWorkerMessage(Object.assign(rerun,{restore:chain,inFlight:[...proving.pending.keys(),...proving.done.keys()]}),true,operation,result.worker);
 });
 ensureCurrent();
 }
-solverRejectQueued(makeSolverCancellationError('Solver proofs settled'),task=>{if(task.owner!==operation||task.msg.type!=='solveProve')return true;proving.pending.delete(task.msg.task.id);});
+if(proving.pending.size)solverRejectQueued(makeSolverCancellationError('Solver proofs settled'),task=>{
+if(task.owner!==operation||task.msg.type!=='solveProve')return true;
+if(task.msg.batch)for(const item of task.msg.batch)proving.pending.delete(item.id);
+else proving.pending.delete(task.msg.task.id);
+});
 return result;
 };
 const round2=async(msg,result)=>{
@@ -466,13 +510,14 @@ ensureCurrent();
 return result;
 };
 const execute=async()=>{
-if(!pool.waiting){pool.waiting=new Map();pool.reserved=0;}
+if(!pool.waiting){pool.waiting=new Map();pool.reserved=pool.waking=0;}
 operation.slots=1;
 await new Promise(resolve=>{
-operation.wake=()=>{pool.waiting.delete(operation);operation.wake=null;resolve();};
+operation.wake=()=>{pool.waiting.delete(operation);operation.wake=null;pool.waking++;resolve();};
 pool.waiting.set(operation,operation.wake);
 dispatchSolveQueue();
 });
+pool.waking--;
 ensureCurrent();
 proving={owner:new Map(),pending:new Map(),done:new Map(),shut:new Map()};
 if(!operation.stages.has('plan'))operation.stages.set('plan',prepareParallelSolverSpec(render,options,'plan'));
@@ -518,6 +563,7 @@ return operation.promise.then(entry=>rebaseSolverCachedResult(entry,idBase,bucke
 function replaceSolveWorker(wi){
 const p=_dq9Pool;
 if(!p)return;
+p.parked.delete(wi);
 const old=p.workers[wi];
 try{old.onmessage=null;old.onerror=null;old.terminate();}catch(e){}
 const w=p.workers[wi]=createPoolWorker(getWorkerBlobURL(),wi),a=_dq9Active;
@@ -550,7 +596,7 @@ for(const[wi,task]of _siSolveBusy)if(!keep(task)){_siSolveBusy.delete(wi);task.r
 dispatchPoolJobs();
 }
 function abortAllSolveTasks(reason){
-const err=new Error(reason||'Worker pool lost');
+const err=new Error(reason);
 for(const op of _solverResultPending.values()){op.cancelled=true;op.error=err;if(op.wake)op.wake();}
 _solverResultPending.clear();
 if(window._solverProbeWork)window._solverProbeWork.clear();
@@ -1338,7 +1384,7 @@ const qlSec=qlModeSec();
 const targetItem=uiVal('searchItem');
 if(targetItem==='Sainted soma'){JFireSearch(qlSec);return;}
 let wpTargets=[];
-let strictMatTargets=[];
+let strictMatTargets;
 let broadMatTargets=[];
 let isMillionaire=false;
 let isMonsterBox=false;
@@ -1686,7 +1732,7 @@ C20+` <span class="si-highlight" style="color:#0f0;">AT +${abs_1+foundOffset}</s
 }
 let battleStr="";
 const atDtlKeys=[],atDtlProbes=[];
-let seqHtml="";
+let seqHtml;
 if(pType>0&&foundOffset!==-1){
 const budgets=battleATBudgetsForRun(atContext,abs_1+foundOffset,anchorEnd);
 const{d1,d2,d4}=budgets;
@@ -1963,16 +2009,14 @@ const body=byId('si_submodal_body');
 if(body)body.innerHTML='';
 }
 function solverComboIds(html){return(html.match(/expandCombo\(\d+\)/g)||[]).map(x=>x.slice(12,-1));}
-function solverTaskOutputSignature(htmlStr,useStats,parsedIds){
-const rawHtml=htmlStr||SOLVER_DASH,comboIds=parsedIds||solverComboIds(rawHtml);
+function solverTaskOutputSignature(comboIds,useStats){
 const stable=v=>Array.isArray(v)?v.map(x=>stable(x)):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const json=v=>JSON.stringify(stable(v||null));
-const rowSig=r=>[solverComboActionSignature(r.combo),json(r.eggAssign),json(r.assign),json(r.defend),useStats?'':renderSolverConditionSummary(r.neutralConditions)].join('\x1d');
-const detailSig=comboIds.map(id=>{
+const rowSig=(r,variant)=>[solverComboActionSignature(r.combo),json(r.eggAssign),json(r.assign),json(r.defend),variant&&!useStats?renderSolverConditionSummary(r):''].join('\x1d');
+return comboIds.map(id=>{
 const e=window._solverComboMap&&window._solverComboMap[id];
-return e?[rowSig(e),...(e.planVariants||[]).map(r=>rowSig(r)),'\x1f',...(e.skillVariants||[]).map(r=>rowSig(r))].join('\x1e'):'missing:'+id;
+return e?[rowSig(e),...(e.planVariants||[]).map(r=>rowSig(r,true)),'\x1f',...(e.skillVariants||[]).map(r=>rowSig(r,true))].join('\x1e'):'missing:'+id;
 }).join('\x1c');
-return solverRewriteComboIds(rawHtml,()=>'#',()=>'#')+'\x1b'+detailSig;
 }
 function buildSolverBucketView(b,bucket,viewGen){
 const view={html:buildSolverLegendHtml(),title:'',tasks:[],elementIds:[],meta:[],flee:new Map()};
@@ -2020,9 +2064,12 @@ const mergePattern=(i,html)=>{
 const m=meta[i];
 if(!m)return;
 m.index=i;m.comboIds=solverComboIds(html);
-const key=m.section+'\x1a'+solverTaskOutputSignature(html,options.useStats,m.comboIds);
-let rows=patterns.get(key);
-if(!rows){patterns.set(key,[m]);return;}
+const key=m.section+'\x1a'+solverRewriteComboIds(html,()=>'#',()=>'#');
+const matches=patterns.get(key);
+if(!matches){patterns.set(key,{first:m});return;}
+const groups=matches.groups||(matches.groups=new Map([[solverTaskOutputSignature(matches.first.comboIds,options.useStats),[matches.first]]]));
+const detail=solverTaskOutputSignature(m.comboIds,options.useStats),rows=groups.get(detail);
+if(!rows){groups.set(detail,[m]);return;}
 const previous=rows[0],at=rows.findIndex(row=>row.index>i);
 if(at<0)rows.push(m);else rows.splice(at,0,m);
 const keep=rows[0],drop=keep===m?previous:m;

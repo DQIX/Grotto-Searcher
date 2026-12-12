@@ -74,7 +74,7 @@ return;
 const seedHex=hex4(mapData.MapSeed);
 const rStr=hex2(mapData.MapRank);
 const locData=calcLocations(mapData.MapSeed,rStr);
-let locHtmlString='';
+let locHtmlString;
 if(locData.outputOrder.length>0){
 const locStrings=locData.outputOrder.map(item=>{
 if(item.timer===QUEST015)return`<span style="color:#F88;">${hex2(item.location)} (Quest)</span>`;

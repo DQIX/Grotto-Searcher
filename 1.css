@@ -185,6 +185,10 @@ button.go:active{transform:scale(0.95)}
 .h3t .ml{color:#f8f}
 .h3box{background:#112;border-left:3px solid #0ca;padding:8px 12px;margin-bottom:16px;font-size:12px;color:#ccc;line-height:1.6}
 .h3box-r{border-left-color:#f44}
+.dwrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}
+.dwf{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#ccc}
+.dwf select,.dwf input{background:#000;border:1px solid #555;padding:2px;font-size:12px}
+.dwout{margin-top:8px;padding-top:8px;border-top:1px dashed #334}
 .si-modal-content{background:#0a0a15;border:2px solid #0ff;width:95%;max-width:620px;}
 .si-header{background:linear-gradient(135deg,#045,#023);padding:8px 16px;border-bottom:1px solid #0ff;display:flex;justify-content:space-between;align-items:center;}
 .si-section{background:#111128;border:1px solid #335;border-radius:6px;padding:10px;margin-bottom:10px;}
