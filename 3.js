@@ -547,7 +547,7 @@ start();
 }
 }
 }
-function solverIdleWorkers(except,taken,parallelOnly){return Math.max(0,(_dq9Pool?_dq9Pool.idle.length-Number(_dq9Pool.idle.includes(except))-(!(parallelOnly&&_dq9Pool.workers.length>8)&&_dq9Pool.waiting?_dq9Pool.waiting.size:0):0)-(parallelOnly?0:_siSolveQueue.length)-(taken||0));}
+function solverIdleWorkers(except,taken,parallelOnly){return Math.max(0,(_dq9Pool?_dq9Pool.idle.length-_dq9Pool.idle.includes(except)-(!(parallelOnly&&_dq9Pool.workers.length>8)&&_dq9Pool.waiting?_dq9Pool.waiting.size:0):0)-(parallelOnly?0:_siSolveQueue.length)-(taken||0));}
 function solverParkWorker(pool,wi,task){
 if(task)pool.workers[wi].solverPausedKey=task.msg.proveKey;
 if(pool.parked.size<pool.workers.length-1)pool.parked.add(wi);
@@ -643,7 +643,7 @@ solverParkWorker(pool,result.worker);
 for(const[ctx,events]of result.learned||[])shutLog(ctx).log.push([result.worker,events]);
 const fresh=result.needsProofs.filter(t=>!proving.done.has(t.id)&&!proving.pending.has(t.id));
 const dense=fresh.length>1&&fresh.every(t=>t.ctx===fresh[0].ctx&&t.tag[0]==='P'&&t.hist&&!t.hist.length&&!t.carry&&!proving.owner.has(t.ctx+'\x1e'+t.key));
-const lanes=Math.max(1,pool.idle.length-Number(!!result.more&&proving.pending.size>0&&pool.parked.has(result.worker)&&pool.idle.includes(result.worker)));
+const lanes=Math.max(1,pool.idle.length-(!!result.more&&proving.pending.size>0&&pool.parked.has(result.worker)&&pool.idle.includes(result.worker)));
 const carry=(operation.size===1||parallelOnly||render.metal)&&fresh.length>=2*pool.workers.length&&fresh.every(t=>t.ctx===fresh[0].ctx&&(t.tag[0]==='D'||t.tag[0]==='O'&&parallelOnly)&&t.carry&&t.hist.length<=1&&!proving.owner.has(t.ctx+'\x1e'+t.key+'\x1ec'));
 const size=dense||carry?Math.max(1,Math.min(carry&&render.metal&&operation.size>1?2:4,Math.floor(fresh.length/(carry?pool.workers.length:lanes)))):1;
 if(!result.more)wave=0;
@@ -946,7 +946,7 @@ const node=document.createElement('div');
 node.className='search-result-item';
 node.dataset.seed=item.seed;
 if(item.rStr)node.dataset.rank=item.rStr;
-if(Number.isInteger(item.jumpFloor))node.dataset.jf=item.jumpFloor;
+if((typeof item.jumpFloor==='number'&&item.jumpFloor%1===0))node.dataset.jf=item.jumpFloor;
 if(item.hasD)node.dataset.hasD="true";
 if(item.specialStyle)node.style.border=item.specialStyle;
 if(item.title)node.title=item.title;
@@ -1672,7 +1672,7 @@ if(!id.open||!body||body.innerHTML)return;
 const root=id.closest('[id^="combo_detail_"]'),parents=[];
 for(let node=id;node&&node!==root;node=node.parentElement)if(node.dataset&&node.dataset.solverVariantKind)parents.push(node);
 let data=root&&window._solverComboMap[root.id.replace('combo_detail_','')];
-for(const node of parents.reverse()){const list=data&&data[node.dataset.solverVariantKind];data=list&&list[Number(node.dataset.solverVariantIndex)];}
+for(const node of parents.reverse()){const list=data&&data[node.dataset.solverVariantKind];data=list&&list[+node.dataset.solverVariantIndex];}
 if(data&&(data.neutralConditions&&data.neutralConditions.proof||data.battleProof))body.innerHTML=renderSolverSimTrace(data);
 return;
 }

@@ -292,7 +292,7 @@ const jumpFloor=+(button||card).dataset.jf;
 byId('seed').value=seedHex;
 if(rStr)byId('rank').value="0x"+rStr;
 calculate();
-if(mapData&&Number.isInteger(jumpFloor)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
+if(mapData&&(typeof jumpFloor==='number'&&jumpFloor%1===0)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
 const siSeed=byId('si_seed');
 if(siSeed)siSeed.value=seedHex;
 const mR=byId('mrt_inRank');
