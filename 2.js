@@ -3700,6 +3700,7 @@ function solverWalkOpts(search,shape,limits){return null;}
 function solverPartyOpts(search,target,depth,opts,party){return opts;}
 function solverTailShare(variants,late,sequence,before,removal,chips,needs){return null;}
 function walkSolverATCombos(search,target,depth,visit,stop,rootIdx,opts={},plain,split,party){
+if(typeof depth!=='number')return;
 opts=solverPartyOpts(search,target,depth,opts,party);
 const{variants,late,sequence,canReach,index,once}=search,{removal,chips,needs,structure,before}=opts,combo=[],later=[],canon=plain!==true&&opts.canon,trace=plain===true&&opts.trace;
 const lastMercy=before&&(_solverUseStats?depth:Math.min(opts.round*SOLVER_ROUND_SIZE-1,depth-(plain===true?0:1)));
@@ -9516,7 +9517,6 @@ for(const root of roots){
 if(!solverRootInSpace(search.variants[root],space,root))continue;
 if(kmc)solverShardBatch(chunks,space,null,buildKmcRootSpace(spec,space,root,search));
 else for(const depth of space.depths){
-if(typeof depth!=='number')continue;
 const combos=[],pairs=[],finish=depth===SOLVER_MAX_ACTIONS&&search.pruning.finish,cap=space.limits[depth];
 walkSolverATCombos(search,space.target,depth,(combo,state,pair)=>{
 if(search.screen&&depth>2&&!search.screen(combo))return;
