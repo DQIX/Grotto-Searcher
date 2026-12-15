@@ -3700,7 +3700,7 @@ function solverWalkOpts(search,shape,limits){return null;}
 function solverPartyOpts(search,target,depth,opts,party){return opts;}
 function solverTailShare(variants,late,sequence,before,removal,chips,needs){return null;}
 function walkSolverATCombos(search,target,depth,visit,stop,rootIdx,opts={},plain,split,party){
-if(typeof depth!=='number')return;
+if(typeof depth!=='number'||depth%1!==0||depth<0||depth>SOLVER_MAX_ACTIONS)return;
 opts=solverPartyOpts(search,target,depth,opts,party);
 const{variants,late,sequence,canReach,index,once}=search,{removal,chips,needs,structure,before}=opts,combo=[],later=[],canon=plain!==true&&opts.canon,trace=plain===true&&opts.trace;
 const lastMercy=before&&(_solverUseStats?depth:Math.min(opts.round*SOLVER_ROUND_SIZE-1,depth-(plain===true?0:1)));
@@ -3708,7 +3708,7 @@ const emit=(c,state,pair)=>canon&&!solverGroupCanonical(c,canon)||(trace&&trace.
 const held=()=>plain===true?0:later.length;
 const field=chips&&chips.field,finalHit=chips&&chips.finalHit;
 const blocked=(removed,sum,largest)=>removal&&removed>removal.capacity||chips&&sum-(chips.all||chips.last&&removed===removal.capacity&&largest<chips.limit?0:largest)>=chips.limit;
-const levels=needs&&[];
+const levels=needs&&new Map();
 const short=(sums,i,slots,rest)=>{
 if(needs)for(let k=0;k<needs.length;k++){
 const c=needs[k],sum=sums[k];
@@ -3720,6 +3720,7 @@ const walk=(start,remaining,slots,removed,chipSum,chipMax,sums,state,pair,fieldS
 if(stop()||pair&&stop(true,held()))return;
 if(slots===0){emit(combo,state,pair);return;}
 const at=slots===1?index.get(remaining):null,n=at?at.length:late;
+const reached=needs&&solverMapEntry(levels,slots,Array);
 let k=0;
 if(at)while(k<n&&at[k]<start)k++;
 else if(!sequence)k=start;
@@ -3735,7 +3736,6 @@ const r=removed+(removal?removal.values[i]||0:0),c=chips?chips.values[i]||0:0,su
 if(blocked(r,sum,largest))continue;
 let spent=0,peak=0;
 if(field){const f=field.values[i];spent=fieldSum+f;peak=Math.max(fieldMax,f);if(spent-(chips.all?0:peak)>=field.limit)continue;}
-const reached=needs&&(levels[slots]||(levels[slots]=[]));
 if(needs)for(let j=0;j<needs.length;j++)reached[j]=sums[j]+needs[j].values[i];
 if(short(reached,i,slots-1,rest))continue;
 const next=state&&{...state};
@@ -7605,12 +7605,14 @@ return lo===floor&&hi===ceiling?' '+L78:lo===hi?'='+lo:hi===ceiling?'≥'+lo:' '
 function solverConditionValue(proof,index,key,summary=false){
 const bounds=proof.statBounds,bound=bounds&&bounds.find(b=>b.index===index&&b.key===key);
 const domain=_solverStatDomains.get(key),sum=domain&&domain.sum,stats=proof.party[index].stats,label=getStatLabel(key);
-const separator=bound&&bound.ranges&&proof.conditionalBounds&&proof.conditionalBounds.some(c=>c.ranges.some(r=>r.aim))?T(', ','、','、'):T(' or ',' 或 ',' または ');
+const split=bound&&bound.ranges&&proof.conditionalBounds&&proof.conditionalBounds.some(c=>bounds[c.target]===bound&&c.ranges.some(r=>r.aim));
+const separator=split?T(', ','、','、'):T(' or ',' 或 ',' または ');
+const note=split?T(' (depends on targets)','（依選敵而定）','（攻撃対象によって異なる）'):'';
 if(summary||sum){
 if(!summary&&bound&&bound.lo===domain.min&&bound.hi===domain.max)return'';
-return label+(bound?(bound.ranges||[bound]).map(r=>solverBoundText(r.lo,r.hi,key,bound.legal)).join(separator):'='+(sum?getDamageStat(key,stats):stats[key]));
+return label+(bound?(bound.ranges||[bound]).map(r=>solverBoundText(r.lo,r.hi,key,bound.legal)).join(separator):'='+(sum?getDamageStat(key,stats):stats[key]))+note;
 }
-if(bound&&bound.ranges)return label+' '+bound.ranges.map(r=>r.lo===r.hi?r.lo:r.lo+'–'+r.hi).join(separator);
+if(bound&&bound.ranges)return label+' '+bound.ranges.map(r=>r.lo===r.hi?r.lo:r.lo+'–'+r.hi).join(separator)+note;
 const lo=bounds?bound?bound.lo:solverStatMin(key):stats[key],hi=bounds?bound?bound.hi:999:stats[key];
 return label+' '+(lo===hi?lo:lo+'–'+hi);
 }
