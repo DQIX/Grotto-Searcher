@@ -207,14 +207,15 @@ const AT_O=[
 ['3_in_10',T('3 in 10 Normal','10 個中 3 個通常','通常×3 (10連続)'),[[2,4,8],[2,4,10],[2,6,8],[2,6,10],[2,8,10]],1]];
 const AT_PAT=Object.fromEntries(AT_O.map(([k],i)=>[k,i+1]));
 const i18nDict={
-'F01':F01,'F03':F03,'F04':F04,
-'G01':G01,'G03':G03,'G04':G04,'G05':G05,'G06':G06,'C02':C02,'C03':C03,'G09':G09,'G10':G10,'G11':G11,'G12':G12,'G13':G13,'G14':G14,'G15':G15,
-'G16':G16,'G18':G18,'G19':G19,'G20':G20,'G21':G21,'G22':G22,'G23':G23,'G24':G24,'G25':G25,'GBQ':GBQ,
-'H00':H00,'H01':H01,'H02':H02,'H03':H03,'H04':H04,'H07':H07,'H08':H08,'H09':H09,
-'K01':K01,'K02':K02,'K03':K03,
-'TKB1_1':TKB1_1,'TKB1_2':TKB1_2,'TKB1_3':TKB1_3,'TKB2_1':TKB2_1,'TKB2_2':TKB2_2,'TKB2_3':TKB2_3,'TKB3_0':TKB3_0,'TKB3_1':TKB3_1,'TKB3_2':TKB3_2,'TKB4_1':TKB4_1,'TKB4_2':TKB4_2,'TKB4_3':TKB4_3,'TKB4_4':TKB4_4,'TKB4_5':TKB4_5,'TKB4_6':TKB4_6,'TKB4_7':TKB4_7,'TKB4_8':TKB4_8,'TKB4_9':TKB4_9,'TKB4_10':TKB4_10,'TKB4_11':TKB4_11,
-'EL_M':EL_M,'EL_P':EL_P,'EL_4':EL_4,'EL_3':EL_3,'EL_2':EL_2,'EL_1':EL_1,'EL_0':EL_0,
-'L01':L01,'L02':L02,'L03':L03,'L04':L04,'L48':L48,
+F01,F03,F04,
+G01,G03,G04,G05,G06,C02,C03,G09,G10,G11,G12,G13,G14,G15,
+G16,G18,G19,G20,G21,G22,G23,G24,G25,GBQ,
+H00,H01,H02,H03,H04,H07,H08,H09,
+K01,K02,K03,
+TKB1_1,TKB1_2,TKB1_3,TKB2_1,TKB2_2,TKB2_3,TKB3_0,TKB3_1,TKB3_2,
+TKB4_1,TKB4_2,TKB4_3,TKB4_4,TKB4_5,TKB4_6,TKB4_7,TKB4_8,TKB4_9,TKB4_10,TKB4_11,
+EL_M,EL_P,EL_4,EL_3,EL_2,EL_1,EL_0,
+L01,L02,L03,L04,L48,C17,C18,
 };
 const OG={og1:T('Materials','素材/消耗品'),ogS:T('B9F Items','B9F物品','B9Fアイテム'),og2:T('Rare Equipment','限定裝備/大富豪','限定装備/大富豪'),og3:T('Cursed Equipment','詛咒裝備','呪い装備'),og4:T('Other Equipment','其他裝備','その他の装備'),og5:T('Chest Monsters','寶箱怪','宝箱モンスター')};
 const b3fThreeItems=["Mini medal","Sage's elixir","Iron nails","Hephaestus' flame"];
@@ -1201,7 +1202,6 @@ const MONSTER_DB={
 "0AD":{t:11,en:"Stone Guardian",jp:"だいまじん",s:[255,160,255,0,0,75,75,150,100,100,75,100,0,11,102],d:[49,64,123,256]},
 "100":{t:5,en:"Crabid",jp:"ぐんたいガニ",s:[72,72,83,0,0,100,100,100,100,100,150,150,100,16,15],d:[T("Tortoiseshell","べっこう"),16,T("Crimson coral","赤いサンゴ"),64]},
 };
-function matchesOnlyMonFloor(env,floorMR,name){return MONSTER_DB[ONLY_MONSTERS[env][floorMR]].en===name;}
 const SPAWN_DB={
 1:{
 1:[["00B",6555],["00E",13108],["022",0],["026"],["027"],["028"],["082",26215],["08C",19662]],
@@ -1289,8 +1289,9 @@ regular.forEach((row,i)=>{row[2]=i+1<regular.length?regular[i+1][1]-1:32767;});
 only[mr]=regular.reduce((hex,row)=>!hex||parseInt(row[0],16)<parseInt(hex,16)?row[0]:hex,'');
 }
 }
-const _elistWtL=new Uint8Array(256);
-const _elistWtU=new Uint8Array(256);
+function matchesOnlyMonFloor(env,floorMR,name){return MONSTER_DB[ONLY_MONSTERS[env][floorMR]].en===name;}
+const elistLU=new Uint8Array(256);
+const walkable=(tile)=>tile!==1&&tile!==3;
 function floorMRAt(baseMR,f){return Math.min(12,baseMR+(f>>2));}
 function getSpawnList(envType,floorMR){return(SPAWN_DB[envType]&&SPAWN_DB[envType][floorMR])||[];}
 function getMonsterDisplayName(hx){
@@ -1298,88 +1299,58 @@ const m=MONSTER_DB[hx];
 return m?(DISPLAY_LANG==='EN'?m.en:m.jp):hx;
 }
 function elistTileStats(d){
-const width=d[2];
-const height=d[3];
+const width=d[2],height=d[3];
 let W=0,X=0;
-let wtCount=0;
 for(let y=0;y<height;y++){
-const yBase=(y<<4)+792;
-const yPrevBase=yBase-16;
+const row=(y<<4)+792;
 for(let x=0;x<width;x++){
-if(d[x+yBase]!==1&&d[x+yBase]!==3){
-W++;
-const L=(x>0&&d[(x-1)+yBase]!==1&&d[(x-1)+yBase]!==3)?1:0;
-const U=(y>0&&d[x+yPrevBase]!==1&&d[x+yPrevBase]!==3)?1:0;
-X+=(L+U);
-_elistWtL[wtCount]=L;
-_elistWtU[wtCount]=U;
-wtCount++;
+const i=row+x;
+if(!walkable(d[i]))continue;
+const LU=(x>0&&walkable(d[i-1])?1:0)+(y>0&&walkable(d[i-16])?1:0);
+elistLU[W++]=LU;
+X+=LU;
 }
 }
-}
-const C=4128-(W*16+X*8);
-let A,B,D;
-if(C>=0){
-A=4896+(W*16)+(X*8);
-B=X;
-D=0;
-}else{
-A=9016;
-B=(9016-4896-(W*16))>>3;
-D=0;
-let B_pool=B;
-for(let i=0;i<wtCount;i++){
-if(B_pool<=0){
-D++;
-}else{
-if(_elistWtL[i])B_pool--;
-if(_elistWtU[i]&&B_pool>0)B_pool--;
-}
-}
-}
-return{A,B,D};
+const C=W*16+X*8;
+if(C<=4128)return{A:4896+C,B:X,D:0};
+const B=(9016-4896-W*16)>>3;
+let B_pool=B,i=0;
+while(i<W&&B_pool>0)B_pool-=elistLU[i++];
+return{A:9016,B,D:W-i};
 }
 function getFloorElistInfo(engine,f){
 const envType=engine._details[3];
-const baseMR=engine._details[2];
-let floorMR=floorMRAt(baseMR,f);
-const rows=SPAWN_DB[envType]&&SPAWN_DB[envType][floorMR];
-const G=rows?rows.g:0;
-const omArr=ONLY_MONSTERS[envType];
-const onlyMonId=omArr?omArr[floorMR]:"";
-const onlyMon=onlyMonId&&MONSTER_DB[onlyMonId]?getMonsterDisplayName(onlyMonId):"Unknown";
-const strOnly=EL_ONLY;
+const floorMR=floorMRAt(engine._details[2],f);
+const G=getSpawnList(envType,floorMR).g||0;
 const slot=engine._floorSlot&&engine._floorSlot[f];
-const tiles=slot?(slot.elist||(slot.elist=elistTileStats(engine.di[f]))):elistTileStats(engine.di[f]);
-const{A,B,D}=tiles;
+const{A,B,D}=slot?(slot.elist||(slot.elist=elistTileStats(engine.di[f]))):elistTileStats(engine.di[f]);
 const isIce10_12=(envType===3&&floorMR>=10&&floorMR<=12);
 const isRuins3=(envType===2&&floorMR===3);
 const isIce1=(envType===3&&floorMR===1);
 const F=(isIce10_12||isRuins3||isIce1)?7:8;
-const ElistOfs=A+4+(B*8)+(D*4)+(F*20)+(F*8)+G;
-const val=ElistOfs;
+const ElistOfs=A+4+B*8+D*4+F*20+F*8+G;
 let state=null;
-if(val<=0x2B30){
+if(ElistOfs<=0x2B30){
 if(D!==0)state=EL_P;
-}else if(val>=0x2B34){
-const isExc1=isIce10_12||isRuins3;
+}else if(ElistOfs>=0x2B34){
+const onlyMonId=ONLY_MONSTERS[envType]&&ONLY_MONSTERS[envType][floorMR];
+const onlyMon=MONSTER_DB[onlyMonId]?getMonsterDisplayName(onlyMonId):"Unknown";
 const isExc2=(envType===2&&floorMR===7)||(envType===5&&(floorMR===3||floorMR===4))||(envType===3&&floorMR===2)||(envType===4&&floorMR===4);
-const isExc4=isIce1;
 const isExc5=(envType===1&&floorMR===1);
-const EL_diff=Math.floor((val-0x2B34)/20);
+const EL_diff=Math.floor((ElistOfs-0x2B34)/20);
 switch(EL_diff){
-case 0:state=(isExc1||isExc4)?(D!==0?EL_P:null):EL_4;break;
+case 0:state=F===7?(D!==0?EL_P:null):EL_4;break;
 case 1:state=EL_3;break;
 case 2:state=isExc5?EL_3+EL_NP:EL_2;break;
-case 3:state=isExc5?EL_3+EL_NM:`${onlyMon}${strOnly}`;break;
-case 4:state=isExc5?EL_3+EL_NC:(isExc4||isExc2?`${onlyMon}${strOnly}${EL_NP}`:EL_0);break;
-case 5:state=isExc5?EL_2+EL_NC:(isExc4||isExc2?`${onlyMon}${strOnly}${EL_NM}`:EL_0+EL_NP);break;
-case 6:state=(isExc4||isExc2||isExc5)?`${onlyMon}${strOnly}${EL_NC}`:EL_0+EL_NM;break;
+case 3:state=isExc5?EL_3+EL_NM:`${onlyMon}${EL_ONLY}`;break;
+case 4:state=isExc5?EL_3+EL_NC:(isIce1||isExc2?`${onlyMon}${EL_ONLY}${EL_NP}`:EL_0);break;
+case 5:state=isExc5?EL_2+EL_NC:(isIce1||isExc2?`${onlyMon}${EL_ONLY}${EL_NM}`:EL_0+EL_NP);break;
+case 6:state=(isIce1||isExc2||isExc5)?`${onlyMon}${EL_ONLY}${EL_NC}`:EL_0+EL_NM;break;
 default:state=EL_0+EL_NC;break;
 }
 }
 if(state!==null)state=String(state);
-return{hex:ElistOfs.toString(16).toUpperCase(),state:state,dValue:D};
+return{hex:ElistOfs.toString(16).toUpperCase(),state,dValue:D};
 }
 let elistClassLang=-1,elistClassCache=null;
 function classifyElistState(st){
@@ -1402,7 +1373,6 @@ const _anom_queue=new Uint16Array(256);
 const DIR_X=new Int8Array([0,0,-1,1,1,1,-1,-1]);
 const DIR_Y=new Int8Array([-1,1,0,0,1,-1,1,-1]);
 const DIR_W=new Float64Array([1,1,1,1,1.5,1.5,1.5,1.5]);
-const isMainWalkable=(tile)=>tile!==1&&tile!==3;
 const isIsoWalkable=(tile)=>tile===0||tile===2||tile===8;
 function scanGhostStairs(di,out){
 const width=di[2],height=di[3];
@@ -1425,10 +1395,8 @@ let qHead=0,qTail=0;
 const startIdx=(startY<<4)|startX;
 _anom_visited[startIdx]=1;
 _anom_queue[qTail++]=startIdx;
-let regionSize=0;
 while(qHead<qTail){
 const curr=_anom_queue[qHead++];
-regionSize++;
 const cx=curr&0xF;
 const cy=curr>>4;
 for(let i=0;i<4;i++){
@@ -1446,7 +1414,7 @@ _anom_queue[qTail++]=nIdx;
 }
 }
 }
-return regionSize;
+return qTail;
 }
 function getFloorAnomalies(engine,f,skipIsoScan=false){
 const di=engine.di[f];
@@ -1464,7 +1432,7 @@ const boxes=di[8];
 if(known)_anom_visited.set(known.visited);
 else{
 _anom_visited.fill(0,0,height<<4);
-runBFS(upX,upY,width,height,di,isMainWalkable);
+runBFS(upX,upY,width,height,di,walkable);
 }
 let hasInaccessibleChest=known?known.hasInaccessibleChest:false;
 if(!known)for(let b=0;b<boxes;b++){
@@ -1505,12 +1473,16 @@ for(let k=0;k<8;k++)_uspOFS[k]=DIR_Y[k]*USP_STRIDE+DIR_X[k];
 const _uspHC=new Float64Array(4096);
 const _uspHN=new Int32Array(4096);
 let _uspHS=0,_uspPC=0;
+function swapAstarNodes(i,j){
+const cost=_uspHC[i],node=_uspHN[i];
+_uspHC[i]=_uspHC[j];_uspHN[i]=_uspHN[j];
+_uspHC[j]=cost;_uspHN[j]=node;
+}
 function pushAstarNode(c,n){
 let i=_uspHS++;_uspHC[i]=c;_uspHN[i]=n;
 while(i>0){
 const p=(i-1)>>1;if(_uspHC[p]<=_uspHC[i])break;
-let t=_uspHC[p];_uspHC[p]=_uspHC[i];_uspHC[i]=t;
-t=_uspHN[p];_uspHN[p]=_uspHN[i];_uspHN[i]=t;i=p;
+swapAstarNodes(i,p);i=p;
 }
 }
 function popAstarNode(){
@@ -1522,8 +1494,7 @@ const l=2*i+1,r=2*i+2;let m=i;
 if(l<_uspHS&&_uspHC[l]<_uspHC[m])m=l;
 if(r<_uspHS&&_uspHC[r]<_uspHC[m])m=r;
 if(m===i)break;
-let t=_uspHC[m];_uspHC[m]=_uspHC[i];_uspHC[i]=t;
-t=_uspHN[m];_uspHN[m]=_uspHN[i];_uspHN[i]=t;i=m;
+swapAstarNodes(i,m);i=m;
 }
 }
 return nd;
@@ -1537,12 +1508,12 @@ if(sx<0||sx>=W||sy<0||sy>=H||gx<0||gx>=W||gy<0||gy>=H)return null;
 const S=USP_STRIDE,dist=_uspDIST,walk=_uspWALK,slot=eng._floorSlot&&eng._floorSlot[f];
 const paths=slot&&(slot.paths||(slot.paths=new Map()));
 const tx=gx+1,ty=gy+1,goal=ty*S+tx,s=(sy+1)*S+sx+1;
-const key=paths&&(s>goal&&isMainWalkable(di[(sy<<4)+sx+792])&&isMainWalkable(di[(gy<<4)+gx+792])?goal*S*S+s:s*S*S+goal);
+const key=paths&&(s>goal&&walkable(di[(sy<<4)+sx+792])&&walkable(di[(gy<<4)+gx+792])?goal*S*S+s:s*S*S+goal);
 if(paths&&paths.has(key))return paths.get(key);
 walk.fill(0);
 for(let y=0;y<H;y++){
 const row=(y<<4)+792,base=(y+1)*S+1;
-for(let x=0;x<W;x++)walk[base+x]=isMainWalkable(di[row+x])?1:0;
+for(let x=0;x<W;x++)walk[base+x]=walkable(di[row+x])?1:0;
 }
 dist.fill(Infinity);
 const h=(n)=>{const dx=Math.abs(n%S-tx),dy=Math.abs((n/S|0)-ty);return dx>dy?dx+0.5*dy:dy+0.5*dx;};
@@ -1566,11 +1537,12 @@ function calcFloorWalkCost(eng,f){
 const di=eng.di[f];
 return calcPointWalkCost(eng,f,di[4],di[5],di[6],di[7]);
 }
-function calcWalkCostUpToFloor(eng,upTo){
+function calcWalkCostUpToFloor(eng,upTo,floorCosts){
 let sum=0;
 for(let f=0;f<upTo;f++){
 const c=calcFloorWalkCost(eng,f);
 if(c===null)return null;
+if(floorCosts)floorCosts[f]=c;
 sum+=c;
 }
 return sum;
@@ -1604,9 +1576,10 @@ return best===null?null:sum+best;
 function calcCrossFloorLegCost(eng,f,x,y,g,gx,gy){
 if(f===g)return calcPointWalkCost(eng,f,x,y,gx,gy);
 const df=eng.di[f],dg=eng.di[g];
-let a,b;
-if(g===f+1){a=calcPointWalkCost(eng,f,x,y,df[6],df[7]);b=(a===null)?null:calcPointWalkCost(eng,g,dg[4],dg[5],gx,gy);}
-else{a=calcPointWalkCost(eng,f,x,y,df[4],df[5]);b=(a===null)?null:calcPointWalkCost(eng,g,dg[6],dg[7],gx,gy);}
+const exit=g===f+1?6:4,entry=exit===6?4:6;
+const a=calcPointWalkCost(eng,f,x,y,df[exit],df[exit+1]);
+if(a===null)return null;
+const b=calcPointWalkCost(eng,g,dg[entry],dg[entry+1],gx,gy);
 return b===null?null:a+b;
 }
 function calcCrossFloorChestRouteCost(eng,wpFloor,wpIdx,targets){
@@ -1614,6 +1587,7 @@ const prefix=calcWalkCostUpToFloor(eng,wpFloor);
 if(prefix===null)return null;
 const d=eng.di[wpFloor];
 const wpPts=wpIdx.map(b=>[d[b*2+13],d[b*2+14]]);
+const targetOrders=listVisitOrders(targets.length);
 const orders=listVisitOrders(wpPts.length);
 let bestWp=null,bestTotal=null;
 for(const ord of orders){
@@ -1624,9 +1598,8 @@ if(c===null){ok=false;break;}
 wpCost+=c;cx=wpPts[oi][0];cy=wpPts[oi][1];
 }
 if(!ok)continue;
-const tOrders=listVisitOrders(targets.length);
 let segBest=null;
-for(const tOrd of tOrders){
+for(const tOrd of targetOrders){
 let f=wpFloor,x=cx,y=cy,seg=0,tOk=true;
 for(const ti of tOrd){
 const t=targets[ti];

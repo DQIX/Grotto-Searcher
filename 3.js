@@ -3,6 +3,7 @@ let _dq9PoolFailed=false;
 let _dq9PreflightDone=false;
 let _dq9Gen=0;
 let _dq9Active=null;
+let searchCancel=false;
 let screeningPool=null;
 let poolHooks=null;
 const DQ9_CHUNK_SIZES={scan:1024,atMonster:2048,atPattern:2048};
@@ -204,10 +205,13 @@ console.error(err);
 if(callbacks.onError)callbacks.onError(''+(err&&err.message||err));
 }
 }
+function clearPoolWatchdog(a){
+if(a._watchdog){clearTimeout(a._watchdog);a._watchdog=null;}
+}
 function finishPoolRun(a,result,errMsg){
 if(a.finished)return;
 a.finished=true;
-if(a._watchdog){clearTimeout(a._watchdog);a._watchdog=null;}
+clearPoolWatchdog(a);
 if(a.slots)flushReadyResults(a);
 if(_dq9Active===a)_dq9Active=null;
 if(errMsg==='_RETRY_MAIN_THREAD_'&&a._retryJob){
@@ -226,7 +230,7 @@ if(poolHooks&&poolHooks.message(workerIdx,m))return;
 if(m.type==='chunkDone'||m.type==='error')releasePoolWorker(workerIdx);
 const a=_dq9Active;
 if(!a||m.gen!==a.gen||a.finished){dispatchPoolJobs();return;}
-if(a._watchdog){clearTimeout(a._watchdog);a._watchdog=null;}
+clearPoolWatchdog(a);
 if(m.type==='tick'){
 if(a.inFlight.has(m.chunkId))a.inFlight.set(m.chunkId,m.frac||0);
 if(m.rStr!==undefined&&m.rStr!==null)a.lastRStr=m.rStr;
@@ -309,28 +313,21 @@ const rankCount=(job.kind==='scan'&&job.ranks)?job.ranks.length:1;
 const chunkSize=pickChunkSize(job.kind,seedSpan*rankCount,pool.workers.length);
 const chunks=[];
 const seedMajor=job.kind==='scan'&&(!!callbacks.unordered||!!job.bySeed)&&rankCount>1;
-if(seedMajor){
-const seedsPerChunk=Math.max(1,Math.ceil(chunkSize/rankCount));
-for(let s=job.startSeed;s<=job.endSeed;s+=seedsPerChunk){
-const e=Math.min(s+seedsPerChunk-1,job.endSeed);
-chunks.push({chunkId:chunks.length,ranks:job.ranks,startSeed:s,endSeed:e,units:(e-s+1)*rankCount});
-}
-}else{
-const span=extra=>{
-for(let s=job.startSeed;s<=job.endSeed;s+=chunkSize){
-const e=Math.min(s+chunkSize-1,job.endSeed);
-chunks.push({chunkId:chunks.length,...extra,startSeed:s,endSeed:e,units:e-s+1});
+const span=(extra,unitsPerSeed=1)=>{
+const step=Math.max(1,Math.ceil(chunkSize/unitsPerSeed));
+for(let s=job.startSeed;s<=job.endSeed;s+=step){
+const e=Math.min(s+step-1,job.endSeed);
+chunks.push({chunkId:chunks.length,...extra,startSeed:s,endSeed:e,units:(e-s+1)*unitsPerSeed});
 }
 };
-if(job.kind==='scan')for(const rank of job.ranks)span({rank});
+if(seedMajor)span({ranks:job.ranks},rankCount);
+else if(job.kind==='scan')for(const rank of job.ranks)span({rank});
 else span();
-}
 if(chunks.length===0){
 if(callbacks.onDone)callbacks.onDone({hits:0,cancelled:false});
 return;
 }
-let totalUnits=0;
-for(const c of chunks)totalUnits+=c.units;
+const totalUnits=seedSpan*rankCount;
 _dq9Active={
 gen,callbacks,chunks,totalUnits,
 unitsDone:0,hits:0,doneCount:0,
@@ -362,6 +359,8 @@ let _siSolveSeq=0;
 const _siSolveQueue=[];
 const _siSolveBusy=new Map();
 let solveHooks=null;
+let detailSpeed=null;
+function solverRewriteComboIds(html,comboFn,bucketFn){return html.replace(/expandCombo\((\d+)\)/g,(_,n)=>'expandCombo('+comboFn(n)+')').replace(/combo_detail_(\d+)/g,(_,n)=>'combo_detail_'+comboFn(n)).replace(/\bsb(\d+)(?=[_'"\s]|$)/g,(_,n)=>'sb'+bucketFn(n));}
 function takeIdlePoolWorker(p,t){
 const at=solveHooks?solveHooks.pick(p,t):p.idle.length-1;
 return at<0?at:p.idle.splice(at,1)[0];
@@ -405,7 +404,6 @@ if(solveHooks)solveHooks.start(task);
 else dispatchSolveQueue();
 });
 }
-function makeSolverCancellationError(reason){return new Error(reason);}
 function solverRejectQueued(err,keep){
 solverKeep(_siSolveQueue,task=>keep&&keep(task)||task.reject(err));
 }
@@ -434,7 +432,7 @@ function queueSolveTask(render,options,idBase,bucketBase,owner,key){
 if(!_dq9PreflightDone){
 const gen=_siSolveGen;
 return poolReady.then(()=>{
-if(gen!==_siSolveGen)throw makeSolverCancellationError('Solver generation changed');
+if(gen!==_siSolveGen)throw new Error('Solver generation changed');
 return queueSolveTask(render,options,idBase,bucketBase,owner);
 });
 }
@@ -463,7 +461,7 @@ releasePoolWorker(wi);
 }
 function cancelAllSolveTasks(reason,keepKeys,owner){
 _siSolveGen++;_siDtlGen++;
-const err=makeSolverCancellationError(reason),keep=solveHooks&&solveHooks.cancel(err,keepKeys,owner);
+const err=new Error(reason),keep=solveHooks&&solveHooks.cancel(err,keepKeys,owner);
 solverRejectQueued(err,keep);
 for(const[wi,task]of _siSolveBusy)if(!keep||!keep(task)){_siSolveBusy.delete(wi);task.reject(err);replaceSolveWorker(wi);}
 dispatchPoolJobs();
@@ -549,13 +547,13 @@ send();
 for(let i=0;i<roots.length;i+=batch){
 const root=roots[i],item=await pending.get(root);
 pending.delete(root);
-if(operation.cancelled||operation.gen!==_siSolveGen)throw operation.error||makeSolverCancellationError('Solver generation changed');
+if(operation.cancelled||operation.gen!==_siSolveGen)throw operation.error||new Error('Solver generation changed');
 if(item.error)throw item.error;
 if(solverReceiveBatch(progress,item.value.payload))break;
 send();
 }
 }finally{
-solverRejectQueued(makeSolverCancellationError('Solver shards filled'),task=>task.msg.spec!==spec);
+solverRejectQueued(new Error('Solver shards filled'),task=>task.msg.spec!==spec);
 }
 return progress;
 }
@@ -665,7 +663,7 @@ return queueSolverWorkerMessage(Object.assign(rerun,{restore:chain,inFlight:[...
 });
 ensureCurrent();
 }
-if(proving.pending.size)solverRejectQueued(makeSolverCancellationError('Solver proofs settled'),task=>{
+if(proving.pending.size)solverRejectQueued(new Error('Solver proofs settled'),task=>{
 if(task.owner!==operation||task.msg.type!=='solveProve')return true;
 if(task.msg.batch)for(const item of task.msg.batch)proving.pending.delete(item.id);
 else proving.pending.delete(task.msg.task.id);
@@ -731,6 +729,11 @@ if(old&&old.stopped)(operation.proveKeys||(operation.proveKeys=new Set())).add(o
 solverResultCachePut(probeWork,cacheKey,{stages:operation.stages,stopped:operation.stopped},retire);
 if(operation.proveKeys&&operation.stopped)operation.proveKeys.delete(operation.stopped.proveKey||operation.stopped.key);
 }
+function cancelSolverOperation(operation,err){
+operation.cancelled=true;
+operation.error=err;
+if(operation.wake)operation.wake();
+}
 solveHooks={
 pick(p,t){
 const{route,msg}=t,prefer=route?route.owners.get(route.key):t.prefer;
@@ -783,7 +786,7 @@ if(task.msg.type==='solveScreen')Promise.resolve().then(dispatchSolveQueue);
 else if(!task.route)dispatchSolveQueue();
 },
 abort(err){
-for(const op of _solverResultPending.values()){op.cancelled=true;op.error=err;if(op.wake)op.wake();}
+for(const op of _solverResultPending.values())cancelSolverOperation(op,err);
 _solverResultPending.clear();
 if(window._solverProbeWork)window._solverProbeWork.clear();
 },
@@ -791,7 +794,7 @@ cancel(err,keepKeys,owner){
 const keys=new Set(keepKeys||[]),retained=new Set(),keep=task=>retained.has(task.owner)||task.owner&&task.owner.owners&&task.owner.owners.some(op=>retained.has(op));
 for(const[key,operation]of _solverResultPending){
 if(keys.has(key)&&!operation.cancelled){operation.gen=_siSolveGen;operation.owner=owner==='probe'?'probe':'view';retained.add(operation);}
-else{operation.cancelled=true;operation.error=err;_solverResultPending.delete(key);if(operation.wake)operation.wake();}
+else{_solverResultPending.delete(key);cancelSolverOperation(operation,err);}
 }
 solverDiscardProbes(keys,owner);
 return keep;
@@ -810,7 +813,7 @@ return dispatch((pool,common,msg,operation,finish)=>{
 solverBeginOperation(cacheKey,render,options,operation);
 const ensureCurrent=()=>{
 if(operation.cancelled||operation.gen!==_siSolveGen||_solverResultPending.get(cacheKey)!==operation)
-throw operation.error||makeSolverCancellationError('Solver generation changed');
+throw operation.error||new Error('Solver generation changed');
 };
 operation.promise=solverParallelStages(msg,options,operation,pool,ensureCurrent,common).then(result=>{
 ensureCurrent();
@@ -836,57 +839,10 @@ return operation.promise.then(entry=>rebaseSolverCachedResult(entry,idBase,bucke
 }
 };
 const uiVal=(id)=>byId(id).value;
-Object.assign(i18nDict,{C17,C18});
-function refreshI18n(){
-document.querySelectorAll('[data-i18n]').forEach(el=>{
-if(el.onclick===requestSearchCancel)return;
-const key=el.getAttribute('data-i18n');
-let text=i18nDict[key];
-if(text){
-if(el.tagName==='OPTION'&&b3fThreeItems.includes(el.value)){text=String(text)+String(' (3)');}
-el.textContent=text;
-}
-});
-for(const[id,label]of Object.entries(OG)){const el=byId(id);if(el)el.label=label;}
-const sl=byId('at_lblSteps');if(sl)sl.textContent=H05;
-if(typeof updateFSItems==='function'){for(let i=1;i<=3;i++)updateFSItems(i,true);}
-['at_pattern','si_pattern'].forEach(sid=>{
-const sel=byId(sid);
-if(sel){
-const cv=sel.value;
-sel.querySelectorAll('option').forEach((o,idx)=>{if(idx>0&&AT_O[idx-1])o.textContent=AT_O[idx-1][1];});
-sel.value=cv;
-}
-});
-['at_env','si_env'].forEach(sid=>{
-const sel=byId(sid);
-if(sel)sel.querySelectorAll('option').forEach((o,i)=>{if(ENV_OPTS[i])o.textContent=ENV_OPTS[i];});
-});
-for(const id of['si_sup1','si_sup2']){
-const sel=byId(id);
-if(sel)for(const o of sel.options)if(MONSTER_DB[o.value])o.textContent=getMonsterShieldName(o.value);
-}
-for(let b=1;b<=4;b++){const sel=byId('si_job'+b);if(sel)sel.querySelectorAll('option').forEach(o=>{const v=parseInt(o.value,10);if(!isNaN(v)&&VOC_STATS[v])o.textContent=DISPLAY_LANG==='EN'?VOC_STATS[v].en:VOC_STATS[v].jp;});}
-initSolverStatInputs();
-}
-function switchUILang(lang){
-if(!['TW','EN','JP'].includes(lang))return;
-setDisplayLang(lang);
-refreshI18n();
-document.querySelectorAll('.lang-sw').forEach(b=>{
-if(b.dataset.lang===lang){b.style.background='#00A2E8';b.style.color='#fff';b.style.borderColor='#00A2E8';}
-else{b.style.background='#224';b.style.color='#888';b.style.borderColor='#444';}
-});
-const mm=byId('marathonModal');
-if(mm){mrtLang=lang==='EN'?'en':'jp';const bl=byId('mrt_btnLang');if(bl)bl.textContent=mrtLang.toUpperCase();if(mm.classList.contains('open')){mrtBuildTable();mrtRenderRows();}}
-if(mapData&&mapData.floorCount>0){
-renderResult();
-}
-}
 function seedCapForConds(conds){
 return 0x7FFF;
 }
-function readSearchFilterLoc(){return true;}
+const uiChecked=id=>{const el=byId(id);return!!(el&&el.checked);};
 const readRanksToSearch=()=>byId('searchAllRanks').checked?MAP_RANK:[parseInt(uiVal('rank'))];
 const hasUltimateConds=conds=>conds.hasBoxCond||Object.keys(conds).some(k=>k!=='reqBox'&&k!=='hasBoxCond'&&conds[k]!=="");
 function getValidatedSeedRange(){
@@ -899,7 +855,7 @@ if(isNaN(customMax)||customMax>0x7FFF)customMax=0x7FFF;
 if(customMin>customMax){
 const t=customMin;customMin=customMax;customMax=t;byId('cond_seed_min').value=hex4(customMin);byId('cond_seed_max').value=hex4(customMax);
 }
-const searchFilterLoc=readSearchFilterLoc();
+const searchFilterLoc=true;
 const startSeed=customMin;
 const endSeed=searchFilterLoc?Math.min(customMax,LOCATION_SEED_MAX):customMax;
 if(startSeed>endSeed){alert(A08);return null;}
@@ -933,7 +889,6 @@ conds.hasBoxCond=Object.values(reqBox).some(v=>v>0);
 return conds;
 }
 let isSearching=false;
-let searchCancel=false;
 function initSearchResultArea(headerHtml,progressText){
 byId('searchResults').innerHTML=`<div style="color:#aaa;font-size:13px;margin-bottom:8px;">${headerHtml||''}${B01} <span id="searchProgress" style="color:#fff;font-weight:bold">${progressText||'0%'}</span></div><div id="searchGrid" class="search-grid"></div>`;
 return{grid:byId('searchGrid'),progressSpan:byId('searchProgress')};
@@ -947,24 +902,6 @@ return()=>{btn.textContent=text;btn.style.background=bg;btn.style.color=color;bt
 function showConditionConflictResult(){
 if(!byId('searchResults'))return;
 initSearchResultArea('','100% ('+B07+')');
-}
-function makeResultClickHandler(seed,rStr,jumpFloor){
-return()=>{
-const seedHex=hex4(seed);
-byId('seed').value=seedHex;
-if(rStr)byId('rank').value="0x"+rStr;
-calculate();
-if(mapData&&Number.isInteger(jumpFloor)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
-const siSeed=byId('si_seed');
-if(siSeed)siSeed.value=seedHex;
-const mR=byId('mrt_inRank');
-const mS=byId('mrt_inSeed');
-if(mR&&rStr)mR.value=rStr;
-if(mS)mS.value=seedHex;
-const resultEl=byId('result');
-try{resultEl.scrollIntoView('scrollBehavior'in document.documentElement.style?{behavior:'smooth'}:true);}
-catch(err){resultEl.scrollIntoView(true);}
-};
 }
 function searchProgressMsg(p,kind){
 const head=Math.floor((p.processed/p.total)*100)+'% ',tail='['+B04+p.hits+' '+B03+']';
@@ -984,18 +921,23 @@ progressSpan.textContent=searchDoneMsg(hitCount);
 function materializeResultItem(item){
 const node=document.createElement('div');
 node.className='search-result-item';
+node.dataset.seed=item.seed;
+if(item.rStr)node.dataset.rank=item.rStr;
+if(Number.isInteger(item.jumpFloor))node.dataset.jf=item.jumpFloor;
 if(item.hasD)node.dataset.hasD="true";
 if(item.specialStyle)node.style.border=item.specialStyle;
 if(item.title)node.title=item.title;
 node.innerHTML=item.html;
-node.onclick=makeResultClickHandler(item.seed,item.rStr,item.jumpFloor);
 return node;
 }
+const mkHdr=(txt)=>{const h=document.createElement('div');
+h.style.cssText='width:100%;color:#fc6;font-weight:bold;font-size:13px;margin:12px 0 4px;border-bottom:1px solid #555;padding-bottom:2px;';
+h.textContent=txt;return h;};
+const addItems=(fr,list)=>{for(const it of list)fr.appendChild(materializeResultItem(it));};
 function newSeedCard(seed){
 const node=document.createElement('div');
 node.className='search-result-item srs';
 node.dataset.seed=seed;
-node.onclick=seedCardClick;
 node.innerHTML=`<div class="srs-seed">${hex4(seed)}</div><div class="srs-lines"></div><div class="srs-ranks"></div>`;
 return{seed,node,lines:node.children[1],ranks:node.children[2],fc:0};
 }
@@ -1015,10 +957,6 @@ row.className='srs-rr';
 row.appendChild(b);
 row.insertAdjacentHTML('beforeend',[it.box,...it.sp.map(specialTagHtml)].filter(Boolean).join('<br>'));
 card.ranks.appendChild(row);
-}
-function seedCardClick(e){
-const b=e.target.closest('.srs-ranks button');
-if(b)makeResultClickHandler(+this.dataset.seed,b.textContent,+b.dataset.jf)();
 }
 const USP_FAST_MODES={
 'usp_map':{i18n:'TKB4_1',mode:'map'},
@@ -1062,9 +1000,7 @@ const{grid,progressSpan}=initSearchResultArea();
 if(config.processor==='item')grid.dataset.searchItem=uiVal('searchItem');
 if(ranksToSearch.length===0){
 progressSpan.textContent="100% ("+(config.emptyRankMsg||B08)+")";
-isSearching=false;
-restoreBtn();
-return;
+return restoreSearchUI(restoreBtn);
 }
 let hitCount=0;
 const bySeed=!!config.bySeed;
@@ -1117,24 +1053,19 @@ for(const it of items)sortBucket.push(it);
 if(sortBucket.length>pruneCap){sortBucket.sort(sortCmp);sortBucket.length=sortTopN;}
 return;
 }
-if(bySeed){
 const fragment=document.createDocumentFragment();
+if(bySeed){
 for(const it of items){
 if(!seedCard||seedCard.seed!==it.seed){seedCard=newSeedCard(it.seed);fragment.appendChild(seedCard.node);seedCount++;}
 addSeedCardRank(seedCard,it);
 }
-if(fragment.childNodes.length>0)grid.appendChild(fragment);
-return;
-}
-const fragment=document.createDocumentFragment();
-for(const it of items){
-fragment.appendChild(materializeResultItem(it));
-}
-if(fragment.childNodes.length>0)grid.appendChild(fragment);
+}else addItems(fragment,items);
+if(fragment.childNodes.length)grid.appendChild(fragment);
 },
 onDone:(d)=>{
 hitCount=d.hits;
 restoreSearchUI(restoreBtn);
+let shownCount=bySeed?seedCount:hitCount;
 if(dedupMap){
 const entries=[...dedupMap.entries()];
 if(dedupFirst.size>0)entries.sort((a,b)=>dedupFirst.get(a[0])-dedupFirst.get(b[0]));
@@ -1148,12 +1079,9 @@ const fragment=document.createDocumentFragment();
 addItems(fragment,shown);
 if(fragment.childNodes.length>0)grid.appendChild(fragment);
 }
-let doneTxt=searchDoneMsg(hitCount);
-if(arr.length!==hitCount)doneTxt+=' · '+arr.length;
-progressSpan.textContent=doneTxt;
+shownCount=arr.length;
 }else if(sortBucket){
-sortBucket.sort(ordCmp);
-const arrS=config.preSort?config.preSort(sortBucket):sortBucket;
+const arrS=config.preSort?config.preSort(sortBucket.sort(ordCmp)):sortBucket;
 arrS.sort(sortCmp);
 let shown=arrS.slice(0,sortTopN);
 let tail=null;
@@ -1169,85 +1097,61 @@ fragment.appendChild(mkHdr(config.groupTail.label));
 addItems(fragment,tail);
 }
 if(fragment.childNodes.length>0)grid.appendChild(fragment);
-const shownCount=shown.length+(tail?tail.length:0);
-let doneTxt=searchDoneMsg(hitCount);
-if(shownCount!==hitCount)doneTxt+=' · '+shownCount;
-progressSpan.textContent=doneTxt;
-}else{
-progressSpan.textContent=searchDoneMsg(hitCount)+(bySeed&&seedCount!==hitCount?' · '+seedCount:'');
+shownCount=shown.length+(tail?tail.length:0);
 }
+progressSpan.textContent=searchDoneMsg(hitCount)+(shownCount!==hitCount?' · '+shownCount:'');
 },
 onError:(msg)=>{
 handleSearchError("搜尋過程發生錯誤：",msg,restoreBtn,progressSpan,hitCount);
 }
 });
 }
-function validateElistOnlyMonCombo(conds){
-if(conds.onlyMon&&conds.elist&&!isCombinedElistMonsterSearch(conds)){alert(A11);return false;}
-return true;
+function renderMetricSearchResults(metric){
+const cutTies=(g,n)=>{let c=Math.min(n,g.length);
+if(c>0&&c<g.length){const thr=g[c-1].sortCost;while(c<g.length&&g[c].sortCost===thr)c++;}
+return g.slice(0,c);};
+return(arr,sortCmp,grid)=>{
+const fr=document.createDocumentFragment();
+const appendGroup=(heading,items)=>{
+fr.appendChild(mkHdr(heading));
+addItems(fr,items);
+};
+if(metric==='maxghost'){
+const top=cutTies(arr.sort(sortCmp),50);
+appendGroup('Top '+top.length,top);
+}else{
+const iso=metric==='maxiso',groups=new Map();
+for(const it of arr){
+const key=iso?it.sortCost:it._dimLabel;
+if(!groups.has(key))groups.set(key,[]);
+groups.get(key).push(it);
 }
-function startUltimateSearch(){
-const conds=getUltimateConds();
-if(!validateElistOnlyMonCombo(conds))return;
-const fastMode=USP_FAST_MODES[conds.anomaly];
-if(fastMode){startFastestSearch(conds,fastMode);return;}
-const searchOnlyWithD=!!(byId('searchOnlyWithD')||0).checked;
-executeSharedSearch({
-conds,
-btnId:'searchBtnSpecific',
-btnText:'Search',
-emptyRankMsg:B07,
-validateConds:conds=>{
-if(!hasUltimateConds(conds)){alert(A01);return false;}
-return true;
-},
-filterRanks:(ranksToSearch,conds)=>sharedRankFilter(ranksToSearch,conds,false),
-processor:'ultimate',
-params:{searchOnlyWithD},
-bySeed:conds.anomaly==='ghost',
-});
+const keys=iso?[...groups.keys()].sort((a,b)=>b-a):MAXTILE_DIMS.map(d=>d+'x'+d);
+for(const key of keys){
+const group=groups.get(key);
+if(!group)continue;
+group.sort(sortCmp);
+if(iso)appendGroup(key+' '+T('tiles','格','マス')+' — '+group.length,group);
+else{
+const top=cutTies(group,10);
+appendGroup(key+' — Top '+top.length,top);
 }
-function MultibugSearch(){
-const conds=getUltimateConds();
-if(!validateElistOnlyMonCombo(conds))return;
-const fm=USP_FAST_MODES[conds.anomaly];
-const fastFloor=!!fm&&fm.mode==='floor';
-if(fm&&!fastFloor){alert(A15);return;}
-if(conds.anomaly&&!fastFloor){alert(A12);return;}
-const cond_elist=conds.elist;
-const cond_only_mon=conds.onlyMon;
-const isCombinedSearch=isCombinedElistMonsterSearch(conds);
-let effectiveElistCond=cond_elist;
-const searchOnlyWithD=!!(byId('searchOnlyWithD')||0).checked;
-const requireFloorIncrease=byId('requireFloorIncrease').checked;
-const requireBugFloorHitNode=byId('requireBugFloorHit');
-const requireBugFloorHit=requireBugFloorHitNode?requireBugFloorHitNode.checked:false;
-if(!cond_elist&&!cond_only_mon&&(fastFloor||(!searchOnlyWithD&&!conds.hasBoxCond))){effectiveElistCond='ONLY';}
-executeSharedSearch({
-conds,
-btnId:'searchBtnBug',
-btnText:H07,
-emptyRankMsg:B07,
-sortTopN:fastFloor?Infinity:undefined,
-condsTransform:c=>{if(fastFloor)c.anomaly='';},
-filterRanks:(ranksToSearch,conds)=>{
-return sharedRankFilter(ranksToSearch,conds,true);
-},
-processor:'multibug',
-params:{searchOnlyWithD,requireFloorIncrease,requireBugFloorHit,effectiveElistCond,isCombinedSearch,fastFloor:fastFloor?{showFloors:!!fm.showFloors}:null},
-});
+}
+}
+grid.appendChild(fr);
+};
 }
 function startFastestSearch(conds,{mode,slowest,showFloors,metric:metricType}){
 if(mode==='floor'){
 if(!(conds.elist||conds.onlyMon||conds.depth)){alert(A16);return;}
-}else if(mode!=='maxtile'){
+}else if(mode==='map'&&!slowest){
 if(!(conds.depth||conds.lv||conds.elist||conds.onlyMon||conds.location||conds.boss)){alert(A14);return;}
 }
 const useDepth2=(mode==='floor'&&!(conds.elist||conds.onlyMon)&&!!conds.depth);
 const allRanksOn=byId('searchAllRanks').checked;
 const isMaxTile=(mode==='maxtile');
 const dedupBySeed=isMaxTile||(useDepth2&&parseInt(conds.depth,10)>=15&&allRanksOn);
-const searchOnlyWithD=!!(byId('searchOnlyWithD')||0).checked;
+const searchOnlyWithD=uiChecked('searchOnlyWithD');
 executeSharedSearch({
 conds,
 btnId:'searchBtnSpecific',
@@ -1266,55 +1170,63 @@ if(useDepth2){c.depth2=c.depth;c.depth='';}
 },
 filterRanks:(ranksToSearch,conds)=>{
 if(isMaxTile)return[0xDD];
-const allRanks=byId('searchAllRanks').checked;
 const rankBound=conds.prefix||conds.suffix||conds.locale||conds.lv||conds.monster||conds.boss||conds.location||hasConditionValue(conds.bq)||conds.bqCount||conds.hasBoxCond;
-let ranks=(allRanks&&!rankBound&&conds.depth2&&parseInt(conds.depth2,10)<=14)?[0xDD]:ranksToSearch;
+const ranks=(allRanksOn&&!rankBound&&conds.depth2&&parseInt(conds.depth2,10)<=14)?[0xDD]:ranksToSearch;
 return sharedRankFilter(ranks,conds,false);
 },
 processor:'fastest',
 params:{searchOnlyWithD,fastestMode:mode,showFloors,slowest,metricType},
 });
 }
-const mkHdr=(txt)=>{const h=document.createElement('div');
-h.style.cssText='width:100%;color:#fc6;font-weight:bold;font-size:13px;margin:12px 0 4px;border-bottom:1px solid #555;padding-bottom:2px;';
-h.textContent=txt;return h;};
-const addItems=(fr,list)=>{for(const it of list)fr.appendChild(materializeResultItem(it));};
-function renderMetricSearchResults(metric){
-const cutTies=(g,n)=>{let c=Math.min(n,g.length);
-if(c>0&&c<g.length){const thr=g[c-1].sortCost;while(c<g.length&&g[c].sortCost===thr)c++;}
-return g.slice(0,c);};
-if(metric==='maxghost')return(arr,sortCmp,grid)=>{
-arr.sort(sortCmp);
-const top=cutTies(arr,50);
-const fr=document.createDocumentFragment();
-fr.appendChild(mkHdr('Top '+top.length));
-addItems(fr,top);
-grid.appendChild(fr);
-};
-if(metric==='maxiso')return(arr,sortCmp,grid)=>{
-const groups={};
-for(const it of arr)(groups[it.sortCost]=groups[it.sortCost]||[]).push(it);
-const fr=document.createDocumentFragment();
-for(const k of Object.keys(groups).map(Number).sort((a,b)=>b-a)){
-const g=groups[k];g.sort(sortCmp);
-fr.appendChild(mkHdr(k+' '+T('tiles','格','マス')+' — '+g.length));
-addItems(fr,g);
+function validateElistOnlyMonCombo(conds){
+if(conds.onlyMon&&conds.elist&&!isCombinedElistMonsterSearch(conds)){alert(A11);return false;}
+return true;
 }
-grid.appendChild(fr);
-};
-return(arr,sortCmp,grid)=>{
-const groups={};
-for(const it of arr){const d=it._dimLabel||'?';if(!groups[d])groups[d]=[];groups[d].push(it);}
-const fr=document.createDocumentFragment();
-for(const dim of MAXTILE_DIMS){
-const dl=dim+'x'+dim;const g=groups[dl];if(!g||g.length===0)continue;
-g.sort(sortCmp);
-const top=cutTies(g,10);
-fr.appendChild(mkHdr(dl+' — Top '+top.length));
-addItems(fr,top);
+function startUltimateSearch(){
+const conds=getUltimateConds();
+if(!validateElistOnlyMonCombo(conds))return;
+const fastMode=USP_FAST_MODES[conds.anomaly];
+if(fastMode){startFastestSearch(conds,fastMode);return;}
+const searchOnlyWithD=uiChecked('searchOnlyWithD');
+executeSharedSearch({
+conds,
+btnId:'searchBtnSpecific',
+btnText:'Search',
+emptyRankMsg:B07,
+validateConds:conds=>{
+if(!hasUltimateConds(conds)){alert(A01);return false;}
+return true;
+},
+filterRanks:sharedRankFilter,
+processor:'ultimate',
+params:{searchOnlyWithD},
+bySeed:conds.anomaly==='ghost',
+});
 }
-grid.appendChild(fr);
-};
+function MultibugSearch(){
+const conds=getUltimateConds();
+if(!validateElistOnlyMonCombo(conds))return;
+const fm=USP_FAST_MODES[conds.anomaly];
+const fastFloor=!!fm&&fm.mode==='floor';
+if(fm&&!fastFloor){alert(A15);return;}
+if(conds.anomaly&&!fastFloor){alert(A12);return;}
+const isCombinedSearch=isCombinedElistMonsterSearch(conds);
+const searchOnlyWithD=uiChecked('searchOnlyWithD');
+const requireFloorIncrease=uiChecked('requireFloorIncrease');
+const requireBugFloorHit=uiChecked('requireBugFloorHit');
+let effectiveElistCond=conds.elist;
+if(!conds.elist&&!conds.onlyMon&&(fastFloor||(!searchOnlyWithD&&!conds.hasBoxCond)))effectiveElistCond='ONLY';
+executeSharedSearch({
+conds,
+btnId:'searchBtnBug',
+btnText:H07,
+emptyRankMsg:B07,
+sortTopN:fastFloor?Infinity:undefined,
+condsTransform:c=>{if(fastFloor)c.anomaly='';},
+filterRanks:(ranks,c)=>sharedRankFilter(ranks,c,true),
+processor:'multibug',
+params:{searchOnlyWithD,requireFloorIncrease,requireBugFloorHit,effectiveElistCond,isCombinedSearch,fastFloor:fastFloor?{showFloors:!!fm.showFloors}:null},
+});
 }
 function clearUltimateSearch(){
 const inputIds=Object.values(COND_FIELDS).concat(BOX_RANK_CHARS.map(ch=>'cond_box_'+ch));
@@ -1330,27 +1242,18 @@ let el=byId(id);
 if(el){el.checked=false;}
 });
 }
-function executeItemSearch(config){
-executeSharedSearch({
-btnId:config.btnId,
-btnText:config.btnText,
-filterRanks:config.filterRanks,
-processor:'item',
-sortTopN:config.sortTopN,
-preSort:config.preSort,
-groupTail:config.groupTail,
-params:Object.assign({checker:config.checker},config.checkerParams||{}),
-});
+function executeItemSearch({checker,checkerParams,...config}){
+executeSharedSearch({...config,processor:'item',params:{checker,...checkerParams}});
 }
 function FreeSearch(){
-let groups=[];
+const groups=[];
 let reqFloorCount=0;
 for(let i=1;i<=3;i++){
-let f=parseInt(byId(`fs_f_${i}`).value,10);
-let b=parseInt(byId(`fs_b_${i}`).value,10);
-let r=parseInt(byId(`fs_r_${i}`).value,10);
-let itm=byId(`fs_i_${i}`).value;
-let t_str=byId(`fs_t_${i}`).value.trim();
+const f=parseInt(uiVal(`fs_f_${i}`),10);
+const b=parseInt(uiVal(`fs_b_${i}`),10);
+const r=parseInt(uiVal(`fs_r_${i}`),10);
+const itm=uiVal(`fs_i_${i}`);
+const t_str=uiVal(`fs_t_${i}`).trim();
 if(b===-1&&r===0&&itm==="ANY")continue;
 if(f===0){
 alert(T('Please specify a floor.','請指定目標樓層！','階層を指定してください！'));
@@ -1358,67 +1261,34 @@ return;
 }
 let t_val=t_str===""?-1:parseInt(t_str,10);
 if(t_val!==-1&&t_val<CHEST_TIMER_OFFSET)t_val=CHEST_TIMER_OFFSET;
-let targetItems=itm==="ANY"?[]:expandItemGroup(itm);
-let allowedRanks=new Set();
-if(r>0)allowedRanks.add(r);
-else if(targetItems.length>0){
-for(const rank of getChestRanksForItems(targetItems))allowedRanks.add(rank);
-}
+const items=itm==="ANY"?null:expandItemGroup(itm);
 reqFloorCount=Math.max(reqFloorCount,f);
-groups.push({
-floor:f,boxIdx:b,rank:r,
-items:targetItems.length>0?targetItems:null,
-timerVal:t_val,
-allowedRanks:allowedRanks
-});
+groups.push({floor:f,boxIdx:b,rank:r,items,timerVal:t_val});
 }
 if(groups.length===0){alert(A01);return;}
 executeItemSearch({
 btnId:'btnFreeSearch',btnText:'Free',
 filterRanks:(ranks,conds)=>{
 let validRanks=ranks;
-for(let g of groups){
-if(g.allowedRanks.size>0){
-const offset=floorMRAt(0,g.floor-1);
-validRanks=filterMapRanksBySMRAndChest(validRanks,conds,[Array.from(g.allowedRanks)],offset);
-}
+for(const g of groups){
+const allowed=g.rank>0?[g.rank]:g.items?getChestRanksForItems(g.items):[];
+if(allowed.length)validRanks=filterMapRanksBySMRAndChest(validRanks,conds,[allowed],floorMRAt(0,g.floor-1));
 }
 return validRanks;
 },
 checker:'free',
-checkerParams:{
-reqFloorCount,
-groups:groups.map((g)=>({floor:g.floor,boxIdx:g.boxIdx,rank:g.rank,items:g.items,timerVal:g.timerVal})),
-}
+checkerParams:{reqFloorCount,groups}
 });
 }
 function searchItemGroup(){const o=byId('searchItem').selectedOptions[0];return o?o.parentElement.id:'';}
-function getQuickloadSearchTarget(){
-const targetItem=uiVal('searchItem');
-const group=searchItemGroup();
-const isB9F=group==='ogS';
-if(group==='og5'){alert(A03);return null;}
-const checkItems=expandItemGroup(targetItem);
-const isThree=b3fThreeItems.includes(targetItem);
-return{targetItem,isB9F,checkItems,reqCount:isB9F?2:isThree?3:2,targetFloors:isB9F?[8]:isThree?[2]:[2,3]};
+function readQuickloadMode(){
+const el=byId('ql_mode'),mode=el?el.value:'';
+return{
+multiFloor:mode==='9A'||mode==='5A',
+wantAstar:mode==='D'||mode==='5D'||mode==='9D',
+qlSec:mode.startsWith('5')?0:mode.startsWith('9')?4:null
+};
 }
-function QuickloadSearch(qlSec){
-const target=getQuickloadSearchTarget();
-if(!target)return;
-const{isB9F,checkItems,reqCount,targetFloors}=target;
-const chestRanks=getChestRanksForItems(checkItems);
-const wantAstar=qlModeAstar();
-executeItemSearch({
-btnId:'searchBtn',btnText:H01,
-filterRanks:chestRankFilter(chestRanks,isB9F?2:0),
-checker:qlSec==null?'quickload':'quickload9',
-...astarPresetConfig(wantAstar,{b9Rows:isB9F,x3Count:reqCount+1}),
-checkerParams:{targetFloors,checkItems,reqCount,isB9F,chestRanks,qlSec,wantAstar,checkB10:wantAstar&&isB9F}
-});
-}
-function qlMode(){const el=byId('ql_mode');return el?el.value:'';}
-function qlModeSec(){const m=qlMode();return(m==='5'||m==='5A'||m==='5D')?0:(m==='9'||m==='9A'||m==='9D')?4:null;}
-function qlModeAstar(){const m=qlMode();return m==='D'||m==='5D'||m==='9D';}
 const preSortB10Rows=key=>arr=>{
 const b10=arr.filter(it=>it[key]).sort((a,b)=>a.sortCost-b.sortCost).slice(0,5);
 return arr.filter(it=>!it[key]).concat(b10);
@@ -1433,15 +1303,13 @@ if(o.x3Count!==undefined)cfg.groupTail={match:it=>it.isX3,label:'x'+o.x3Count};
 return cfg;
 }
 function startSearch(){
-const m=qlMode();
-if(m===''||m==='D'){QuickloadSearch();return;}
-NineSearch(m==='9A'||m==='5A',qlModeSec());
-}
-function NineSearch(multiFloor,qlSec){
+const group=searchItemGroup();
+if(group==='og5'){alert(A03);return;}
+const targetItem=uiVal('searchItem'),isB9F=group==='ogS';
+const checkItems=expandItemGroup(targetItem),chestRanks=getChestRanksForItems(checkItems);
+const{multiFloor,qlSec,wantAstar}=readQuickloadMode();
+const button={btnId:'searchBtn',btnText:H01};
 if(multiFloor){
-const target=getQuickloadSearchTarget();
-if(!target)return;
-const{targetItem,isB9F,checkItems}=target;
 let anchorFloors,anchorThreshold,otherThreshold,filterOffset;
 if(targetItem==='Millionaire'||targetItem==='Ethereal stone'){
 anchorFloors=[2,3];anchorThreshold=2;otherThreshold=1;filterOffset=0;
@@ -1453,50 +1321,42 @@ anchorFloors=[2];anchorThreshold=3;otherThreshold=2;filterOffset=0;
 anchorFloors=[];anchorThreshold=2;otherThreshold=2;filterOffset=null;
 }
 const needOneWith=(anchorFloors.length===0&&otherThreshold<2)?2:0;
-const chestRanks=getChestRanksForItems(checkItems);
 executeItemSearch({
-btnId:'searchBtn',btnText:H01,
+...button,
 filterRanks:chestRankFilter(chestRanks,filterOffset),
 checker:'quickload9all',
 checkerParams:{checkItems,chestRanks,anchorFloors,anchorThreshold,otherThreshold,needOneWith,qlSec}
 });
 return;
 }
-QuickloadSearch(qlSec);
+const isThree=b3fThreeItems.includes(targetItem);
+const reqCount=isB9F?2:isThree?3:2,targetFloors=isB9F?[8]:isThree?[2]:[2,3];
+executeItemSearch({
+...button,
+filterRanks:chestRankFilter(chestRanks,isB9F?2:0),
+checker:qlSec==null?'quickload':'quickload9',
+...astarPresetConfig(wantAstar,{b9Rows:isB9F,x3Count:reqCount+1}),
+checkerParams:{targetFloors,checkItems,chestRanks,reqCount,isB9F,qlSec,wantAstar}
+});
 }
-function ThirdChestSearch(isS3){
-let checkItems,targetFloors,colorStyle;
-if(isS3){
-checkItems=["Sage's elixir","Sainted soma"];
-targetFloors=[12,13];
-colorStyle='#F0F0aa';
-}else{
+function Box3Search(){
+const{multiFloor,wantAstar}=readQuickloadMode();
 const targetItem=uiVal('searchItem');
-const millionaire2Items=ITEMS_MILLIONAIRE_BOX3;
-checkItems=(targetItem==='Millionaire')?millionaire2Items:[targetItem];
-targetFloors=[2,3];
-colorStyle='#11F514';
-}
+const supportedForBox3=['Ethereal stone','Lucida shard','Orichalcum','Sainted soma','Hephaestus\' flame','Millionaire'];
+if(multiFloor||!supportedForBox3.includes(targetItem)){alert(A05);return;}
+const isS3=targetItem==='Sainted soma';
+const checkItems=isS3?["Sage's elixir","Sainted soma"]:targetItem==='Millionaire'?ITEMS_MILLIONAIRE_BOX3:[targetItem];
 const chestRanks=isS3?[10]:getChestRanksForItems(checkItems);
-const wantAstar=qlModeAstar();
+const targetFloors=isS3?[12,13]:[2,3],colorStyle=isS3?'#F0F0aa':'#11F514';
 executeItemSearch({
 btnId:'searchBtnBox3',btnText:H03,
 filterRanks:chestRankFilter(chestRanks,isS3?3:0),
 checker:'third',
 ...astarPresetConfig(wantAstar),
-checkerParams:{targetFloors,checkItems,isS3:!!isS3,colorStyle,chestRanks,wantAstar}
+checkerParams:{targetFloors,checkItems,chestRanks,isS3,colorStyle,wantAstar}
 });
 }
-function Box3Search(){
-const m=qlMode();
-if(m==='9A'||m==='5A'){alert(A05);return;}
-const targetValue=uiVal('searchItem');
-const supportedForBox3=['Ethereal stone','Lucida shard','Orichalcum','Sainted soma','Hephaestus\' flame','Millionaire'];
-if(!supportedForBox3.includes(targetValue)){alert(A05);return;}
-ThirdChestSearch(targetValue==='Sainted soma');
-}
-function JFireSearch(qlSec){
-const wantAstar=qlModeAstar();
+function JFireSearch(qlSec,wantAstar){
 executeItemSearch({
 btnId:'BtnTK',btnText:H02,
 filterRanks:(ranks)=>ranks.filter(rank=>row4(TableC,8,rank,NO_ROW)[1]>=9),
@@ -1507,42 +1367,20 @@ checkerParams:{qlSec,wantAstar}
 }
 const TK_MATERIALS=new Map([['Dangerous bustier','Aggressence'],['Fuddle bow','Mirrorstone'],['Slime shield','Iron ore'],["Sorcerer's stone",'670G']]);
 function TKSearch(){
-const m=qlMode();
-if(m==='9A'||m==='5A'){alert(A05);return;}
-const qlSec=qlModeSec();
+const{multiFloor,qlSec,wantAstar}=readQuickloadMode();
+if(multiFloor){alert(A05);return;}
 const targetItem=uiVal('searchItem');
-if(targetItem==='Sainted soma'){JFireSearch(qlSec);return;}
-let wpTargets=[];
-let strictMatTargets;
-let broadMatTargets=[];
-let isMillionaire=false;
-let isMonsterBox=false;
-let minSec=0,maxSec=0;
-if(targetItem==='Millionaire'){
-isMillionaire=true;
-wpTargets=ITEMS_MILLIONAIRE;
-strictMatTargets=["Gold bar","Orichalcum"];
-broadMatTargets=ITEMS_MILLIONAIRE_BOX3.concat(["Gold bar","Orichalcum"]);
-}else if(searchItemGroup()==='og5'){
-isMonsterBox=true;
-wpTargets=[targetItem];
-strictMatTargets=[targetItem];
-if(targetItem==="Pandora's box"){
-minSec=25;
-maxSec=35;
-}else{
-minSec=20;
-maxSec=30;
-}
-}else if(TK_MATERIALS.has(targetItem)){
-wpTargets=[targetItem];
-strictMatTargets=[TK_MATERIALS.get(targetItem)];
-}else{alert(A05);return;}
-let allMatTargets=isMillionaire?broadMatTargets:strictMatTargets;
-const wantAstar=qlModeAstar();
+if(targetItem==='Sainted soma'){JFireSearch(qlSec,wantAstar);return;}
+const isMillionaire=targetItem==='Millionaire',isMonsterBox=searchItemGroup()==='og5';
+if(!isMillionaire&&!isMonsterBox&&!TK_MATERIALS.has(targetItem)){alert(A05);return;}
+const wpTargets=isMillionaire?ITEMS_MILLIONAIRE:[targetItem];
+const strictMatTargets=isMillionaire?["Gold bar","Orichalcum"]:isMonsterBox?wpTargets:[TK_MATERIALS.get(targetItem)];
+const broadMatTargets=isMillionaire?ITEMS_MILLIONAIRE_BOX3.concat(strictMatTargets):strictMatTargets;
+const minSec=targetItem==="Pandora's box"?25:20;
+const maxSec=minSec+10;
 executeItemSearch({
 btnId:'BtnTK',btnText:H02,
-filterRanks:(ranks,conds)=>filterMapRanksBySMRAndChest(ranks,conds,[getChestRanksForItems(wpTargets),getChestRanksForItems(allMatTargets)],0),
+filterRanks:(ranks,conds)=>filterMapRanksBySMRAndChest(ranks,conds,[getChestRanksForItems(wpTargets),getChestRanksForItems(broadMatTargets)],0),
 checker:'tk',
 ...astarPresetConfig(wantAstar),
 checkerParams:{targetItem,wpTargets,strictMatTargets,broadMatTargets,isMillionaire,isMonsterBox,minSec,maxSec,qlSec,wantAstar}
@@ -1565,7 +1403,25 @@ const n=(byId('at_n_input')||0).value||'',d=(byId('at_deft')||0).value||'',zoom=
 if(!(zoom>=0)||d!==''&&!(deft>=0)){alert(A17);return null;}
 return{zoom,N:atPopIndex(zoom),deftMax:deft,userDeft:d===''?DEFAULT_USER_DEFT:deft};
 };
-const readAtMaxSteps=()=>{const el=byId('at_maxSteps'),v=parseInt(el.value,10);return isNaN(v)||v<1?parseInt(el.defaultValue,10):v;};
+function readAtMaxSteps(minSteps){
+const el=byId('at_maxSteps'),v=parseInt(el.value,10);
+return Math.max(minSteps,isNaN(v)||v<1?parseInt(el.defaultValue,10):v);
+}
+function getMonsterIdByAT(atVal,envType,floorMR){
+const spawnList=getSpawnList(envType,floorMR);
+for(const entry of spawnList)if(entry.length>=3&&atVal>=entry[1]&&atVal<=entry[2])return entry[0];
+return null;
+}
+function getMonsterNameByAT(atVal,envType,floorMR,id=getMonsterIdByAT(atVal,envType,floorMR)){
+return id!==null&&MONSTER_DB[id]?getMonsterDisplayName(id):"?";
+}
+function updateATOnlyMonsters(){
+const{envType,floorMR}=readAtEnvMR();
+document.querySelectorAll('.at-dynamic-mon').forEach(el=>{
+const atVal=parseInt(el.getAttribute('data-at'),10);
+if(!isNaN(atVal))el.textContent=getMonsterNameByAT(atVal,envType,floorMR);
+});
+}
 function atUpd(){
 const{envType,floorMR}=readAtEnvMR();
 const sel=byId('at_mon');
@@ -1575,24 +1431,9 @@ if(!spawnList.length)return;
 appendSpawnMonsterOptions(sel,spawnList,md=>`${md.jp} (${md.en})`);
 updateATOnlyMonsters();
 }
-if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',atinit);}else{setTimeout(atinit,0);}
 function appendPatternOptions(sel,li){AT_O.forEach(([key,label])=>sel.add(new Option(li===undefined?label:label[li],key)));}
 function atinit(){atUpd();const patSel=byId('at_pattern');if(patSel)appendPatternOptions(patSel);}
-function getMonsterNameByAT(atVal,envType,floorMR,id=getMonsterIdByAT(atVal,envType,floorMR)){
-return id!==null&&MONSTER_DB[id]?getMonsterDisplayName(id):"?";
-}
-function getMonsterIdByAT(atVal,envType,floorMR){
-const spawnList=getSpawnList(envType,floorMR);
-for(const entry of spawnList)if(entry.length>=3&&atVal>=entry[1]&&atVal<=entry[2])return entry[0];
-return null;
-}
-function updateATOnlyMonsters(){
-const{envType,floorMR}=readAtEnvMR();
-document.querySelectorAll('.at-dynamic-mon').forEach(el=>{
-const atVal=parseInt(el.getAttribute('data-at'),10);
-if(!isNaN(atVal))el.textContent=getMonsterNameByAT(atVal,envType,floorMR);
-});
-}
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',atinit);}else{setTimeout(atinit,0);}
 function updateBattleAT(){
 const zd=readAtZoomDeft();
 if(!zd)return;
@@ -1604,9 +1445,7 @@ const{atN,atN1}=getATPair(seed,cN);
 const{deft,color:deftColor,label:deftLabel}=formatDeftness(atN1);
 const frame=battleATContext(cN,deft,userDeft);
 const atnLabel=card.querySelector('.at-m-atn-label');
-if(atnLabel){
-atnLabel.textContent=atnLabel.textContent.includes('AT[')?`AT[${cN}]: `:`AT +${cN}: `;
-}
+if(atnLabel)atnLabel.textContent=`AT[${cN}]: `;
 const atnVal=card.querySelector('.at-m-atval');
 if(atnVal)atnVal.textContent=atN;
 const monStrong=card.querySelector('.at-dynamic-mon');
@@ -1621,8 +1460,7 @@ deftSpan.textContent=`${G18} ${deftLabel}`;
 }
 card.querySelectorAll('.at-dynamic-battle').forEach(el=>{
 const target=parseInt(el.getAttribute('data-target'),10);
-const{d1,d2,d4}=battleATBudgets(frame,target);
-el.textContent=`${siFormatAT(d1)} / ${siFormatAT(d2)} / ${siFormatAT(d4)}`;
+el.textContent=formatBattleAtDiffs(frame,target);
 });
 });
 }
@@ -1632,49 +1470,12 @@ const patSel=byId('at_pattern'),probSel=byId('at_threshold');
 return{threshold:parseInt(probSel.value,10),pType:AT_PAT[patSel.value]||0,
 patternName:patSel.options[patSel.selectedIndex].text,probText:probSel.options[probSel.selectedIndex].text};
 }
-function atMSearch(){
-if(isSearching){requestSearchCancel();return;}
-isSearching=true;searchCancel=false;
-const restoreBtn=setStopButton(byId('atMSearchBtn'),'STOP');
-const{envType:monEnvType,floorMR:monFloorMR}=readAtEnvMR();
-const monId=uiVal('at_mon');
-const zd=readAtZoomDeft();
-if(!zd){isSearching=false;restoreBtn();return;}
-const{zoom:nVal,N,deftMax,userDeft}=zd;
-const spawnList=SPAWN_DB[monEnvType]&&SPAWN_DB[monEnvType][monFloorMR];
-const atEntry=spawnList.find(e=>e[0]===monId&&e.length>=3);
-const atmin=atEntry?atEntry[1]:-1,atmax=atEntry?atEntry[2]:-1;
-if(atmin<0){isSearching=false;restoreBtn();return;}
-const md=MONSTER_DB[monId];
-const conds=getUltimateConds();
-if(!getLocationBQFilters(conds).valid){
-showConditionConflictResult();
-isSearching=false;
-restoreBtn();
-return;
-}
-if(!validateElistOnlyMonCombo(conds)){isSearching=false;restoreBtn();return;}
-const searchOnlyWithD=!!(byId('searchOnlyWithD')||0).checked;
-const maxSeed=0x7FFF;
-const rangeData=getValidatedSeedRange();
-if(!rangeData){isSearching=false;restoreBtn();return;}
-const{startSeed,endSeed,searchFilterLoc}=rangeData;
-const ranks=hasUltimateConds(conds)?sharedRankFilter(readRanksToSearch(),conds):[parseInt(uiVal('rank'))];
-const{threshold:atThreshold,pType,patternName,probText}=readAtPatternUI();
-let atMaxSteps=readAtMaxSteps();
-if(atMaxSteps<N)atMaxSteps=N;
-let headerExtra='';
-if(deftMax>=0)headerExtra+=` ｜ ${G18} ${deftMax}`;
-if(pType>0){
-headerExtra+=` ｜ ${patternName} (${probText})`;
-}
-const{grid,progressSpan}=initSearchResultArea(`<div style="color:#0ca;font-size:12px;margin-bottom:6px;">${ENV_NAMES[monEnvType][1]} Rank ${monFloorMR} ｜ ${md.jp} (${md.en}) ｜ POP=${N} (Zoom=${nVal}) ｜ AT: ${atmin}～${atmax} ${headerExtra}</div>`);
-if(ranks.length===0){progressSpan.textContent="100% ("+B07+")";isSearching=false;restoreBtn();return;}
-const job={
-kind:'atMonster',lang:DISPLAY_LANG,conds,searchFilterLoc,searchOnlyWithD,ranks,
-startSeed,endSeed:Math.min(endSeed,maxSeed),N,atmin,atmax,deftMax,userDeft,pType,atThreshold,atMaxSteps,patternName,probText,
-};
-runAtResultSearch(job,grid,progressSpan,restoreBtn,"AT Monster Search error:");
+function finalizeATSearchResults(results,grid,sortByPOP){
+if(sortByPOP)results.sort((a,b)=>a.pop-b.pop);
+const fragment=document.createDocumentFragment();
+for(const res of results)fragment.appendChild(res.node);
+if(fragment.children.length>0)grid.appendChild(fragment);
+updateBattleAT();
 }
 function runAtResultSearch(job,grid,progressSpan,restoreBtn,errorLabel){
 let hitCount=0;
@@ -1698,27 +1499,59 @@ handleSearchError(errorLabel,msg,restoreBtn,progressSpan,hitCount);
 }
 });
 }
-function finalizeATSearchResults(results,grid,sortByPOP){
-if(sortByPOP)results.sort((a,b)=>a.pop-b.pop);
-const fragment=document.createDocumentFragment();
-for(const res of results)fragment.appendChild(res.node);
-if(fragment.children.length>0)grid.appendChild(fragment);
-updateBattleAT();
+function atMSearch(){
+if(isSearching){requestSearchCancel();return;}
+isSearching=true;searchCancel=false;
+const restoreBtn=setStopButton(byId('atMSearchBtn'),'STOP');
+const{envType:monEnvType,floorMR:monFloorMR}=readAtEnvMR();
+const monId=uiVal('at_mon');
+const zd=readAtZoomDeft();
+if(!zd)return restoreSearchUI(restoreBtn);
+const{zoom:nVal,N,deftMax,userDeft}=zd;
+const atEntry=getSpawnList(monEnvType,monFloorMR).find(e=>e[0]===monId&&e.length>=3);
+if(!atEntry)return restoreSearchUI(restoreBtn);
+const[,atmin,atmax]=atEntry;
+const md=MONSTER_DB[monId];
+const conds=getUltimateConds();
+if(!getLocationBQFilters(conds).valid){
+showConditionConflictResult();
+return restoreSearchUI(restoreBtn);
+}
+if(!validateElistOnlyMonCombo(conds))return restoreSearchUI(restoreBtn);
+const searchOnlyWithD=uiChecked('searchOnlyWithD');
+const maxSeed=0x7FFF;
+const rangeData=getValidatedSeedRange();
+if(!rangeData)return restoreSearchUI(restoreBtn);
+const{startSeed,endSeed,searchFilterLoc}=rangeData;
+const ranks=hasUltimateConds(conds)?sharedRankFilter(readRanksToSearch(),conds):[parseInt(uiVal('rank'))];
+const{threshold:atThreshold,pType,patternName,probText}=readAtPatternUI();
+const atMaxSteps=readAtMaxSteps(N);
+let headerExtra='';
+if(deftMax>=0)headerExtra+=` ｜ ${G18} ${deftMax}`;
+if(pType>0){
+headerExtra+=` ｜ ${patternName} (${probText})`;
+}
+const{grid,progressSpan}=initSearchResultArea(`<div style="color:#0ca;font-size:12px;margin-bottom:6px;">${ENV_NAMES[monEnvType][1]} Rank ${monFloorMR} ｜ ${md.jp} (${md.en}) ｜ POP=${N} (Zoom=${nVal}) ｜ AT: ${atmin}～${atmax} ${headerExtra}</div>`);
+if(ranks.length===0){progressSpan.textContent="100% ("+B07+")";return restoreSearchUI(restoreBtn);}
+const job={
+kind:'atMonster',lang:DISPLAY_LANG,conds,searchFilterLoc,searchOnlyWithD,ranks,
+startSeed,endSeed:Math.min(endSeed,maxSeed),N,atmin,atmax,deftMax,userDeft,pType,atThreshold,atMaxSteps,patternName,probText,
+};
+runAtResultSearch(job,grid,progressSpan,restoreBtn,"AT Monster Search error:");
 }
 function atPtnSearch(){
 if(isSearching){requestSearchCancel();return;}
 isSearching=true;searchCancel=false;
 const restoreBtn=setStopButton(byId('atPtnSchBtn'),'STOP');
 const{threshold,pType,patternName,probText}=readAtPatternUI();
-if(pType===0){alert(A01);isSearching=false;restoreBtn();return;}
-let maxSteps=readAtMaxSteps();
+if(pType===0){alert(A01);return restoreSearchUI(restoreBtn);}
 const zd=readAtZoomDeft();
-if(!zd){isSearching=false;restoreBtn();return;}
+if(!zd)return restoreSearchUI(restoreBtn);
 const{zoom:nVal,N:POPIndex,userDeft}=zd;
-if(maxSteps<POPIndex)maxSteps=POPIndex;
+const maxSteps=readAtMaxSteps(POPIndex);
 const rStr=hex2(parseInt(uiVal('rank'))),targetRankKey=resolveRankKey(rStr);
 const rangeData=getValidatedSeedRange();
-if(!rangeData){isSearching=false;restoreBtn();return;}
+if(!rangeData)return restoreSearchUI(restoreBtn);
 const{startSeed,endSeed,searchFilterLoc}=rangeData;
 const{grid,progressSpan}=initSearchResultArea(`<div style="color:#f80;font-size:12px;margin-bottom:6px;">${patternName} ｜ ${probText} ｜ N=${POPIndex} (n=${nVal||0}) ｜ Rank ${rStr}</div>`);
 const job={
@@ -1727,7 +1560,6 @@ threshold,pType,maxSteps,POPIndex,userDeft,searchFilterLoc,targetRankKey,startSe
 };
 runAtResultSearch(job,grid,progressSpan,restoreBtn,"AT Pattern Search error:");
 }
-let detailSpeed=null;
 const GC=[[['#f44','#888'],['#FFAEC9','#888']],[['#4c4','#888'],['#fa0','#888']],[['#00A2E8','#888'],['#B5E61D','#888']]];
 function siBuildSeqHtml(seqArray){
 let items=seqArray.map(item=>{
@@ -1788,7 +1620,6 @@ atk.setAttribute('aria-label','ATK '+i);
 }
 }
 function initATDetailUI(){
-initSolverStatInputs();
 const mrSel=byId('si_mr');
 if(mrSel){
 mrSel.options.length=0;
@@ -1833,9 +1664,10 @@ return'<div style="font-size:9px;margin:4px 0 0 24px;">'+m.desc+'</div>'+(n?'<di
 }).join(''):renderSolverSimTrace(data);
 el.style.display='block';
 }
+function solverBucketState(id){return window._solverBuckets&&window._solverBuckets[id];}
 function solverRevealRows(bucketId,from,to){const rows=document.getElementsByClassName(bucketId+'_row');for(let i=from;i<to;i++)if(rows[i])rows[i].style.display='';}
 async function showBlockFallback(bucketId){
-const st=window._solverBuckets&&window._solverBuckets[bucketId];
+const st=solverBucketState(bucketId);
 if(!st||!st.blocked)return;
 if(!st.request){
 solverRevealRows(bucketId,0,st.init);
@@ -1870,7 +1702,7 @@ if(current())prompt.textContent=T('Calculation failed — click to retry alterna
 }finally{st.loading=false;}
 }
 function showMoreCombos(bucketId){
-const st=window._solverBuckets&&window._solverBuckets[bucketId];
+const st=solverBucketState(bucketId);
 if(!st)return;
 const next=Math.min(st.shown+10,st.total);
 solverRevealRows(bucketId,st.shown,next);
@@ -1938,7 +1770,6 @@ view.html+='<div id="'+rowId+'" style="'+(items.length?'':'display:none;')+'font
 if(!any)view.html+=none;
 return view;
 }
-function solverRewriteComboIds(html,comboFn,bucketFn){return html.replace(/expandCombo\((\d+)\)/g,(_,n)=>'expandCombo('+comboFn(n)+')').replace(/combo_detail_(\d+)/g,(_,n)=>'combo_detail_'+comboFn(n)).replace(/\bsb(\d+)(?=[_'"\s]|$)/g,(_,n)=>'sb'+bucketFn(n));}
 function solverComboIds(html){return(html.match(/expandCombo\(\d+\)/g)||[]).map(x=>x.slice(12,-1));}
 function solverTaskOutputSignature(comboIds,useStats){
 const stable=v=>Array.isArray(v)?v.map(x=>stable(x)):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
@@ -2132,9 +1963,8 @@ let patternMsg="";
 let foundOffset=-1;
 let foundSequence=null;
 let anchorEnd=-1;
-const targetPatterns=SI_PATTERN_INDICES[pTypeStr];
 const dropSlots=buildDropSlots(groupSize,rareRarity,normRarity,tLvs);
-if(pType>0&&scanMax>0&&targetPatterns){
+if(pType>0&&scanMax>0){
 const founds=scanDropPatternStarts(seed,pTypeStr,dropSlots,Math.max(38,abs_1),N+scanMax,3);
 const found=founds[0];
 if(found){
@@ -2245,7 +2075,7 @@ function cacheFleeVerdictResult(task,opt,verdict,key){
 if(verdict===true||verdict===false||verdict==='fallback')_fleeVerdict.set(key||solverResultCacheKey(task,opt),verdict);
 return verdict;
 }
-function requestFleeVerdict(task,opt,k=solverResultCacheKey(task,opt)){
+function requestFleeVerdict(task,opt,k){
 if(_fleeVerdict.has(k))return Promise.resolve(_fleeVerdict.get(k));
 if(_fleePending.has(k))return _fleePending.get(k);
 const solveGen=_siSolveGen,n=++_fleeProbeSeq;

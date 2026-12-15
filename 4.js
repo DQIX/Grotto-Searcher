@@ -8,7 +8,6 @@ const COLORS={
 8:'#ccd8c0'
 };
 const WALL_COLOR='#000';
-const tileNames=[D01,D02,D03,D02,C11,C11,C15,null,D04];
 const chestItemModes=[[1,'solo',STR_SOLO],[2,'party',STR_PARTY],[4,'ppap','PPAP']];
 const floorGrid=new Path2D();
 for(let p=0;p<=16*TILE_SIZE;p+=TILE_SIZE){
@@ -21,26 +20,145 @@ let mapData=null;
 let activeFloor=0;
 const floorViews=new Map();
 const floorElist=[];
-function calculate(){
-const seedStr=uiVal('seed').trim();
-const seed=parseInt(seedStr,16);
-const rank=parseInt(uiVal('rank'));
-if(isNaN(seed)||seed<0||seed>0x7FFF||!/^[0-9a-fA-F]{1,4}$/.test(seedStr)){
-mapData=null;
-renderResult(C17);
-return;
+function drawTileCoordinates(ctx,w,h){
+ctx.font='9px monospace';
+ctx.textBaseline='top';
+for(let x=0;x<w;x++)ctx.fillText(x,(x+0.5)*TILE_SIZE,2);
+ctx.textBaseline='middle';
+ctx.textAlign='left';
+for(let y=0;y<h;y++)ctx.fillText(y,2,(y+0.5)*TILE_SIZE);
 }
-if(mapData&&mapData.floorCount>0&&mapData.MapSeed===seed&&mapData.MapRank===rank){
-switchFloor(0);
-return;
+function renderFloor(f,view){
+const d=mapData.di[f];
+const w=d[2],h=d[3],boxCount=d[8];
+const up=mapData.getUpStair(f);
+const down=mapData.getDownStair(f);
+const lastFloor=f===mapData.floorCount-1;
+const marks=view.marks=[];
+marks[(down.y<<4)+down.x]={tile:5,label:'▼',hover:lastFloor?'Boss▼':D06+'▼'};
+marks[(up.y<<4)+up.x]={tile:4,label:'▲',hover:D05+'▲'};
+let infoHtml=`<tr><td>${C10}</td><td>${w} × ${h}</td></tr><tr><td>${C11}</td><td>▲ (${up.x}, ${up.y})　${lastFloor?'Boss':'▼'} (${down.x}, ${down.y})</td></tr>`;
+const{hex,state,dValue,kind,count}=floorElist[f];
+const stateHtml=state?` <span style="background:#f4c;color:#fff;padding:1px 5px;border-radius:3px;font-size:10px;margin-left:6px;white-space:nowrap;">${state}</span>`:'';
+infoHtml+=`<tr><td>ElistOfs</td><td style="font-family:monospace;color:#4c4;">${hex}${stateHtml}${makeDBadge(dValue)}</td></tr>`;
+const envType=mapData._details[3];
+const floorMR=floorMRAt(mapData._details[2],f);
+const only=(ONLY_MONSTERS[envType]||[])[floorMR];
+let pills='',normalIndex=0;
+for(const entry of getSpawnList(envType,floorMR)){
+if(entry.length!==3)continue;
+const id=entry[0];
+const gray=kind==='only'?id!==only:kind==='none'||(kind==='reduced'&&normalIndex>=count);
+normalIndex++;
+if(!MONSTER_DB[id])continue;
+const style=gray?'color:#555;background:#1a1a2e;':'color:#ddd;background:#2a2a4a;';
+pills+=`<span class="mon-pill" style="${style}">${getMonsterDisplayName(id)}</span>`;
 }
-const nextMap=new GrottoDetail();
-nextMap.MapSeed=seed;
-nextMap.MapRank=rank;
-nextMap.calculateDetail();
-mapData=nextMap;
-activeFloor=0;
-renderResult();
+if(pills)infoHtml+=`<tr><td>${C12}</td><td class="mon-td">${pills}</td></tr>`;
+if(boxCount>0){
+const lang=DISPLAY_LANG==='EN'?0:1;
+infoHtml+=`<tr><td>${C13}</td><td>${boxCount} <font color=#666>${C14}</font></td></tr>`;
+for(let i=0;i<boxCount;i++){
+const box=mapData.getBoxInfo(f,i);
+const rn=CHEST_RANK[box.rank]||box.rank;
+marks[(box.y<<4)+box.x]={tile:6,label:(CHEST_RANK[box.rank]||'?')+(i+1),box:i+1};
+infoHtml+=`<tr><td>${C15} ${i+1}</td><td>
+<div class="chest-row"><span class="chest-rank rank-${rn}">Rank ${rn}</span> (${box.x}, ${box.y})</div>
+`;
+for(const[sec,mode,label]of chestItemModes){
+const item=mapData.getBoxItem(f,i,sec)[lang]||'?';
+infoHtml+=`<div class="chest-item"><span class="chest-item-${mode}">Item (${label}): ${item}</span></div>\n`;
+}
+infoHtml+='</td></tr>';
+}
+}else{
+infoHtml+=`<tr><td>${C15}</td><td>${C16}</td></tr>`;
+}
+const{panel,canvas}=view;
+const info=panel.lastElementChild;
+info.firstElementChild.firstChild.data='B'+(f+1)+'F';
+info.lastElementChild.innerHTML=infoHtml;
+const canvasW=w*TILE_SIZE,canvasH=h*TILE_SIZE;
+if(canvas.width!==canvasW)canvas.width=canvasW;
+if(canvas.height!==canvasH)canvas.height=canvasH;
+const ctx=canvas.getContext('2d');
+ctx.fillStyle=WALL_COLOR;
+ctx.fillRect(0,0,canvasW,canvasH);
+for(let y=0;y<h;y++){
+const row=792+(y<<4);
+for(let x=0;x<w;){
+const start=x++;
+const tile=d[row+start];
+while(x<w&&d[row+x]===tile)x++;
+if(tile===1||tile===3)continue;
+ctx.fillStyle=tile===2||tile===8?COLORS[tile]:COLORS[0];
+ctx.fillRect(start*TILE_SIZE,y*TILE_SIZE,(x-start)*TILE_SIZE,TILE_SIZE);
+}
+}
+ctx.textAlign='center';
+ctx.textBaseline='middle';
+marks.forEach((mark,cell)=>{
+const x=(cell&15)*TILE_SIZE,y=(cell>>4)*TILE_SIZE;
+ctx.fillStyle=COLORS[mark.tile];
+ctx.fillRect(x,y,TILE_SIZE,TILE_SIZE);
+ctx.fillStyle=WALL_COLOR;
+ctx.save();
+ctx.translate(x+TILE_SIZE/2,y+TILE_SIZE/2);
+if(mark.box){
+ctx.font='11px sans-serif';
+ctx.scale(1,1.35);
+}else ctx.font='bold 12px sans-serif';
+ctx.fillText(mark.label,0,0);
+ctx.restore();
+});
+ctx.lineWidth=2;
+ctx.strokeStyle='rgba(0,0,0,0.25)';
+ctx.stroke(floorGrid);
+ctx.fillStyle='rgba(0,0,0,0.3)';
+drawTileCoordinates(ctx,w,h);
+}
+function switchFloor(f){
+const current=byId('floor-content');
+const floors=current.parentElement;
+const previous=floorViews.get(activeFloor);
+if(previous){
+previous.canvas.parentElement.scrollLeft=0;
+previous.canvas.style.cursor='';
+previous.canvas.nextElementSibling.textContent='';
+}
+if(f!==activeFloor){
+const tabs=floors.firstElementChild.children;
+tabs[activeFloor].classList.remove('active');
+tabs[f].classList.add('active');
+activeFloor=f;
+}else if(previous)return;
+const cached=floorViews.get(f);
+let view=cached;
+if(cached){
+floorViews.delete(f);
+}else if(floorViews.size===3){
+const[oldest,reusable]=floorViews.entries().next().value;
+floorViews.delete(oldest);
+view=reusable;
+}else{
+const panel=current.cloneNode(false);
+panel.lang=document.documentElement.lang;
+panel.innerHTML='<div class="map-container"><canvas id="mapCanvas" title=""></canvas><div id="coordDisplay" style="position:absolute;bottom:4px;right:8px;font-size:11px;color:#aaa;font-family:monospace;pointer-events:none"></div></div><div class="floor-info"><h3>B</h3><table></table></div>';
+view={panel,canvas:panel.querySelector('canvas')};
+}
+if(!cached)renderFloor(f,view);
+if(cached&&previous){
+current.removeAttribute('id');
+previous.canvas.removeAttribute('id');
+previous.canvas.nextElementSibling.removeAttribute('id');
+if(!view.panel.isConnected)floors.appendChild(view.panel);
+}else current.replaceWith(view.panel);
+if(!view.panel.id){
+view.panel.id='floor-content';
+view.canvas.id='mapCanvas';
+view.canvas.nextElementSibling.id='coordDisplay';
+}
+floorViews.set(f,view);
 }
 const MAP_DROP_SLOTS=Array.from({length:5},(_,bk)=>({gIdx:0,bk,rareThreshold:dropATThreshold(DEFAULT_RARE_RATE),normalThreshold:dropATThreshold(DEFAULT_NORMAL_RATE)}));
 function calcR2N2(seed){
@@ -135,210 +253,48 @@ html+=`<div class="floor-tab${i===activeFloor?' active':''}"${tabStyle} onclick=
 byId('map_floors').innerHTML=html+'</div><div class="floor-content" id="floor-content"></div>';
 switchFloor(activeFloor);
 }
-function getCanvasTilePoint(canvas,event){
-const rect=canvas.getBoundingClientRect();
-const point=event.touches&&event.touches[0]||event.changedTouches&&event.changedTouches[0]||event;
-return{
-x:Math.floor((point.clientX-rect.left)/TILE_SIZE),
-y:Math.floor((point.clientY-rect.top)/TILE_SIZE),
-};
-}
-function showMapCoordinate(event){
-const view=floorViews.get(activeFloor);
-if(!view||event.target!==view.canvas)return;
-const{canvas,marks}=view;
-const{x,y}=getCanvasTilePoint(canvas,event);
-const d=mapData.di[activeFloor];
-const inside=x>=0&&x<d[2]&&y>=0&&y<d[3];
-const cell=(y<<4)+x;
-const mark=inside&&marks[cell];
-if(event.type==='click'){
-if(mark&&mark.box)showChestTimer(activeFloor,mark.box-1,x,y);
+function calculate(){
+const seedStr=uiVal('seed').trim();
+const seed=parseInt(seedStr,16);
+const rank=parseInt(uiVal('rank'));
+if(isNaN(seed)||seed<0||seed>0x7FFF||!/^[0-9a-fA-F]{1,4}$/.test(seedStr)){
+mapData=null;
+renderResult(C17);
 return;
 }
-const tile=inside&&d[792+cell];
-const label=inside?`(${x},${y}) ${(mark&&mark.hover)||tileNames[tile]||'tile:'+tile}`:'';
-const coord=canvas.nextElementSibling;
-if(coord.textContent!==label)coord.textContent=label;
-canvas.style.cursor=mark&&mark.box?'pointer':'default';
+if(mapData&&mapData.floorCount>0&&mapData.MapSeed===seed&&mapData.MapRank===rank){
+switchFloor(0);
+return;
 }
-function switchFloor(f){
-const current=byId('floor-content');
-const floors=current.parentElement;
-const previous=floorViews.get(activeFloor);
-if(previous){
-previous.canvas.parentElement.scrollLeft=0;
-previous.canvas.style.cursor='';
-previous.canvas.nextElementSibling.textContent='';
+const nextMap=new GrottoDetail();
+nextMap.MapSeed=seed;
+nextMap.MapRank=rank;
+nextMap.calculateDetail();
+mapData=nextMap;
+activeFloor=0;
+renderResult();
 }
-if(f!==activeFloor){
-const tabs=floors.firstElementChild.children;
-tabs[activeFloor].classList.remove('active');
-tabs[f].classList.add('active');
-activeFloor=f;
-}else if(previous)return;
-const cached=floorViews.get(f);
-let view=cached;
-if(cached){
-floorViews.delete(f);
-}else if(floorViews.size===3){
-const[oldest,reusable]=floorViews.entries().next().value;
-floorViews.delete(oldest);
-view=reusable;
-}else{
-const panel=current.cloneNode(false);
-panel.lang=document.documentElement.lang;
-panel.innerHTML='<div class="map-container"><canvas id="mapCanvas" title=""></canvas><div id="coordDisplay" style="position:absolute;bottom:4px;right:8px;font-size:11px;color:#aaa;font-family:monospace;pointer-events:none"></div></div><div class="floor-info"><h3>B</h3><table></table></div>';
-view={panel,canvas:panel.querySelector('canvas')};
-}
-if(!cached)renderFloor(f,view);
-if(cached&&previous){
-current.removeAttribute('id');
-previous.canvas.removeAttribute('id');
-previous.canvas.nextElementSibling.removeAttribute('id');
-if(!view.panel.isConnected)floors.appendChild(view.panel);
-}else current.replaceWith(view.panel);
-if(!view.panel.id){
-view.panel.id='floor-content';
-view.canvas.id='mapCanvas';
-view.canvas.nextElementSibling.id='coordDisplay';
-}
-floorViews.set(f,view);
-}
-function renderFloor(f,view){
-const d=mapData.di[f];
-const w=d[2],h=d[3],boxCount=d[8];
-const up=mapData.getUpStair(f);
-const down=mapData.getDownStair(f);
-const lastFloor=f===mapData.floorCount-1;
-const marks=view.marks=[];
-marks[(down.y<<4)+down.x]={tile:5,label:'▼',hover:lastFloor?'Boss▼':D06+'▼'};
-marks[(up.y<<4)+up.x]={tile:4,label:'▲',hover:D05+'▲'};
-let infoHtml=`<tr><td>${C10}</td><td>${w} × ${h}</td></tr><tr><td>${C11}</td><td>▲ (${up.x}, ${up.y})　${lastFloor?'Boss':'▼'} (${down.x}, ${down.y})</td></tr>`;
-const{hex,state,dValue,kind,count}=floorElist[f];
-const stateHtml=state?` <span style="background:#f4c;color:#fff;padding:1px 5px;border-radius:3px;font-size:10px;margin-left:6px;white-space:nowrap;">${state}</span>`:'';
-infoHtml+=`<tr><td>ElistOfs</td><td style="font-family:monospace;color:#4c4;">${hex}${stateHtml}${makeDBadge(dValue)}</td></tr>`;
-const envType=mapData._details[3];
-const floorMR=floorMRAt(mapData._details[2],f);
-const only=(ONLY_MONSTERS[envType]||[])[floorMR];
-let pills='',normalIndex=0;
-for(const entry of getSpawnList(envType,floorMR)){
-if(entry.length!==3)continue;
-const id=entry[0];
-const gray=kind==='only'?id!==only:kind==='none'||(kind==='reduced'&&normalIndex>=count);
-normalIndex++;
-if(!MONSTER_DB[id])continue;
-const style=gray?'color:#555;background:#1a1a2e;':'color:#ddd;background:#2a2a4a;';
-pills+=`<span class="mon-pill" style="${style}">${getMonsterDisplayName(id)}</span>`;
-}
-if(pills)infoHtml+=`<tr><td>${C12}</td><td class="mon-td">${pills}</td></tr>`;
-if(boxCount>0){
-const lang=DISPLAY_LANG==='EN'?0:1;
-infoHtml+=`<tr><td>${C13}</td><td>${boxCount} <font color=#666>${C14}</font></td></tr>`;
-for(let i=0;i<boxCount;i++){
-const box=mapData.getBoxInfo(f,i);
-const rn=CHEST_RANK[box.rank]||box.rank;
-marks[(box.y<<4)+box.x]={tile:6,label:(CHEST_RANK[box.rank]||'?')+(i+1),box:i+1};
-infoHtml+=`<tr><td>${C15} ${i+1}</td><td>
-<div class="chest-row"><span class="chest-rank rank-${rn}">Rank ${rn}</span> (${box.x}, ${box.y})</div>
-`;
-for(const[sec,mode,label]of chestItemModes){
-const item=mapData.getBoxItem(f,i,sec)[lang]||'?';
-infoHtml+=`<div class="chest-item"><span class="chest-item-${mode}">Item (${label}): ${item}</span></div>\n`;
-}
-infoHtml+='</td></tr>';
-}
-}else{
-infoHtml+=`<tr><td>${C15}</td><td>${C16}</td></tr>`;
-}
-const{panel,canvas}=view;
-const info=panel.lastElementChild;
-info.firstElementChild.firstChild.data='B'+(f+1)+'F';
-info.lastElementChild.innerHTML=infoHtml;
-const canvasW=w*TILE_SIZE,canvasH=h*TILE_SIZE;
-if(canvas.width!==canvasW)canvas.width=canvasW;
-if(canvas.height!==canvasH)canvas.height=canvasH;
-const ctx=canvas.getContext('2d');
-ctx.fillStyle=WALL_COLOR;
-ctx.fillRect(0,0,canvasW,canvasH);
-for(let y=0;y<h;y++){
-const row=792+(y<<4);
-for(let x=0;x<w;){
-const start=x++;
-const tile=d[row+start];
-while(x<w&&d[row+x]===tile)x++;
-if(tile===1||tile===3)continue;
-ctx.fillStyle=tile===2||tile===8?COLORS[tile]:COLORS[0];
-ctx.fillRect(start*TILE_SIZE,y*TILE_SIZE,(x-start)*TILE_SIZE,TILE_SIZE);
-}
-}
-ctx.textAlign='center';
-ctx.textBaseline='middle';
-marks.forEach((mark,cell)=>{
-const x=(cell&15)*TILE_SIZE,y=(cell>>4)*TILE_SIZE;
-ctx.fillStyle=COLORS[mark.tile];
-ctx.fillRect(x,y,TILE_SIZE,TILE_SIZE);
-ctx.fillStyle=WALL_COLOR;
-ctx.save();
-ctx.translate(x+TILE_SIZE/2,y+TILE_SIZE/2);
-if(mark.box){
-ctx.font='11px sans-serif';
-ctx.scale(1,1.35);
-}else ctx.font='bold 12px sans-serif';
-ctx.fillText(mark.label,0,0);
-ctx.restore();
-});
-ctx.lineWidth=2;
-ctx.strokeStyle='rgba(0,0,0,0.25)';
-ctx.stroke(floorGrid);
-ctx.fillStyle='rgba(0,0,0,0.3)';
-ctx.font='9px monospace';
-ctx.textBaseline='top';
-for(let x=0;x<w;x++)ctx.fillText(x,(x+0.5)*TILE_SIZE,2);
-ctx.textBaseline='middle';
-ctx.textAlign='left';
-for(let y=0;y<h;y++)ctx.fillText(y,2,(y+0.5)*TILE_SIZE);
-}
-function showChestTimer(floorIndex,boxIndex,x,y){
-const modal=byId('chestModal');
-const title=byId('chestModalTitle');
-const body=byId('chestModalBody');
-const boxInfo=mapData.getBoxInfo(floorIndex,boxIndex);
-const rn=CHEST_RANK[boxInfo.rank]||boxInfo.rank;
-title.textContent=`B${floorIndex+1}F ${C15} ${boxIndex+1} (Rank ${rn}) @ (${x}, ${y})`;
-let results=[];
-let currentStart=0;
-let[currentItemEN,currentItemJP]=mapData.getBoxItem(floorIndex,boxIndex,0);
-for(let s=1;s<=255;s++){
-let[itemEN,itemJP]=mapData.getBoxItem(floorIndex,boxIndex,s);
-if(itemEN!==currentItemEN){
-results.push({start:currentStart,end:s-1,itemEN:currentItemEN,itemJP:currentItemJP});
-currentStart=s;
-currentItemEN=itemEN;
-currentItemJP=itemJP;
-}
-}
-results.push({start:currentStart,end:255,itemEN:currentItemEN,itemJP:currentItemJP});
-let htmlEN='';
-let htmlJP='';
-results.forEach(res=>{
-const rangeStr=res.start===res.end?(res.start+CHEST_TIMER_OFFSET).toString().padStart(3,'0'):`${(res.start+CHEST_TIMER_OFFSET).toString().padStart(3,'0')} ~ ${(res.end+CHEST_TIMER_OFFSET).toString().padStart(3,'0')}`;
-const isHighlight=(res.start<=2&&res.end>=1);
-const rowStyle=isHighlight?'background: rgba(255, 215, 0, 0.15);border-left: 3px solid #ffd700;padding-left: 8px;':'';
-const textStyle=isHighlight?'color: #ffd700;font-weight: bold;':'';
-const renderRow=item=>`<div class="timer-row" style="${rowStyle}">
-<span class="timer-range" style="${textStyle}">${rangeStr}</span>
-<span class="timer-item" style="${textStyle}">${item}</span></div>`;
-htmlEN+=renderRow(res.itemEN);
-htmlJP+=renderRow(res.itemJP);
-});
-body.style.padding='0';
-body.style.overflowY='hidden';
-body.style.display='flex';
-body.style.flexDirection='column';
-body.innerHTML=`<div class="modal-tabs"></div><div style="padding: 12px 16px;overflow-y: auto;flex: 1;"><div id="ctListEN">${htmlEN}</div><div id="ctListJP">${htmlJP}</div></div>`;
-modal.style.display='flex';
-switchTab('chest',DISPLAY_LANG!=='EN'?'JP':'EN');
+function showSearchResult(event){
+const card=event.target.closest('.search-result-item');
+if(!card)return;
+const button=event.target.closest('.srs-ranks button');
+if(card.classList.contains('srs')&&!button)return;
+const seedHex=hex4(+card.dataset.seed);
+const rStr=button?button.textContent:card.dataset.rank;
+const jumpFloor=+(button||card).dataset.jf;
+byId('seed').value=seedHex;
+if(rStr)byId('rank').value="0x"+rStr;
+calculate();
+if(mapData&&Number.isInteger(jumpFloor)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
+const siSeed=byId('si_seed');
+if(siSeed)siSeed.value=seedHex;
+const mR=byId('mrt_inRank');
+const mS=byId('mrt_inSeed');
+if(mR&&rStr)mR.value=rStr;
+if(mS)mS.value=seedHex;
+const resultEl=byId('result');
+try{resultEl.scrollIntoView('scrollBehavior'in document.documentElement.style?{behavior:'smooth'}:true);}
+catch(err){resultEl.scrollIntoView(true);}
 }
 const MODAL_TAB_LABELS={TW:'繁體中文',EN:'English',JP:'日本語',SP:'SP'};
 const MODAL_CONFIGS={
@@ -380,6 +336,423 @@ byId(MODAL_CONFIGS[configKey].id).style.display='flex';
 switchTab(configKey,['TW','EN','JP'].includes(DISPLAY_LANG)?DISPLAY_LANG:'TW');
 }
 function closeModal(configKey){byId(MODAL_CONFIGS[configKey].id).style.display='none';}
+function showChestTimer(floorIndex,boxIndex,x,y){
+const modal=byId('chestModal');
+const title=byId('chestModalTitle');
+const body=byId('chestModalBody');
+const boxInfo=mapData.getBoxInfo(floorIndex,boxIndex);
+const rn=CHEST_RANK[boxInfo.rank]||boxInfo.rank;
+title.textContent=`B${floorIndex+1}F ${C15} ${boxIndex+1} (Rank ${rn}) @ (${x}, ${y})`;
+let results=[];
+let currentStart=0;
+let[currentItemEN,currentItemJP]=mapData.getBoxItem(floorIndex,boxIndex,0);
+for(let s=1;s<=255;s++){
+let[itemEN,itemJP]=mapData.getBoxItem(floorIndex,boxIndex,s);
+if(itemEN!==currentItemEN){
+results.push({start:currentStart,end:s-1,itemEN:currentItemEN,itemJP:currentItemJP});
+currentStart=s;
+currentItemEN=itemEN;
+currentItemJP=itemJP;
+}
+}
+results.push({start:currentStart,end:255,itemEN:currentItemEN,itemJP:currentItemJP});
+let htmlEN='';
+let htmlJP='';
+results.forEach(res=>{
+const rangeStr=res.start===res.end?(res.start+CHEST_TIMER_OFFSET).toString().padStart(3,'0'):`${(res.start+CHEST_TIMER_OFFSET).toString().padStart(3,'0')} ~ ${(res.end+CHEST_TIMER_OFFSET).toString().padStart(3,'0')}`;
+const isHighlight=(res.start<=2&&res.end>=1);
+const rowStyle=isHighlight?'background: rgba(255, 215, 0, 0.15);border-left: 3px solid #ffd700;padding-left: 8px;':'';
+const textStyle=isHighlight?'color: #ffd700;font-weight: bold;':'';
+const renderRow=item=>`<div class="timer-row" style="${rowStyle}">
+<span class="timer-range" style="${textStyle}">${rangeStr}</span>
+<span class="timer-item" style="${textStyle}">${item}</span></div>`;
+htmlEN+=renderRow(res.itemEN);
+htmlJP+=renderRow(res.itemJP);
+});
+body.style.padding='0';
+body.style.overflowY='hidden';
+body.style.display='flex';
+body.style.flexDirection='column';
+body.innerHTML=`<div class="modal-tabs"></div><div style="padding: 12px 16px;overflow-y: auto;flex: 1;"><div id="ctListEN">${htmlEN}</div><div id="ctListJP">${htmlJP}</div></div>`;
+modal.style.display='flex';
+switchTab('chest',DISPLAY_LANG!=='EN'?'JP':'EN');
+}
+const tileNames=[D01,D02,D03,D02,C11,C11,C15,null,D04];
+function getCanvasTilePoint(canvas,event){
+const rect=canvas.getBoundingClientRect();
+const point=event.touches&&event.touches[0]||event.changedTouches&&event.changedTouches[0]||event;
+return{
+x:Math.floor((point.clientX-rect.left)/TILE_SIZE),
+y:Math.floor((point.clientY-rect.top)/TILE_SIZE),
+};
+}
+function showMapCoordinate(event){
+const view=floorViews.get(activeFloor);
+if(!view||event.target!==view.canvas)return;
+const{canvas,marks}=view;
+const{x,y}=getCanvasTilePoint(canvas,event);
+const d=mapData.di[activeFloor];
+const inside=x>=0&&x<d[2]&&y>=0&&y<d[3];
+const cell=(y<<4)+x;
+const mark=inside&&marks[cell];
+if(event.type==='click'){
+if(mark&&mark.box)showChestTimer(activeFloor,mark.box-1,x,y);
+return;
+}
+const tile=inside&&d[792+cell];
+const label=inside?`(${x},${y}) ${(mark&&mark.hover)||tileNames[tile]||'tile:'+tile}`:'';
+const coord=canvas.nextElementSibling;
+if(coord.textContent!==label)coord.textContent=label;
+canvas.style.cursor=mark&&mark.box?'pointer':'default';
+}
+const MRT_PREVIEW_ROWS=30;
+const MRT_HL={};
+MRT_HL['Sainted soma']={bg:'#FFC90E',fg:'#000'};
+ITEMS_S_WEAPONS.forEach(w=>MRT_HL[w]={bg:'#1a8a3c',fg:'#fff'});
+MRT_HL['Ethereal stone']={bg:'#c018a0',fg:'#fff'};
+ITEMS_METAL_SLIME.forEach(i=>MRT_HL[i]={bg:'#383850',fg:'#d0d8f0'});
+ITEMS_MILLIONAIRE.forEach(i=>MRT_HL[i]={bg:'#08c',fg:'#fff'});
+MRT_HL['Lucida shard']={bg:'#B5E61D',fg:'#000'};
+['Dangerous bustier','Fuddle bow'].forEach(i=>MRT_HL[i]={bg:'#FFAEC9',fg:'#000'});
+const MRT_RK_COLORS={10:'#f4f',9:'#fa0',8:'#4cf',7:'#8f8',6:'#ff8',5:'#aaa',4:'#888',3:'#666',2:'#555',1:'#444'};
+const MRT_PRESETS={
+'DD,263C':{custom:{3:[0],4:[0],7:[0],8:[1],9:[0],10:[0],11:[0],12:[0],13:[0],14:[0],15:[0],16:[0]}},
+'B5,3CA2':{custom:{4:[0],5:[0],6:[0],7:[0],8:[0,2],9:[0],10:[1],13:[0],14:[0]}},
+'DD,2E7A':{custom:{3:[0],4:[0],6:[0],7:[1],9:[0],10:[0],11:[0,2],12:[1]}},
+'C9,7FE0':{custom:{3:[0],4:[0,2],5:[0],8:[0],9:[1],10:[0],11:[0],12:[0],13:[0]}},
+'C9,2AC6':{custom:{3:[0,1]}},
+'DD,32BB':{custom:{3:[0,1,2],4:[0,1]}},
+'DD,235E':{custom:{3:[0,1]}},
+'C9,158D':{custom:{3:[0,1]}},
+'DD,5C43':{custom:{3:[0,1],4:[0],5:[1],6:[0],9:[0],10:[0],11:[0],13:[0,1],14:[1]}},
+'DD,47D0':{custom:{3:[0,1],4:[1],5:[0],6:[0],7:[0,1,2],8:[0]}},
+'DD,1341':{custom:{3:[0,1,2],5:[0],6:[0,1],7:[0]}},
+};
+let mrtEngine=null,mrtChests=[],mrtVisChests=[],mrtFilter='ALL',mrtCustom=null,mrtHiddenChests=new Set(),mrtRankWidths={};
+let mrtLang=DISPLAY_LANG==='EN'?'en':'jp',mrtRunning=false,mrtRAF=null,mrtOrigin=0,mrtRealSec=0,mrtElapsedMs=0;
+let mrtInputTimer=null;
+function mrtMeasureRankWidths(){
+const canvas=document.createElement('canvas');
+const ctx=canvas.getContext('2d');
+const isMobile=window.innerWidth<=600;
+const isEN=mrtLang!=='jp';
+ctx.font=(isMobile?'10px ':'11px ')+(isEN?'system-ui,-apple-system,sans-serif':'"Hiragino Sans","PingFang TC",sans-serif');
+mrtRankWidths={};
+const ranks=new Set(mrtChests.map(cd=>cd.rank));
+for(const rank of ranks){
+let maxW=0,acc=0;
+for(let i3=TableO[rank-1];i3<TableO[rank];i3++){
+if(acc>99)break;
+acc+=TableP[i3];
+const r=TableR[TableQ[i3]];
+const name=isEN?(r[0]||'\u2014'):(r[1]||r[0]||'\u2014');
+const w=ctx.measureText(name).width;
+if(w>maxW)maxW=w;
+}
+mrtRankWidths[rank]=Math.ceil(maxW)+12;
+}
+}
+function mrtInternalSec(){return mrtRealSec-CHEST_TIMER_OFFSET;}
+function mrtGetStartSec(){
+const el=byId('mrt_timerStart');
+const v=el?parseFloat(el.value):NaN;
+return isNaN(v)?0:v;
+}
+function mrtResizeMain(){
+const tb=document.querySelector('#marathonModal .mrt-topbar');
+const ma=byId('mrt_mainArea');
+if(tb&&ma)ma.style.height=(window.innerHeight-tb.offsetHeight)+'px';
+}
+function mrtIsVis(cd){
+if(mrtFilter==='CUSTOM'&&mrtCustom){const a=mrtCustom[cd.floorNum];return a?a.includes(cd.box):false;}
+if(mrtFilter==='SA')return cd.rank>=9;
+if(mrtFilter==='AB')return cd.rank===9||cd.rank===8;
+return true;
+}
+function mrtRenderRows(){
+const vb=byId('mrt_vbody');
+if(!vb||!mrtVisChests.length)return;
+const is=mrtInternalSec();
+const st=Math.max(0,is),ed=st+MRT_PREVIEW_ROWS;
+const isEN=mrtLang!=='jp';
+const cellCls=isEN?'mrt-vcell mrt-vcell-en':'mrt-vcell';
+const parts=[];
+for(let s=st;s<=ed;s++){
+const cur=(s===is),rCls=cur?' mrt-vrow-cur':'';
+parts.push('<div class="mrt-vtime',rCls,'">',String(s+CHEST_TIMER_OFFSET).padStart(3,'0'),'</div>');
+for(let ci=0;ci<mrtVisChests.length;ci++){
+const cd=mrtVisChests[ci];
+const[en,jp]=mrtEngine.getBoxItem(cd.floor,cd.box,s);
+const hl=en?MRT_HL[en]:null;
+const style=hl?' style="background:'+hl.bg+';color:'+hl.fg+';cursor:pointer"':' style="cursor:pointer"';
+const label=mrtLang==='jp'?(jp||en||'\u2014'):(en||'\u2014');
+parts.push('<div class="',cellCls,rCls,'" data-ck="',cd.floor,':',cd.box,'"',style,'>',label,'</div>');
+}
+}
+vb.innerHTML=parts.join('');
+}
+const mrtMarkFilter=f=>document.querySelectorAll('#marathonModal .mrt-fbtn').forEach(b=>b.classList.toggle('active',b.dataset.f===f));
+function mrtBuildTable(keepScroll){
+const area=byId('mrt_mainArea');
+const savedScroll=keepScroll?area.scrollLeft:0;
+area.scrollLeft=0;area.scrollTop=0;
+mrtVisChests=mrtChests.filter(cd=>mrtIsVis(cd)&&!mrtHiddenChests.has(cd.floor+':'+cd.box));
+if(!mrtVisChests.length){area.innerHTML='<p style="color:#555;padding:20px;text-align:center">No chests</p>';return;}
+const gridCols='42px '+mrtVisChests.map(cd=>(mrtRankWidths[cd.rank]||100)+'px').join(' ');
+let hdr='<div class="mrt-vhdr-time">sec</div>';
+for(let ci=0;ci<mrtVisChests.length;ci++){
+const cd=mrtVisChests[ci];
+const clr=MRT_RK_COLORS[cd.rank]||'#888';
+hdr+='<div class="mrt-vhdr" data-ck="'+cd.floor+':'+cd.box+'"><span class="mrt-vhdr-floor">'+cd.floorLabel+'</span><br><span class="mrt-vhdr-rk" style="color:'+clr+'">'+cd.rankName+(cd.box+1)+'</span></div>';
+}
+area.innerHTML='<div class="mrt-vgrid" style="grid-template-columns:'+gridCols+'">'+hdr+'<div id="mrt_vbody" style="display:contents"></div></div>';
+area.querySelector('.mrt-vgrid').addEventListener('click',function(e){
+const cell=e.target.closest('[data-ck]');
+if(!cell)return;
+mrtHiddenChests.add(cell.dataset.ck);
+mrtMarkFilter(null);
+mrtBuildTable(true);mrtRenderRows();
+});
+if(savedScroll)area.scrollLeft=savedScroll;
+}
+function mrtCompute(){
+const seed=parseInt(uiVal('mrt_inSeed').trim(),16);
+if(isNaN(seed)||seed<0||seed>0x7FFF){byId('mrt_mainArea').innerHTML='<p style="color:#f44;padding:20px">Invalid Seed</p>';return;}
+mrtEngine=new GrottoDetail();
+mrtEngine.MapSeed=seed;
+mrtEngine.MapRank=parseInt(uiVal('mrt_inRank'),16);
+mrtEngine.calculateDetail();
+mrtChests=[];
+for(let f=0;f<mrtEngine.floorCount;f++){
+const d=mrtEngine.di[f];
+for(let b=0;b<d[8];b++){
+const info=mrtEngine.getBoxInfo(f,b);
+mrtChests.push({floor:f,floorNum:f+1,floorLabel:'B'+(f+1)+'F',box:b,rank:info.rank,rankName:CHEST_RANK[info.rank]||'?'});
+}
+}
+mrtMeasureRankWidths();
+mrtBuildTable();
+mrtRenderRows();
+}
+let _mrtTimerText=null,_mrtTimerDisp=null,_mrtBtnStart=null;
+function mrtCacheEls(){
+_mrtTimerText=byId('mrt_timerText');
+_mrtTimerDisp=byId('mrt_timerDisp');
+_mrtBtnStart=byId('mrt_btnStart');
+}
+function mrtUpdateStopwatch(ms){
+if(!_mrtTimerText)mrtCacheEls();
+if(!_mrtTimerText)return;
+const isPrep=ms<0;
+const absMs=Math.abs(ms);
+const s=Math.floor(absMs/1000);
+const cs=Math.floor((absMs%1000)/10);
+_mrtTimerText.textContent=isPrep?'-'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0'):String(s).padStart(3,'0')+'.'+String(cs).padStart(2,'0');
+_mrtTimerDisp.style.color=isPrep?'#f88':'#0f0';
+}
+function mrtTimerLoop(){
+if(!mrtRunning)return;
+mrtElapsedMs=Date.now()-mrtOrigin;
+const ns=Math.floor(mrtElapsedMs/1000);
+mrtUpdateStopwatch(mrtElapsedMs);
+if(ns!==mrtRealSec){mrtRealSec=ns;mrtRenderRows();}
+mrtRAF=requestAnimationFrame(mrtTimerLoop);
+}
+function mrtPauseTimer(){
+if(mrtRAF!==null)cancelAnimationFrame(mrtRAF);
+mrtRAF=null;
+mrtRunning=false;
+if(_mrtBtnStart){_mrtBtnStart.textContent='\u25B6';_mrtBtnStart.classList.remove('running');}
+}
+function mrtToggleTimer(){
+if(mrtRunning){
+mrtPauseTimer();
+}else{
+mrtOrigin=Date.now()-mrtElapsedMs;
+mrtRunning=true;
+_mrtBtnStart.textContent='\u23F8';
+_mrtBtnStart.classList.add('running');
+mrtTimerLoop();
+}
+}
+function mrtResetTimer(render=true){
+mrtPauseTimer();
+const s=mrtGetStartSec();
+mrtRealSec=s;mrtElapsedMs=s*1000;
+mrtUpdateStopwatch(mrtElapsedMs);
+if(render)mrtRenderRows();
+}
+function mrtSetFilter(f){
+mrtFilter=f;mrtCustom=null;mrtHiddenChests.clear();
+mrtMarkFilter(f);
+mrtBuildTable();mrtRenderRows();
+}
+function mrtCancelInput(){clearTimeout(mrtInputTimer);mrtInputTimer=null;}
+function mrtApplyPreset(){
+const sel=byId('mrt_presets');
+if(!sel.value)return;
+mrtCancelInput();
+const[rank,seed]=sel.value.split(',');
+byId('mrt_inRank').value=rank;
+byId('mrt_inSeed').value=seed;
+const pd=MRT_PRESETS[sel.value];
+if(pd&&pd.custom){mrtFilter='CUSTOM';mrtCustom=pd.custom;mrtMarkFilter(null);}
+mrtHiddenChests.clear();
+mrtResetTimer(false);mrtCompute();
+}
+function mrtInputChange(){
+mrtCancelInput();
+byId('mrt_presets').value='';
+const seedVal=uiVal('mrt_inSeed').trim();
+if(seedVal.length<1||/[^0-9A-Fa-f]/.test(seedVal))return;
+mrtCustom=null;mrtFilter='ALL';mrtHiddenChests.clear();
+mrtMarkFilter('ALL');
+mrtResetTimer(false);mrtCompute();
+}
+const debouncedMrtInput=()=>{clearTimeout(mrtInputTimer);mrtInputTimer=setTimeout(mrtInputChange,200);};
+const MRT_CUSTOM_HL1={bg:'#801',fg:'#fff'};
+const MRT_CUSTOM_HL2={bg:'#3f48cc',fg:'#fff'};
+let mrtCustomHL1Item='',mrtCustomHL2Item='';
+const MRT_BUILTIN_HL={...MRT_HL};
+function mrtPopulateCustomHL(){
+const seen={},items=[];
+TableR.forEach(r=>{if(!seen[r[0]]){seen[r[0]]=true;items.push({en:r[0],jp:r[1]});}});
+const isJP=mrtLang==='jp';
+items.sort((a,b)=>isJP?a.jp.localeCompare(b.jp,'ja'):a.en.localeCompare(b.en));
+['mrt_customHL1','mrt_customHL2'].forEach(id=>{
+const sel=byId(id);
+if(!sel)return;
+const prev=sel.value;
+const label=id.endsWith('1')?'\u2014 HL1 \u2014':'\u2014 HL2 \u2014';
+let html='<option value="">'+label+'</option>';
+items.forEach(it=>{html+='<option value="'+it.en+'">'+(isJP?it.jp:it.en)+'</option>';});
+sel.innerHTML=html;
+sel.value=prev;
+});
+}
+function mrtApplyCustomHL(){
+[mrtCustomHL1Item,mrtCustomHL2Item].forEach(name=>{
+if(!name)return;
+if(MRT_BUILTIN_HL[name])MRT_HL[name]=MRT_BUILTIN_HL[name];
+else delete MRT_HL[name];
+});
+mrtCustomHL1Item=uiVal('mrt_customHL1');
+mrtCustomHL2Item=uiVal('mrt_customHL2');
+if(mrtCustomHL1Item)MRT_HL[mrtCustomHL1Item]=MRT_CUSTOM_HL1;
+if(mrtCustomHL2Item)MRT_HL[mrtCustomHL2Item]=MRT_CUSTOM_HL2;
+mrtRenderRows();
+}
+function mrtSetLang(lang){
+mrtLang=lang;
+const btn=byId('mrt_btnLang');
+if(btn)btn.textContent=lang.toUpperCase();
+}
+function mrtToggleLang(){
+mrtSetLang(mrtLang==='en'?'jp':'en');
+mrtPopulateCustomHL();
+mrtMeasureRankWidths();
+mrtBuildTable();mrtRenderRows();
+}
+function mrtOpen(){
+mrtCacheEls();
+mrtSetLang(DISPLAY_LANG==='EN'?'en':'jp');
+mrtPopulateCustomHL();
+const modal=byId('marathonModal');
+modal.classList.add('open');
+const rSel=byId('rank');
+const sSel=byId('seed');
+if(rSel){const v=rSel.value.replace('0x','');byId('mrt_inRank').value=v;}
+if(sSel&&sSel.value)byId('mrt_inSeed').value=sSel.value;
+mrtInputChange();
+mrtResizeMain();
+}
+function mrtClose(){mrtCancelInput();mrtResetTimer();byId('marathonModal').classList.remove('open');}
+window.addEventListener('resize',()=>{const modal=byId('marathonModal');if(modal&&modal.classList.contains('open'))mrtResizeMain();});
+function updateFSItems(groupId,preserveSelection=false){
+let rankSelect=byId(`fs_r_${groupId}`);
+let itemSelect=byId(`fs_i_${groupId}`);
+if(!rankSelect||!itemSelect)return;
+let currentVal=preserveSelection?itemSelect.value:"ANY";
+let r=parseInt(rankSelect.value,10);
+let itemOpts=`<option value="ANY">---</option>`;
+let seen=new Set();
+let hasSpecial=false;
+const inRank=v=>r===0||getChestRanksForItems(expandItemGroup(v)).includes(r);
+[["Sainted soma"],["Ethereal stone"],["Millionaire",T('Millionaire','大富豪')],["Attribeauty"],
+["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon",T('S Weapon','S武器')]].forEach(([v,label])=>{
+if(!inRank(v))return;
+itemOpts+=`<option value="${v}">${label||getDispItem(v)}</option>`;
+seen.add(v);
+hasSpecial=true;
+});
+if(hasSpecial)itemOpts+=`<option disabled>──────</option>`;
+let validItems=[];
+if(r===0){
+TableR.forEach(p=>{if(!seen.has(p[0])){seen.add(p[0]);validItems.push(p[0]);}});
+}else{
+let startIdx=TableO[r-1];
+let endIdx=(TableO[r]!==undefined)?TableO[r]:TableQ.length;
+for(let i=startIdx;i<endIdx;i++){
+let itemName=TableR[TableQ[i]][0];
+if(!seen.has(itemName)){seen.add(itemName);validItems.push(itemName);}
+}
+}
+validItems.forEach(en=>{itemOpts+=`<option value="${en}">${getDispItem(en)}</option>`;});
+itemSelect.innerHTML=itemOpts;
+itemSelect.value=[...itemSelect.options].some(o=>!o.disabled&&o.value===currentVal)?currentVal:"ANY";
+}
+function updateEnvOptions(sel,langIndex){
+if(!sel)return;
+sel.querySelectorAll('option').forEach((o,i)=>{
+if(ENV_OPTS[i])o.textContent=langIndex===undefined?ENV_OPTS[i]:ENV_OPTS[i][langIndex];
+});
+}
+function refreshI18n(){
+document.querySelectorAll('[data-i18n]').forEach(el=>{
+if(el.onclick===requestSearchCancel)return;
+const key=el.getAttribute('data-i18n');
+let text=i18nDict[key];
+if(text){
+if(el.tagName==='OPTION'&&b3fThreeItems.includes(el.value)){text=String(text)+String(' (3)');}
+el.textContent=text;
+}
+});
+for(const[id,label]of Object.entries(OG)){const el=byId(id);if(el)el.label=label;}
+const sl=byId('at_lblSteps');if(sl)sl.textContent=H05;
+for(let i=1;i<=3;i++)updateFSItems(i,true);
+['at_pattern','si_pattern'].forEach(sid=>{
+const sel=byId(sid);
+if(sel){
+const cv=sel.value;
+sel.querySelectorAll('option').forEach((o,idx)=>{if(idx>0&&AT_O[idx-1])o.textContent=AT_O[idx-1][1];});
+sel.value=cv;
+}
+});
+for(const id of['at_env','si_env'])updateEnvOptions(byId(id));
+for(const id of['si_sup1','si_sup2']){
+const sel=byId(id);
+if(sel)for(const o of sel.options)if(MONSTER_DB[o.value])o.textContent=getMonsterShieldName(o.value);
+}
+for(let b=1;b<=4;b++){const sel=byId('si_job'+b);if(sel)sel.querySelectorAll('option').forEach(o=>{const v=parseInt(o.value,10);if(!isNaN(v)&&VOC_STATS[v])o.textContent=DISPLAY_LANG==='EN'?VOC_STATS[v].en:VOC_STATS[v].jp;});}
+initSolverStatInputs();
+}
+function switchUILang(lang){
+if(!['TW','EN','JP'].includes(lang))return;
+setDisplayLang(lang);
+refreshI18n();
+document.querySelectorAll('.lang-sw').forEach(b=>{
+if(b.dataset.lang===lang){b.style.background='#00A2E8';b.style.color='#fff';b.style.borderColor='#00A2E8';}
+else{b.style.background='#224';b.style.color='#888';b.style.borderColor='#444';}
+});
+const mm=byId('marathonModal');
+if(mm){
+mrtSetLang(lang==='EN'?'en':'jp');
+if(mm.classList.contains('open')){mrtBuildTable();mrtRenderRows();}
+}
+if(mapData&&mapData.floorCount>0){
+renderResult();
+}
+}
 window.addEventListener('DOMContentLoaded',()=>{
 const schedule=window.requestIdleCallback?(fn)=>window.requestIdleCallback(fn,{timeout:200}):(fn)=>setTimeout(fn,16);
 let next=0;
@@ -447,10 +820,9 @@ added=true;
 if(added&&idx<envOrder.length-1)addSep();
 });
 }
-initItemI18n();
-switchUILang(DISPLAY_LANG);
 const srDiv=byId('searchResults');
 if(srDiv&&srDiv.children.length<=1)srDiv.innerHTML='<div style="color:#666;font-size:13px;text-align:center;margin-top:20px;">'+J02+'</div>';
+if(srDiv)srDiv.addEventListener('click',showSearchResult);
 const seedInput=byId('seed');
 const rankSelect=byId('rank');
 for(const type of['mousemove','touchstart','touchmove','click'])byId('map_floors').addEventListener(type,showMapCoordinate,{passive:true});
@@ -476,39 +848,6 @@ let boxOpts=`<option value="-1">---</option>
 <option value="3">${T('Non-3','非整列')}</option>`;
 let rankOpts=`<option value="0">---</option>`;
 for(let r=10;r>=1;r--)rankOpts+=`<option value="${r}">${CHEST_RANK[r]}</option>`;
-window.updateFSItems=function(groupId,preserveSelection=false){
-let rankSelect=byId(`fs_r_${groupId}`);
-let itemSelect=byId(`fs_i_${groupId}`);
-if(!rankSelect||!itemSelect)return;
-let currentVal=preserveSelection?itemSelect.value:"ANY";
-let r=parseInt(rankSelect.value,10);
-let itemOpts=`<option value="ANY">---</option>`;
-let seen=new Set();
-let hasSpecial=false;
-const inRank=v=>r===0||getChestRanksForItems(expandItemGroup(v)).includes(r);
-[["Sainted soma"],["Ethereal stone"],["Millionaire",T('Millionaire','大富豪')],["Attribeauty"],
-["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon",T('S Weapon','S武器')]].forEach(([v,label])=>{
-if(!inRank(v))return;
-itemOpts+=`<option value="${v}">${label||getDispItem(v)}</option>`;
-seen.add(v);
-hasSpecial=true;
-});
-if(hasSpecial)itemOpts+=`<option disabled>──────</option>`;
-let validItems=[];
-if(r===0){
-TableR.forEach(p=>{if(!seen.has(p[0])){seen.add(p[0]);validItems.push(p[0]);}});
-}else{
-let startIdx=TableO[r-1];
-let endIdx=(TableO[r]!==undefined)?TableO[r]:TableQ.length;
-for(let i=startIdx;i<endIdx;i++){
-let itemName=TableR[TableQ[i]][0];
-if(!seen.has(itemName)){seen.add(itemName);validItems.push(itemName);}
-}
-}
-validItems.forEach(en=>{itemOpts+=`<option value="${en}">${getDispItem(en)}</option>`;});
-itemSelect.innerHTML=itemOpts;
-itemSelect.value=[...itemSelect.options].some(o=>!o.disabled&&o.value===currentVal)?currentVal:"ANY";
-};
 let rows='';
 for(let i=1;i<=3;i++){
 rows+=`<div class="flex-center gap2">
@@ -520,12 +859,10 @@ rows+=`<div class="flex-center gap2">
 <input type="number" id="fs_t_${i}" value="7" min="5" placeholder="sec" class="fs-ctl" style="width:35px;text-align:center;"></div>`;
 }
 container.innerHTML=rows;
-for(let i=1;i<=3;i++){
-updateFSItems(i);
-}
 }
 initFreeSearchUI();
 initATDetailUI();
+switchUILang(DISPLAY_LANG);
 const urlParams=new URLSearchParams(window.location.search);
 const urlId=urlParams.get('id');
 if(urlId&&/^[0-9A-Fa-f]{6}$/.test(urlId)){
@@ -565,9 +902,11 @@ b.onclick=onclick;
 h4.appendChild(b);
 return true;
 }
-(function initCPUBenchmark(){
-if(document.readyState==='loading'){window.addEventListener('DOMContentLoaded',initCPUBenchmark,{once:true});return;}
-addHelpBtn('💻','CPU Benchmark','--hb-bd:#088;font-size:11px;',startCPUBenchmark,'cpuBenchBtn');
+function onUiReady(init){
+if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',init,{once:true});
+else init();
+}
+onUiReady(function initCPUBenchmark(){
 function startCPUBenchmark(){
 if(isSearching){requestSearchCancel();return;}
 const t0=performance.now();
@@ -590,265 +929,8 @@ onDone:d=>{restoreSearchUI(restore);progressSpan.textContent=searchDoneMsg(d.hit
 onError:msg=>handleSearchError('搜尋過程發生錯誤：',msg,restore,progressSpan,hits),
 });
 }
-})();
-const MRT_PREVIEW_ROWS=30;
-const MRT_HL={};
-MRT_HL['Sainted soma']={bg:'#FFC90E',fg:'#000'};
-ITEMS_S_WEAPONS.forEach(w=>MRT_HL[w]={bg:'#1a8a3c',fg:'#fff'});
-MRT_HL['Ethereal stone']={bg:'#c018a0',fg:'#fff'};
-ITEMS_METAL_SLIME.forEach(i=>MRT_HL[i]={bg:'#383850',fg:'#d0d8f0'});
-ITEMS_MILLIONAIRE.forEach(i=>MRT_HL[i]={bg:'#08c',fg:'#fff'});
-MRT_HL['Lucida shard']={bg:'#B5E61D',fg:'#000'};
-['Dangerous bustier','Fuddle bow'].forEach(i=>MRT_HL[i]={bg:'#FFAEC9',fg:'#000'});
-const MRT_RK_COLORS={10:'#f4f',9:'#fa0',8:'#4cf',7:'#8f8',6:'#ff8',5:'#aaa',4:'#888',3:'#666',2:'#555',1:'#444'};
-const MRT_PRESETS={
-'DD,263C':{custom:{3:[0],4:[0],7:[0],8:[1],9:[0],10:[0],11:[0],12:[0],13:[0],14:[0],15:[0],16:[0]}},
-'B5,3CA2':{custom:{4:[0],5:[0],6:[0],7:[0],8:[0,2],9:[0],10:[1],13:[0],14:[0]}},
-'DD,2E7A':{custom:{3:[0],4:[0],6:[0],7:[1],9:[0],10:[0],11:[0,2],12:[1]}},
-'C9,7FE0':{custom:{3:[0],4:[0,2],5:[0],8:[0],9:[1],10:[0],11:[0],12:[0],13:[0]}},
-'C9,2AC6':{custom:{3:[0,1]}},
-'DD,32BB':{custom:{3:[0,1,2],4:[0,1]}},
-'DD,235E':{custom:{3:[0,1]}},
-'C9,158D':{custom:{3:[0,1]}},
-'DD,5C43':{custom:{3:[0,1],4:[0],5:[1],6:[0],9:[0],10:[0],11:[0],13:[0,1],14:[1]}},
-'DD,47D0':{custom:{3:[0,1],4:[1],5:[0],6:[0],7:[0,1,2],8:[0]}},
-'DD,1341':{custom:{3:[0,1,2],5:[0],6:[0,1],7:[0]}},
-};
-let mrtEngine=null,mrtChests=[],mrtVisChests=[],mrtFilter='ALL',mrtCustom=null,mrtHiddenChests=new Set(),mrtRankWidths={};
-function mrtMeasureRankWidths(){
-const canvas=document.createElement('canvas');
-const ctx=canvas.getContext('2d');
-const isMobile=window.innerWidth<=600;
-const isEN=mrtLang!=='jp';
-ctx.font=(isMobile?'10px ':'11px ')+(isEN?'system-ui,-apple-system,sans-serif':'"Hiragino Sans","PingFang TC",sans-serif');
-mrtRankWidths={};
-const ranks=new Set(mrtChests.map(cd=>cd.rank));
-for(const rank of ranks){
-let maxW=0,acc=0;
-for(let i3=TableO[rank-1];i3<TableO[rank];i3++){
-if(acc>99)break;
-acc+=TableP[i3];
-const r=TableR[TableQ[i3]];
-const name=isEN?(r[0]||'\u2014'):(r[1]||r[0]||'\u2014');
-const w=ctx.measureText(name).width;
-if(w>maxW)maxW=w;
-}
-mrtRankWidths[rank]=Math.ceil(maxW)+12;
-}
-}
-let mrtLang=DISPLAY_LANG==='EN'?'en':'jp',mrtRunning=false,mrtRAF=null,mrtOrigin=0,mrtRealSec=0,mrtElapsedMs=0;
-function mrtInternalSec(){return mrtRealSec-CHEST_TIMER_OFFSET;}
-function mrtGetStartSec(){
-const el=byId('mrt_timerStart');
-const v=el?parseFloat(el.value):NaN;
-return isNaN(v)?0:v;
-}
-function mrtOpen(){
-mrtCacheEls();
-mrtLang=DISPLAY_LANG==='EN'?'en':'jp';
-const bl=byId('mrt_btnLang');if(bl)bl.textContent=mrtLang.toUpperCase();
-mrtPopulateCustomHL();
-const modal=byId('marathonModal');
-modal.classList.add('open');
-const rSel=byId('rank');
-const sSel=byId('seed');
-if(rSel){const v=rSel.value.replace('0x','');byId('mrt_inRank').value=v;}
-if(sSel&&sSel.value)byId('mrt_inSeed').value=sSel.value;
-mrtInputChange();
-mrtResizeMain();
-}
-function mrtClose(){clearTimeout(mrtInputTimer);mrtInputTimer=null;mrtResetTimer();byId('marathonModal').classList.remove('open');}
-function mrtResizeMain(){
-const tb=document.querySelector('#marathonModal .mrt-topbar');
-const ma=byId('mrt_mainArea');
-if(tb&&ma)ma.style.height=(window.innerHeight-tb.offsetHeight)+'px';
-}
-function mrtCompute(){
-const seed=parseInt(uiVal('mrt_inSeed').trim(),16);
-if(isNaN(seed)||seed<0||seed>0x7FFF){byId('mrt_mainArea').innerHTML='<p style="color:#f44;padding:20px">Invalid Seed</p>';return;}
-mrtEngine=new GrottoDetail();
-mrtEngine.MapSeed=seed;
-mrtEngine.MapRank=parseInt(uiVal('mrt_inRank'),16);
-mrtEngine.calculateDetail();
-mrtChests=[];
-for(let f=0;f<mrtEngine.floorCount;f++){
-const d=mrtEngine.di[f];
-for(let b=0;b<d[8];b++){
-const info=mrtEngine.getBoxInfo(f,b);
-mrtChests.push({floor:f,floorNum:f+1,floorLabel:'B'+(f+1)+'F',box:b,rank:info.rank,rankName:CHEST_RANK[info.rank]||'?'});
-}
-}
-mrtMeasureRankWidths();
-mrtBuildTable();
-mrtRenderRows();
-}
-function mrtIsVis(cd){
-if(mrtFilter==='CUSTOM'&&mrtCustom){const a=mrtCustom[cd.floorNum];return a?a.includes(cd.box):false;}
-if(mrtFilter==='SA')return cd.rank>=9;
-if(mrtFilter==='AB')return cd.rank===9||cd.rank===8;
-return true;
-}
-function mrtBuildTable(keepScroll){
-const area=byId('mrt_mainArea');
-const savedScroll=keepScroll?area.scrollLeft:0;
-area.scrollLeft=0;area.scrollTop=0;
-mrtVisChests=mrtChests.filter(cd=>mrtIsVis(cd)&&!mrtHiddenChests.has(cd.floor+':'+cd.box));
-if(!mrtVisChests.length){area.innerHTML='<p style="color:#555;padding:20px;text-align:center">No chests</p>';return;}
-const gridCols='42px '+mrtVisChests.map(cd=>(mrtRankWidths[cd.rank]||100)+'px').join(' ');
-let hdr='<div class="mrt-vhdr-time">sec</div>';
-for(let ci=0;ci<mrtVisChests.length;ci++){
-const cd=mrtVisChests[ci];
-const clr=MRT_RK_COLORS[cd.rank]||'#888';
-hdr+='<div class="mrt-vhdr" data-ck="'+cd.floor+':'+cd.box+'"><span class="mrt-vhdr-floor">'+cd.floorLabel+'</span><br><span class="mrt-vhdr-rk" style="color:'+clr+'">'+cd.rankName+(cd.box+1)+'</span></div>';
-}
-area.innerHTML='<div class="mrt-vgrid" style="grid-template-columns:'+gridCols+'">'+hdr+'<div id="mrt_vbody" style="display:contents"></div></div>';
-area.querySelector('.mrt-vgrid').addEventListener('click',function(e){
-const cell=e.target.closest('[data-ck]');
-if(!cell)return;
-mrtHiddenChests.add(cell.dataset.ck);
-mrtMarkFilter(null);
-mrtBuildTable(true);mrtRenderRows();
+addHelpBtn('💻','CPU Benchmark','--hb-bd:#088;font-size:11px;',startCPUBenchmark,'cpuBenchBtn');
 });
-if(savedScroll)area.scrollLeft=savedScroll;
-}
-function mrtRenderRows(){
-const vb=byId('mrt_vbody');
-if(!vb||!mrtVisChests.length)return;
-const is=mrtInternalSec();
-const st=Math.max(0,is),ed=st+MRT_PREVIEW_ROWS;
-const isEN=mrtLang!=='jp';
-const cellCls=isEN?'mrt-vcell mrt-vcell-en':'mrt-vcell';
-const parts=[];
-for(let s=st;s<=ed;s++){
-const cur=(s===is),rCls=cur?' mrt-vrow-cur':'';
-parts.push('<div class="mrt-vtime',rCls,'">',String(s+CHEST_TIMER_OFFSET).padStart(3,'0'),'</div>');
-for(let ci=0;ci<mrtVisChests.length;ci++){
-const cd=mrtVisChests[ci];
-const[en,jp]=mrtEngine.getBoxItem(cd.floor,cd.box,s);
-const hl=en?MRT_HL[en]:null;
-const style=hl?' style="background:'+hl.bg+';color:'+hl.fg+';cursor:pointer"':' style="cursor:pointer"';
-const label=mrtLang==='jp'?(jp||en||'\u2014'):(en||'\u2014');
-parts.push('<div class="',cellCls,rCls,'" data-ck="',cd.floor,':',cd.box,'"',style,'>',label,'</div>');
-}
-}
-vb.innerHTML=parts.join('');
-}
-function mrtTimerLoop(){
-if(!mrtRunning)return;
-mrtElapsedMs=Date.now()-mrtOrigin;
-const ns=Math.floor(mrtElapsedMs/1000);
-mrtUpdateStopwatch(mrtElapsedMs);
-if(ns!==mrtRealSec){mrtRealSec=ns;mrtRenderRows();}
-mrtRAF=requestAnimationFrame(mrtTimerLoop);
-}
-let _mrtTimerText=null,_mrtTimerDisp=null,_mrtBtnStart=null;
-function mrtCacheEls(){
-_mrtTimerText=byId('mrt_timerText');
-_mrtTimerDisp=byId('mrt_timerDisp');
-_mrtBtnStart=byId('mrt_btnStart');
-}
-function mrtUpdateStopwatch(ms){
-if(!_mrtTimerText)mrtCacheEls();
-if(!_mrtTimerText)return;
-const isPrep=ms<0;
-const absMs=Math.abs(ms);
-const s=Math.floor(absMs/1000);
-const cs=Math.floor((absMs%1000)/10);
-_mrtTimerText.textContent=isPrep?'-'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0'):String(s).padStart(3,'0')+'.'+String(cs).padStart(2,'0');
-_mrtTimerDisp.style.color=isPrep?'#f88':'#0f0';
-}
-function mrtToggleTimer(){
-if(mrtRunning){
-mrtRunning=false;
-if(mrtRAF){cancelAnimationFrame(mrtRAF);mrtRAF=null;}
-_mrtBtnStart.textContent='\u25B6';
-_mrtBtnStart.classList.remove('running');
-}else{
-mrtOrigin=Date.now()-mrtElapsedMs;
-mrtRunning=true;
-_mrtBtnStart.textContent='\u23F8';
-_mrtBtnStart.classList.add('running');
-mrtTimerLoop();
-}
-}
-function mrtResetTimer(render=true){
-if(mrtRunning){cancelAnimationFrame(mrtRAF);mrtRAF=null;mrtRunning=false;}
-const s=mrtGetStartSec();
-mrtRealSec=s;mrtElapsedMs=s*1000;
-if(_mrtBtnStart){_mrtBtnStart.textContent='\u25B6';_mrtBtnStart.classList.remove('running');}
-mrtUpdateStopwatch(mrtElapsedMs);
-if(render)mrtRenderRows();
-}
-const mrtMarkFilter=f=>document.querySelectorAll('#marathonModal .mrt-fbtn').forEach(b=>b.classList.toggle('active',b.dataset.f===f));
-function mrtSetFilter(f){
-mrtFilter=f;mrtCustom=null;mrtHiddenChests.clear();
-mrtMarkFilter(f);
-mrtBuildTable();mrtRenderRows();
-}
-function mrtToggleLang(){
-mrtLang=mrtLang==='en'?'jp':'en';
-byId('mrt_btnLang').textContent=mrtLang.toUpperCase();
-mrtPopulateCustomHL();
-mrtMeasureRankWidths();
-mrtBuildTable();mrtRenderRows();
-}
-function mrtApplyPreset(){
-const sel=byId('mrt_presets');
-if(!sel.value)return;
-clearTimeout(mrtInputTimer);mrtInputTimer=null;
-const[rank,seed]=sel.value.split(',');
-byId('mrt_inRank').value=rank;
-byId('mrt_inSeed').value=seed;
-const pd=MRT_PRESETS[sel.value];
-if(pd&&pd.custom){mrtFilter='CUSTOM';mrtCustom=pd.custom;mrtMarkFilter(null);}
-mrtHiddenChests.clear();
-mrtResetTimer(false);mrtCompute();
-}
-function mrtInputChange(){
-clearTimeout(mrtInputTimer);mrtInputTimer=null;
-byId('mrt_presets').value='';
-const seedVal=uiVal('mrt_inSeed').trim();
-if(seedVal.length<1||/[^0-9A-Fa-f]/.test(seedVal))return;
-mrtCustom=null;mrtFilter='ALL';mrtHiddenChests.clear();
-mrtMarkFilter('ALL');
-mrtResetTimer(false);mrtCompute();
-}
-let mrtInputTimer=null;
-const debouncedMrtInput=()=>{clearTimeout(mrtInputTimer);mrtInputTimer=setTimeout(mrtInputChange,200);};
-const MRT_CUSTOM_HL1={bg:'#801',fg:'#fff'};
-const MRT_CUSTOM_HL2={bg:'#3f48cc',fg:'#fff'};
-let mrtCustomHL1Item='',mrtCustomHL2Item='';
-const MRT_BUILTIN_HL={};
-for(const k in MRT_HL)MRT_BUILTIN_HL[k]=MRT_HL[k];
-function mrtPopulateCustomHL(){
-const seen={},items=[];
-TableR.forEach(r=>{if(!seen[r[0]]){seen[r[0]]=true;items.push({en:r[0],jp:r[1]});}});
-const isJP=mrtLang==='jp';
-items.sort((a,b)=>isJP?a.jp.localeCompare(b.jp,'ja'):a.en.localeCompare(b.en));
-['mrt_customHL1','mrt_customHL2'].forEach(id=>{
-const sel=byId(id);
-if(!sel)return;
-const prev=sel.value;
-const label=id.endsWith('1')?'\u2014 HL1 \u2014':'\u2014 HL2 \u2014';
-let html='<option value="">'+label+'</option>';
-items.forEach(it=>{html+='<option value="'+it.en+'">'+(isJP?it.jp:it.en)+'</option>';});
-sel.innerHTML=html;
-sel.value=prev;
-});
-}
-function mrtApplyCustomHL(){
-[mrtCustomHL1Item,mrtCustomHL2Item].forEach(name=>{
-if(!name)return;
-if(MRT_BUILTIN_HL[name])MRT_HL[name]=MRT_BUILTIN_HL[name];
-else delete MRT_HL[name];
-});
-mrtCustomHL1Item=uiVal('mrt_customHL1');
-mrtCustomHL2Item=uiVal('mrt_customHL2');
-if(mrtCustomHL1Item)MRT_HL[mrtCustomHL1Item]=MRT_CUSTOM_HL1;
-if(mrtCustomHL2Item)MRT_HL[mrtCustomHL2Item]=MRT_CUSTOM_HL2;
-mrtRenderRows();
-}
-window.addEventListener('resize',()=>{const modal=byId('marathonModal');if(modal&&modal.classList.contains('open'))mrtResizeMain();});
 const DW_L={
 TW:{
 name:md=>md.jp,mainFmt:md=>`${md.jp} (${md.en})`,
@@ -893,36 +975,6 @@ nomon:'この地形×FloorMRでは選択可能なモンスターがいません�
 const DW_CLSC={cr:'#f88',ct:'#39C5BB',cy:'#ffd700',cp:'#c8c',ck:'#cc8'};
 const _dwSel={TW:0,EN:0,JP:0};
 const _dwTmr={};
-function dwInit(){
-['TW','EN','JP'].forEach((L,li)=>{
-const patSel=byId('dw_pat_'+L);
-const langIndex=[1,0,2][li];
-const envSel=byId('dw_env_'+L);
-if(envSel)envSel.querySelectorAll('option').forEach((o,i)=>{if(ENV_OPTS[i])o.textContent=ENV_OPTS[i][langIndex];});
-if(patSel){
-patSel.innerHTML='<option value="none">----</option>';
-appendPatternOptions(patSel,langIndex);
-}
-dwUpd(L);
-});
-}
-function dwUpd(L){
-const $=id=>byId(id+'_'+L);
-const envEl=$('dw_env');
-if(!envEl)return;
-_dwSel[L]=0;
-const envType=parseInt(envEl.value,10);
-const floorMR=parseInt($('dw_mr').value,10);
-const X=DW_L[L];
-const monSel=$('dw_mon');
-monSel.innerHTML='';
-const spawnList=getSpawnList(envType,floorMR);
-if(spawnList.length)appendSpawnMonsterOptions(monSel,spawnList,X.mainFmt);
-dwRender(L);
-}
-function dwChanged(L){_dwSel[L]=0;dwRender(L);}
-function dwRenderDeb(L){_dwSel[L]=0;clearTimeout(_dwTmr[L]);_dwTmr[L]=setTimeout(()=>dwRender(L),200);}
-function dwSelStep(L,i){_dwSel[L]=i;dwRender(L);}
 function dwRender(L){
 const $=id=>byId(id+'_'+L);
 const out=$('dw_out');
@@ -1003,6 +1055,35 @@ const fmt=i=>`<span style="color:${DW_CLSC[slots[i].cls]};font-weight:bold">${sl
 html+=`<div style="font-size:11px;margin-bottom:2px"><span style="color:#0ca">${X.hits}</span><span style="color:#f88;font-weight:bold">R </span>${hitR.length?hitR.map(fmt).join(X.sep):'—'}　<span style="color:#ccc;font-weight:bold">N </span>${hitN.length?hitN.map(fmt).join(X.sep):'—'}<span style="color:#555;font-size:10px">　${X.leg}</span></div>`;
 }
 out.innerHTML=html;
+}
+function dwUpd(L){
+const $=id=>byId(id+'_'+L);
+const envEl=$('dw_env');
+if(!envEl)return;
+_dwSel[L]=0;
+const envType=parseInt(envEl.value,10);
+const floorMR=parseInt($('dw_mr').value,10);
+const X=DW_L[L];
+const monSel=$('dw_mon');
+monSel.innerHTML='';
+const spawnList=getSpawnList(envType,floorMR);
+if(spawnList.length)appendSpawnMonsterOptions(monSel,spawnList,X.mainFmt);
+dwRender(L);
+}
+function dwChanged(L){_dwSel[L]=0;dwRender(L);}
+function dwRenderDeb(L){_dwSel[L]=0;clearTimeout(_dwTmr[L]);_dwTmr[L]=setTimeout(()=>dwRender(L),200);}
+function dwSelStep(L,i){_dwSel[L]=i;dwRender(L);}
+function dwInit(){
+['TW','EN','JP'].forEach((L,li)=>{
+const patSel=byId('dw_pat_'+L);
+const langIndex=[1,0,2][li];
+updateEnvOptions(byId('dw_env_'+L),langIndex);
+if(patSel){
+patSel.innerHTML='<option value="none">----</option>';
+appendPatternOptions(patSel,langIndex);
+}
+dwUpd(L);
+});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dwInit);
 else setTimeout(dwInit,0);

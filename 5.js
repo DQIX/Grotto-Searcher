@@ -15,15 +15,13 @@ frac:p.total>0?p.processed/p.total:1,rStr:p.rStr,seedHex:p.seedHex}),
 batch:b=>{if(!job.discard)for(const x of b)items.push(x);},
 yield:()=>new Promise(r=>setTimeout(r,0)),
 };
-const extra={startSeed:c.startSeed,endSeed:c.endSeed};
+const chunkJob={...job,startSeed:c.startSeed,endSeed:c.endSeed};
 if(job.kind==='scan'){
-extra.allRanks=job.ranks;
-extra.ranks=c.ranks||[c.rank];
-if(c.ranks)extra.seedMajor=true;
+chunkJob.allRanks=job.ranks;
+chunkJob.ranks=c.ranks||[c.rank];
+if(c.ranks)chunkJob.seedMajor=true;
 }
-const chunkJob=Object.assign({},job,extra);
-const runner=getCoreSearchRunner(job.kind);
-const hits=runner?await runner(chunkJob,io):0;
+const hits=await getCoreSearchRunner(job.kind)(chunkJob,io);
 const aborted=io.cancelled();
 self.postMessage({type:'chunkDone',gen:c.gen,chunkId:c.chunkId,
 items:aborted?[]:items,hits:aborted?0:hits,aborted});
@@ -33,7 +31,7 @@ const m=e.data;
 if(!m)return;
 if(m.type==='preflight'){self.postMessage(workerFeatures||'ok');return;}
 if(m.type==='cancel'){wkCancelled=true;return;}
-if(m.type==='job'){wkGen=m.gen;wkJob=m.job;wkCancelled=false;setDisplayLang(m.job.lang||'EN');initItemI18n();return;}
+if(m.type==='job'){wkGen=m.gen;wkJob=m.job;wkCancelled=false;setDisplayLang(m.job.lang||'EN');return;}
 if(m.type==='chunk'){
 wkChain=wkChain.then(()=>runChunk(m)).catch((err)=>{
 console.error('Worker chunk error:',err);
