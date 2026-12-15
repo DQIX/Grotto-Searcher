@@ -16,7 +16,7 @@
 <button class="lang-sw" data-lang="JP" onclick="switchUILang('JP')">日本語</button>
 </div>
 </div>
-<div style="display:flex;justify-content:center;padding-bottom:20px;border-bottom:2px solid #4a4a8a;"></div>
+<div style="padding-bottom:20px;border-bottom:2px solid #4a4a8a;"></div>
 <script src="1.js"></script>
 <script src="2.js"></script>
 <script src="3.js"></script>
@@ -53,7 +53,7 @@
 <option value="DD,1341">【エミリオげんま】とどろく空の迷宮Lv75（DD 1341）</option>
 </select>
 </div>
-<div class="mrt-tbg mrt-row2">
+<div class="mrt-tbg">
 <button class="mrt-fbtn active" data-f="ALL" onclick="mrtSetFilter('ALL')">All</button>
 <button class="mrt-fbtn" data-f="SA" onclick="mrtSetFilter('SA')">SA</button>
 <button class="mrt-fbtn" data-f="AB" onclick="mrtSetFilter('AB')">AB</button>
@@ -71,7 +71,7 @@
 </select>
 <div class="mrt-timer-display" id="mrt_timerDisp"><span id="mrt_timerText">000.00</span></div>
 <button class="mrt-ctrl start" id="mrt_btnStart" onclick="mrtToggleTimer()">▶</button>
-<button class="mrt-ctrl reset" id="mrt_btnReset" onclick="mrtResetTimer()">⟲</button>
+<button class="mrt-ctrl reset" onclick="mrtResetTimer()">⟲</button>
 </div>
 </div>
 <div class="mrt-main" id="mrt_mainArea"></div>
@@ -79,14 +79,14 @@
 <div id="atDetailModal" class="modal-overlay" onclick="closeATDetail(event)">
 <div class="si-modal-content modal-content" onclick="event.stopPropagation()">
 <div class="si-header">
-<h3 style="color:#0ff;margin:0;font-size:14px;">AT Detail Search</h3>
+<h3 style="color:#0ff;font-size:14px;">AT Detail Search</h3>
 <button class="modal-close" onclick="closeATDetail()">×</button>
 </div>
-<div class="modal-body" style="padding:12px;overflow-y:auto;max-height:85vh;">
+<div class="modal-body" style="padding:12px;max-height:85vh;">
 <div class="si-section">
 <div class="si-grid">
 <div class="si-field"><label for="si_seed">Seed</label><input type="text" id="si_seed" data-hex value="7340" maxlength="4" style="width:65px;text-transform:uppercase;" oninput="debUpdATDetail()"></div>
-<div class="si-field"><label for="si_env" data-i18n="C02"></label><select id="si_env" onchange="debUpdATDetail()"><option value="1"></option><option value="2" selected></option><option value="3"></option><option value="4"></option><option value="5"></option></select></div>
+<div class="si-field"><label for="si_env" data-i18n="C02"></label><select id="si_env" onchange="debUpdATDetail()"></select></div>
 <div class="si-field"><label for="si_mr" data-i18n="G09"></label><select id="si_mr" onchange="debUpdATDetail()"></select></div>
 <div class="si-field"><label for="si_deft" data-i18n="G18"></label><input type="number" id="si_deft" value=910 min=1 max=999 oninput="debUpdATDetail()"></div>
 <div class="si-field"><label for="si_n" data-i18n="G19"></label><input type="number" id="si_n" value=0 min=0 oninput="debUpdATDetail()"></div>
@@ -106,38 +106,6 @@
 </div>
 <div id="solverPanel" style="display:none;margin-top:6px;">
 <div class="sv-hdr"><span class="sv-job" data-i18n="L48"></span><span class="sv-stat">ATK</span><span class="sv-stat" data-i18n="L01"></span><span class="sv-stat" data-i18n="L02"></span><span class="sv-stat" data-i18n="L03"></span><span class="sv-stat" data-i18n="L04"></span><span class="sv-stat" data-i18n="G18"></span></div>
-<div class="sv-row"><select id="si_job1" onchange="applyJobStats(1)" class="sv-job"><option value="">--</option><option value="0">戦士</option><option value="1">僧侶</option><option value="2" selected>魔法使い</option><option value="3">武闘家</option><option value="4">盗賊</option><option value="5">旅芸人</option><option value="6">ﾊﾞﾄﾙﾏｽﾀｰ</option><option value="7">ﾊﾟﾗﾃﾞｨﾝ</option><option value="8">魔法戦士</option><option value="9">ﾚﾝｼﾞｬｰ</option><option value="10">賢者</option><option value="11">ｽｰﾊﾟｰｽﾀｰ</option><option value="12">種ﾄﾞｰﾋﾟﾝｸﾞ</option></select>
-<input type="number" id="si_atk1" value="" class="sv-stat" min="0" max="999" step="1" placeholder="Auto">
-<input type="number" id="si_str1" value="196" class="sv-stat">
-<input type="number" id="si_might1" value="700" class="sv-stat">
-<input type="number" id="si_agi1" value="601" class="sv-stat">
-<input type="number" id="si_mend1" value="300" class="sv-stat">
-<input type="number" id="si_deft1" value="514" class="sv-stat">
-</div>
-<div class="sv-row"><select id="si_job2" onchange="applyJobStats(2)" class="sv-job"><option value="">--</option><option value="0">戦士</option><option value="1">僧侶</option><option value="2" selected>魔法使い</option><option value="3">武闘家</option><option value="4">盗賊</option><option value="5">旅芸人</option><option value="6">ﾊﾞﾄﾙﾏｽﾀｰ</option><option value="7">ﾊﾟﾗﾃﾞｨﾝ</option><option value="8">魔法戦士</option><option value="9">ﾚﾝｼﾞｬｰ</option><option value="10">賢者</option><option value="11">ｽｰﾊﾟｰｽﾀｰ</option><option value="12">種ﾄﾞｰﾋﾟﾝｸﾞ</option></select>
-<input type="number" id="si_atk2" value="" class="sv-stat" min="0" max="999" step="1" placeholder="Auto">
-<input type="number" id="si_str2" value="196" class="sv-stat">
-<input type="number" id="si_might2" value="700" class="sv-stat">
-<input type="number" id="si_agi2" value="601" class="sv-stat">
-<input type="number" id="si_mend2" value="300" class="sv-stat">
-<input type="number" id="si_deft2" value="514" class="sv-stat">
-</div>
-<div class="sv-row"><select id="si_job3" onchange="applyJobStats(3)" class="sv-job"><option value="">--</option><option value="0">戦士</option><option value="1">僧侶</option><option value="2">魔法使い</option><option value="3">武闘家</option><option value="4">盗賊</option><option value="5">旅芸人</option><option value="6">ﾊﾞﾄﾙﾏｽﾀｰ</option><option value="7">ﾊﾟﾗﾃﾞｨﾝ</option><option value="8">魔法戦士</option><option value="9">ﾚﾝｼﾞｬｰ</option><option value="10" selected>賢者</option><option value="11">ｽｰﾊﾟｰｽﾀｰ</option><option value="12">種ﾄﾞｰﾋﾟﾝｸﾞ</option></select>
-<input type="number" id="si_atk3" value="" class="sv-stat" min="0" max="999" step="1" placeholder="Auto">
-<input type="number" id="si_str3" value="302" class="sv-stat">
-<input type="number" id="si_might3" value="537" class="sv-stat">
-<input type="number" id="si_agi3" value="318" class="sv-stat">
-<input type="number" id="si_mend3" value="508" class="sv-stat">
-<input type="number" id="si_deft3" value="267" class="sv-stat">
-</div>
-<div class="sv-row"><select id="si_job4" onchange="applyJobStats(4)" class="sv-job"><option value="">--</option><option value="0">戦士</option><option value="1">僧侶</option><option value="2">魔法使い</option><option value="3">武闘家</option><option value="4">盗賊</option><option value="5">旅芸人</option><option value="6" selected>ﾊﾞﾄﾙﾏｽﾀｰ</option><option value="7">ﾊﾟﾗﾃﾞｨﾝ</option><option value="8">魔法戦士</option><option value="9">ﾚﾝｼﾞｬｰ</option><option value="10">賢者</option><option value="11">ｽｰﾊﾟｰｽﾀｰ</option><option value="12">種ﾄﾞｰﾋﾟﾝｸﾞ</option></select>
-<input type="number" id="si_atk4" value="" class="sv-stat" min="0" max="999" step="1" placeholder="Auto">
-<input type="number" id="si_str4" value="600" class="sv-stat">
-<input type="number" id="si_might4" value="300" class="sv-stat">
-<input type="number" id="si_agi4" value="224" class="sv-stat">
-<input type="number" id="si_mend4" value="300" class="sv-stat">
-<input type="number" id="si_deft4" value="466" class="sv-stat">
-</div>
 </div>
 </div>
 <div class="si-section">
@@ -147,10 +115,6 @@
 <div class="si-field"><label for="si_sup2" data-i18n="G24"></label><select id="si_sup2" onchange="debUpdATDetail()"></select></div>
 <div class="si-field"><label for="si_t1" data-i18n="G25"></label>
 <div class="flex-row gap4">
-<select id="si_t1" onchange="debUpdATDetail()"></select>
-<select id="si_t2" onchange="debUpdATDetail()"></select>
-<select id="si_t3" onchange="debUpdATDetail()"></select>
-<select id="si_t4" onchange="debUpdATDetail()"></select>
 </div>
 </div>
 </div>
@@ -168,10 +132,10 @@
 <div id="disclaimerModal" class="modal-overlay modal-overlay-credits">
 <div class="modal-content modal-content-md" onclick="event.stopPropagation()">
 <div class="modal-header">
-<h3 id="disclaimerModalTitle">聲明與致謝 / Disclaimer &amp; SP Thanks</h3>
+<h3>聲明與致謝 / Disclaimer &amp; SP Thanks</h3>
 <button class="modal-close" onclick="closeModal('disclaimer')">×</button>
 </div>
-<div class="modal-body modal-lang-body modal-lang-body-credits" id="disclaimerModalBody">
+<div class="modal-body modal-lang-body modal-lang-body-credits">
 <div class="modal-tabs"></div>
 <div class="modal-lang-scroll modal-lang-scroll-credits">
 <div id="discListTW">
@@ -384,9 +348,7 @@
 </table>
 <p class=k25>◎: 怪物不會在那個地方出現<br>◯: (站在入口不動時)不會被怪物撞到<br>△: (站在入口不動時)偶爾有機會被怪物撞到<br>×: (站在入口不動時)會被怪物撞到<br><u>橫線</u>: 火車不能直接降落在該處<br><i>斜體</i>: 需要坐船才能到達<br><b>粗字</b>: 需要坐火車才能到達</p>
 <p class=k25>參考文獻:
-<a href="https://w.atwiki.jp/gaoodq9/pages/56.html" target=_blank class=k1>がおちゃさんwiki</a>、
-<a href="https://w.atwiki.jp/airu_ob/pages/56.html" target=_blank class=k1>永遠の旅人さんwiki</a>、
-<a href="https://w.atwiki.jp/midori7188/pages/136.html" target=_blank class=k1>天龍さんwiki</a>
+<!--@Region_References-->
 </p>
 </div>
 </details>
@@ -475,34 +437,7 @@
 <h3 class="h1sec" id="sec-bug-terrain-TW">Bug 地形</h3>
 <p class=k21>DQ9 生成地圖時，因某些機制，會出現下述匪夷所思的現象。</p>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w130>現象名稱</th>
-<th>說明</th>
-</tr>
-<tr>
-<td class="bug">乳首</td>
-<td class="bugd">原本用於形容「浮在半空中」的寶箱 <span class=c888>(僅部分火山地形的地圖 肉眼可見)</span>，因機制相同，本工具將「被封在牆壁中」的寶箱也歸於此類。<br>如果整層樓只有一個被封在牆壁中的寶箱，則在本工具中叫做「無寶箱樓層」。<br><span class=c888>此名稱源自於 5ch <a href=https://kako.5ch.net/test/read.cgi/ff/1251713439 target=_blank class=caaa>原 Post</a>。樓主講到用 Nintendo DS 的觸摸筆戳寶箱時，2 樓大叔插話說不如也戳一戳他的乳首，之後整個氣氛被帶到把樓主的地圖命名為「乳首」。自此之後所有「寶箱浮在半空中」的地圖都叫「乳首地圖」。</span><br><span class=c996>注：0000~7FFF 中，實機上能看到「浮在半空中的寶箱」的 Seed 只有 7 種：07FE、1811、2416、2489、5808、623C、7930。</span></td>
-</tr>
-<tr>
-<td class="bug">イケない通路</td>
-<td class="bugd">被封在牆壁中的一段直線空間。如果尺寸是 1x2 或以上，則能在大地圖上被顯示。<br><span class=c888>搜尋結果中，尺寸用 <span class=k12>5</span> 來表示。</span></td>
-</tr>
-<tr>
-<td class="bug">チラリズム</td>
-<td class="bugd">外觀看上去是一段 1×2 或以上的「イケない通路」裡面有寶箱。<br><span class=c888>(實際上它是兩種現象的結合)</span></td>
-</tr>
-<tr>
-<td class="bug">被封在牆壁中的樓梯</td>
-<td class="bugd">理論上它能存在，但實際上不存在。原因與放樓梯的機制有關。</td>
-</tr>
-<tr>
-<td class="bug">幽靈樓梯</td>
-<td class="bugd">外觀是地板、底層數據卻是樓梯的方格。同一層樓可能有好幾個。<br><span class=c888>下方畫布中，滑鼠移到該方格時，右下角顯示的文字為「樓梯」。</span></td>
-</tr>
-<tr>
-<td class="bug">危険？ハマるフロア</td>
-<td class="bugd">樓梯與寶箱挨在一起，往下走被困住出不去，往上走無法回頭的地圖。<br><span class=c888>發現其生成機制後，相同機制但樓梯與寶箱不挨在一起的地圖也被歸於此類。</span></td>
-</tr>
+<!--@TerrainBug_Table-->
 </table>
 <details class="h1det">
 <summary>📖 實際的生成機制</summary>
@@ -560,41 +495,7 @@
 </ul>
 <p class=k6>　以下介紹 本搜尋功能 的選項：</p>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w130>選項</th>
-<th>說明</th>
-</tr>
-<tr>
-<td class="bug">最短地圖<br>最短地圖 (詳細版)</td>
-<td class="bugd">選擇 Lv / 位置 / 樓層深度 / BOSS / 特殊樓層 / ONLY 怪物 其中一項，算出 入口～樓層深度 的距離之和 最短前 50 名 <span class=c888>(詳細版 能顯示 每層樓的距離)</span>
-<br>注：除非玩家指定搜尋 BOSS グレイナル，否則本選項將忽略所有 BOSS 為 グレイナル 的地圖。其他選項無此限制。<span class=c888>(本選項一般用來搜尋 最快獲得新地圖 的種子地圖，而 グレイナル 不能使玩家獲得新地圖)</span></td>
-</tr>
-<tr>
-<td rowspan=3 class="bug">最短樓層<br>最短樓層 (詳細版)</td>
-<td class="bugd">選擇 樓層深度 / 特殊樓層 (ElistOfs) / 指定 ONLY 怪物 其中一項，算出 入口～指定樓層 的距離之和 <span class=c888>(詳細版 能顯示 每層樓的距離)</span></td>
-</tr>
-<tr>
-<td class="bugd"><strong>樓層深度</strong>：無視每張地圖本身的 樓層深度，把它的値當作「指定第幾層」，搜所有 Seed 入口～「指定樓層+1 的上樓梯」距離之和 最短的前 50 名<br>※例如輸入「樓層深度 12」，則搜尋 入口～B13F 上樓梯 距離之和 最短的前 50 名<br><span class=c888>(為方便，勾選「搜尋全部 Rank」、樓層數 ≤14、且未指定 地圖名稱／Lv／怪物等級／BOSS／位置與 BQ／寶箱 其中任何一項時，只搜 Rank DD；樓層數 15～16 時搜全部 Rank，取消勾選「搜尋全部 Rank」時搜尋當前 Rank)</span></td>
-</tr>
-<tr>
-<td class="bugd"><strong>特殊樓層 (ElistOfs) / 指定 ONLY 怪物</strong>：搜 入口～「特殊樓層的上樓梯」 的距離之和<br>(本組合 ① 不限排名數目 ② 不支援搜尋 複數特殊層)</td>
-</tr>
-<tr>
-<td class="bug">最長地圖<br>最長地圖 (詳細版)</td>
-<td class="bugd">可直接搜尋，也可用 Lv / 位置 / 樓層深度 / BOSS / 特殊樓層 / ONLY 怪物 篩選。列出從入口到 BOSS 樓層總距離最長的前 50 張地圖 <span class=c888>(詳細版 能顯示 每層樓的距離)</span></td>
-</tr>
-<tr>
-<td class="bug">最大樓層格子數<br>最小樓層格子數<br>最大樓層行走距離</td>
-<td class="bugd">以下 5 項<strong>不需要任何條件</strong>，固定只搜 <strong>Rank DD</strong> 並強制 16 層，找的是「<strong>某一層樓</strong>」的極値而不是整張地圖。<br>本組找出 單層 白方格最多 / 最少 / 上下樓梯距離最長 的樓層，結果按<strong>樓層面積分類</strong>（16x16、15x15 … 10x10）分組，每組取前 10 (同分全納)。</td>
-</tr>
-<tr>
-<td class="bug">單層最大<br>イケない通路面積</td>
-<td class="bugd">找出 單層 中最大的一段「イケない通路」，<strong>只計 3 格以上</strong>。<br>結果按<strong>格數</strong>分組，每組全數列出。</td>
-</tr>
-<tr>
-<td class="bug">單層最多幽靈樓梯</td>
-<td class="bugd">找出 單層 幽靈樓梯最多的樓層。<br><strong>不分組</strong>，取前 50 名，若第 50 名有同分，則一路收到同分結束。</td>
-</tr>
+<!--@FastestOptions_Table-->
 </table>
 <div class="h1box3">
 <strong class=cf88>上述 5 個「單層極値」搜尋的掃描範圍</strong><br>　放置寶箱以前，每層佈局只由 <code class=cf8f>MapSeed + 層號</code> 與該層尺寸決定，而尺寸公式按 B1~B4 / B5~B8 / B9~B12 / B13~B16 分成四段。因此在同一段內，<code class=cf8f>Seed S 的 B(n+k)F</code> 與 <code class=cf8f>Seed S+k 的 B(n)F</code> 具有相同的基礎佈局。<br>
@@ -607,34 +508,7 @@
 <br>　由於無法知道 上下樓梯 在該方格的 第幾象限、具體甚麼位置，我們無法判斷 某個排名靠前的地圖 會不會比 方格數稍微多一點 的地圖 實際消耗時間更長。因此在比較實際行走時間的排名時，本功能搜出來的結果 經常會出現 方格數第一名 被 第二名～甚至第十幾名 打敗的情況。</p>
 <h3 class="h1sec" id="sec-special-floor-TW">特殊樓層 (ElistOfs) 與 指定 ONLY 怪物</h3>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w90>類型</th>
-<th>說明</th>
-</tr>
-<tr>
-<td class="bug">敵無</td>
-<td class="bugd">整層樓不出現任何怪物</td>
-</tr>
-<tr>
-<td class="bug">ONLY</td>
-<td class="bugd">整層樓只出現 <strong class=cfff>1</strong> 種怪物</td>
-</tr>
-<tr>
-<td class="bug">敵減</td>
-<td class="bugd">整層樓只出現 <strong class=cfff>2 ~ 4</strong> 種怪物</td>
-</tr>
-<tr>
-<td class="bug">部分敵無</td>
-<td class="bugd">整層樓能出現所有怪物，但在右下角有一片不出現任何怪物的區域</td>
-</tr>
-<tr>
-<td class="bug">複數特殊層</td>
-<td class="bugd">一張地圖有 <strong class=cfff>2 個或以上</strong> 的特殊樓層</td>
-</tr>
-<tr>
-<td class="bug">Flag0<br><span class=k16>(D 値)</span></td>
-<td class="bugd">特殊樓層右下角，不出現任何怪物的區域中的白方格數。<br><span class=c888>搜尋結果中，以 <span class="flag-d">15</span> 這樣的圖案來表示。</span><br><span class=c39c5bb>※ 此區域可使用「地圖法秘技」來操縱怪物掉寶</span></td>
-</tr>
+<!--@SpecialFloor_Table-->
 </table>
 <div class="h1box3">
 <strong class=cf88>指定 ONLY 怪物</strong><br>按照 洞窟、遺跡、冰、水、火山 的順序，按 FloorMR 從小到大，把每個組合的 ONLY 怪物列出來供大家搜尋。每個 <code class=cf8f>地形 × FloorMR</code> 組合的 ONLY 怪物只可能是排在怪物列表最前面的那個怪物。
@@ -719,17 +593,11 @@
 <summary>📖 Rank 02 / 38 / 3D 的結構性限制</summary>
 <p class=k39><strong class=h2b9>Rank 02</strong> (樓層深度 2–4，SMR 1–3)：<strong class=cac0>Bug 樓層深度 = SMR+1</strong></p>
 <table class="h1s">
-<tr class=hdr2><th>原始 SMR</th><th>Bug 樓層深度</th><th>結果</th></tr>
-<tr><td>1</td><td>2</td><td class=cf84>必定不增加（原始樓層深度 ≥ 2）</td></tr>
-<tr><td>2</td><td>3</td><td>僅在原始樓層深度 = 2 時增加</td></tr>
-<tr><td>3</td><td>4</td><td>原始樓層深度 = 2 或 3 時增加</td></tr>
+<!--@BugDepth02_Table-->
 </table>
 <p class=k39><strong class=h2b9>Rank 38 / 3D</strong> (樓層深度 4–6，SMR 2–4)：<strong class=cac0>Bug 樓層深度 = SMR+2</strong></p>
 <table class="h1s">
-<tr class=hdr2><th>原始 SMR</th><th>Bug 樓層深度</th><th>結果</th></tr>
-<tr><td>2</td><td>4</td><td class=cf84>必定不增加（原始樓層深度 ≥ 4）</td></tr>
-<tr><td>3</td><td>5</td><td>僅在原始樓層深度 = 4 時增加</td></tr>
-<tr><td>4</td><td>6</td><td>原始樓層深度 = 4 或 5 時增加</td></tr>
+<!--@BugDepth38_Table-->
 </table>
 <p class=k39>因此：</p>
 <ul class=k15>
@@ -782,9 +650,7 @@
 </table>
 <p class=k25>◎: No monsters appear at that location<br>◯: (Standing still at the entrance) will not be hit by monsters<br>△: (Standing still at the entrance) occasionally may be hit by monsters<br>×: (Standing still at the entrance) will be hit by monsters<br><u>Underline</u>: The Starflight Express cannot land directly at that location<br><i>Italic</i>: Requires a ship to reach<br><b>Bold</b>: Requires the Starflight Express to reach</p>
 <p class=k25>References:
-<a href="https://w.atwiki.jp/gaoodq9/pages/56.html" target=_blank class=k1>がおちゃさんwiki</a>、
-<a href="https://w.atwiki.jp/airu_ob/pages/56.html" target=_blank class=k1>永遠の旅人さんwiki</a>、
-<a href="https://w.atwiki.jp/midori7188/pages/136.html" target=_blank class=k1>天龍さんwiki</a>
+<!--@Region_References-->
 </p>
 </div>
 </details>
@@ -871,34 +737,7 @@
 <h3 class="h1sec" id="sec-bug-terrain-EN">Bug Terrain</h3>
 <p class=k21>Due to certain mechanisms in DQ9's map generation, the following bizarre phenomena can occur.</p>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w130>Phenomenon</th>
-<th>Description</th>
-</tr>
-<tr>
-<td class="bug">Nipple</td>
-<td class="bugd">Originally a term for a chest "floating in mid-air" on certain Fire maps.<br>Because the mechanism is the same, this tool also groups chests "embedded inside a wall" under the same name.<br>If a floor contains only a single chest embedded in the wall, it is called "Chestless."<br><span class=c888>This name originates from a <a href=https://kako.5ch.net/test/read.cgi/ff/1251713439 target=_blank class=caaa>5ch thread</a>. OP mentioned poking a chest with the DS stylus, then #2 joked about poking his nipples too, which derailed the whole thread into naming OP's grotto "Nipple Map". Since then, all maps with "chests floating in mid-air" have been categorized into Nipple Maps.</span><br><span class=c996>Note: In 0000~7FFF, only 7 Seeds player can actually see the chest floating in mid-air: 07FE, 1811, 2416, 2489, 5808, 623C, 7930.</span></td>
-</tr>
-<tr>
-<td class="bug">Chamber</td>
-<td class="bugd">A straight-line space sealed inside walls. If its size is 1x2 or larger, it can be seen on the minimap.<br><span class=c888>In search results, the size is shown as <span class=k12>5</span>.</span></td>
-</tr>
-<tr>
-<td class="bug">Nipple+Chamber</td>
-<td class="bugd">Looks like a chest inside a 1×2 or larger Chamber.<br><span class=c888>(Actually it is a combination of two separated phenomena)</span></td>
-</tr>
-<tr>
-<td class="bug">Wall-Embedded Stair</td>
-<td class="bugd">Theoretically possible, but does not actually occur. The reason is related to the staircase placement mechanism.</td>
-</tr>
-<tr>
-<td class="bug">Ghost Stair</td>
-<td class="bugd">A tile that looks like an ordinary floor but the underlying data says "stairs". A single floor may have several of them.<br><span class=c888>On the canvas below, hovering the mouse over such a tile makes the text in the bottom-right corner read "Stair."</span></td>
-</tr>
-<tr>
-<td class="bug">Softlock</td>
-<td class="bugd">A map where a staircase and a chest are placed adjacent to each other, trapping the player with no way out if going down, or no way back if going up.<br><span class=c888>After discovering the mechanism, maps produced by the same mechanism but where the stairs and chest are not adjacent were also classified under this category.</span></td>
-</tr>
+<!--@TerrainBug_Table-->
 </table>
 <details class="h1det">
 <summary>📖 Mechanism</summary>
@@ -957,41 +796,7 @@
 </ul>
 <p class=k6>The search options:</p>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w130>Option</th>
-<th>Description</th>
-</tr>
-<tr>
-<td class="bug">Fastest Map<br>Fastest Map (Detail)</td>
-<td class="bugd">Pick one of Lv / Location / Depth / Boss / Sp.Floor / ONLY Monster, and get the top 50 maps with the shortest total distance from the entrance down to the map's full depth <span class=c888>(the Detail version also shows each floor's distance)</span>
-<br>Note: unless you explicitly search for the boss Greygnarl, this option ignores every map whose boss is Greygnarl. No other option has this restriction. <span class=c888>(This option is normally used to find seed maps that yield a new map as fast as possible, and Greygnarl does not give the player a new map.)</span></td>
-</tr>
-<tr>
-<td rowspan=3 class="bug">Fastest Floor<br>Fastest Floor (Detail)</td>
-<td class="bugd">Pick one of Depth / Sp.Floor (ElistOfs) / ONLY Monster, and get the total distance from the entrance down to the specified floor <span class=c888>(the Detail version also shows each floor's distance)</span></td>
-</tr>
-<tr>
-<td class="bugd"><strong>Depth</strong>: ignores each map's own depth and treats the value as "the target floor number"; searches all Seeds for the top 50 with the shortest total distance from the entrance to the up-staircase of the floor after the target floor<br>※For example, entering "Depth 12" searches for the top 50 with the shortest total distance to the B13F up-staircase<br><span class=c888>(for convenience: with "Search all Ranks" ticked, only Rank DD is searched when the floor number is ≤14 and none of Name / Lv / SMR / Boss / Location &amp; BQ / Chests is specified, and all Ranks are searched when it is 15~16; with "Search all Ranks" unticked, the currently selected Rank is searched)</span></td>
-</tr>
-<tr>
-<td class="bugd"><strong>Sp.Floor (ElistOfs) / ONLY Monster</strong>: searches the total distance from the entrance to the up-staircase of the special floor<br>(this combination ① is not limited to 50 results ② does not support searching for multiple special floors)</td>
-</tr>
-<tr>
-<td class="bug">Slowest Map<br>Slowest Map (Detail)</td>
-<td class="bugd">Search with or without filters (Lv / Location / Depth / Boss / Sp.Floor / ONLY Monster). Lists the 50 maps with the longest total distance from the entrance to the boss floor <span class=c888>(the Detail version also shows each floor's distance)</span></td>
-</tr>
-<tr>
-<td class="bug">Max Floor Tiles<br>Min Floor Tiles<br>Max Floor Walk Dist</td>
-<td class="bugd">The following 5 options <strong>need no conditions at all</strong>. They always search <strong>Rank DD</strong> with 16 floors forced, and look for the extreme value of a <strong>single floor</strong> rather than a whole map.<br>This group finds the floor with the most / fewest white tiles, or the longest up-to-down staircase distance. Results are grouped by <strong>floor area class</strong> (16x16, 15x15 … 10x10), top 10 per group (ties included).</td>
-</tr>
-<tr>
-<td class="bug">Max Chamber Area<br>(Floor)</td>
-<td class="bugd">Finds the largest Chamber on a single floor, <strong>counting only 3 tiles or more</strong>.<br>Results are grouped by <strong>tile count</strong>, with every entry in a group listed.</td>
-</tr>
-<tr>
-<td class="bug">Max Ghost Stairs<br>(Floor)</td>
-<td class="bugd">Finds the floor with the most ghost staircases.<br><strong>No grouping</strong> — the top 50; if the 50th place is tied, the list extends until that tie is exhausted.</td>
-</tr>
+<!--@FastestOptions_Table-->
 </table>
 <div class="h1box3">
 <strong class=cf88>Scan coverage of the 5 "single-floor extreme" searches</strong><br>
@@ -1005,34 +810,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <br>　Since we cannot know which quadrant / exact spot of its tile a staircase occupies, we cannot tell whether a top-ranked map might actually take longer to walk than one with slightly more tiles. So when ranked by real walking time, the #1 result by tile count is often beaten by #2 — or even by maps a dozen places lower.</p>
 <h3 class="h1sec" id="sec-special-floor-EN">Special Floors (ElistOfs) and ONLY Monsters</h3>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w90>Type</th>
-<th>Description</th>
-</tr>
-<tr>
-<td class="bug">No-enemy</td>
-<td class="bugd">No monsters appear on that floor</td>
-</tr>
-<tr>
-<td class="bug">ONLY</td>
-<td class="bugd">Only <strong class=cfff>1</strong> type of monster appears on that floor</td>
-</tr>
-<tr>
-<td class="bug">Reduced<br><span class=k16>2/3/4-enemy</span></td>
-<td class="bugd"><strong class=cfff>2 – 4</strong> types of monsters appear on that floor</td>
-</tr>
-<tr>
-<td class="bug">Partially No-enemy</td>
-<td class="bugd">All monsters appear, but there is a "no-spawn zone" in the bottom-right of the floor</td>
-</tr>
-<tr>
-<td class="bug">Multiple Sp. Floors</td>
-<td class="bugd">A single map has <strong class=cfff>2 or more</strong> special floors</td>
-</tr>
-<tr>
-<td class="bug">Flag0<br><span class=k16>(D value)</span></td>
-<td class="bugd">The number of white tiles in the "no-spawn zone" at the bottom-right of a special floor.<br><span class=c888>In search results, it is shown as <span class="flag-d">15</span>.</span><br><span class=c39c5bb>※ In this zone, the "Map Method" can be used to control monster drops</span></td>
-</tr>
+<!--@SpecialFloor_Table-->
 </table>
 <div class="h1box3">
 <strong class=cf88>ONLY Monster</strong><br>The monster that sits at the very front of the monster list for each <code class=cf8f>Type × FloorMR</code> combination (excluding trap monsters). This tool lists them in the order Caves, Ruins, Ice, Water, Fire, sorted by enemy rank from lowest to highest.
@@ -1123,17 +901,11 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <summary>📖 Structural Constraints of Rank 02 / 38 / 3D</summary>
 <p class=mb4><strong class=h2b9>Rank 02</strong> (Depth 2–4, SMR 1–3): <strong class=cac0>Bugged Depth = SMR+1</strong></p>
 <table class="h1s">
-<tr class=hdr2><th>Orig. SMR</th><th>Bug Depth</th><th>Result</th></tr>
-<tr><td>1</td><td>2</td><td class=cf84>Never increases (original Depth ≥ 2)</td></tr>
-<tr><td>2</td><td>3</td><td>Increases only if original Depth = 2</td></tr>
-<tr><td>3</td><td>4</td><td>Increases if original Depth = 2 or 3</td></tr>
+<!--@BugDepth02_Table-->
 </table>
 <p class=mb4><strong class=h2b9>Rank 38 / 3D</strong> (Depth 4–6, SMR 2–4): <strong class=cac0>Bugged Depth = SMR+2</strong></p>
 <table class="h1s">
-<tr class=hdr2><th>Orig. SMR</th><th>Bug Depth</th><th>Result</th></tr>
-<tr><td>2</td><td>4</td><td class=cf84>Never increases (original Depth ≥ 4)</td></tr>
-<tr><td>3</td><td>5</td><td>Increases only if original Depth = 4</td></tr>
-<tr><td>4</td><td>6</td><td>Increases if original Depth = 4 or 5</td></tr>
+<!--@BugDepth38_Table-->
 </table>
 <p class=mb4>Therefore:</p>
 <ul class=k2>
@@ -1186,9 +958,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </table>
 <p class=k25>◎: その場所にモンスターが出現しない<br>◯: (入口で放置する場合) モンスターにぶつからない (当たらない)<br>△: (入口で放置する場合) たまにモンスターにぶつかることがある (当たる)<br>×: (入口で放置する場合) モンスターにぶつかる (当たる)<br><u>下線</u>: 天の箱舟で直接着陸できず、遠回りが必要<br><i>斜体</i>: 辿り着けるのは、船が必要<br><b>太字</b>: 辿り着けるのは、天の箱舟が必要</p>
 <p class=k25>参考文献:
-<a href="https://w.atwiki.jp/gaoodq9/pages/56.html" target=_blank class=k1>がおちゃさんwiki</a>、
-<a href="https://w.atwiki.jp/airu_ob/pages/56.html" target=_blank class=k1>永遠の旅人さんwiki</a>、
-<a href="https://w.atwiki.jp/midori7188/pages/136.html" target=_blank class=k1>天龍さんwiki</a>
+<!--@Region_References-->
 </p>
 </div>
 </details>
@@ -1271,34 +1041,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <h3 class="h1sec" id="sec-bug-terrain-JP">ネタ地形</h3>
 <p class=k21>DQ9 の地図を生成する時、特定のメカニズムにより、下記のような奇妙な現象が発生する。</p>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w130>現象</th>
-<th>説明</th>
-</tr>
-<tr>
-<td class="bug">乳首</td>
-<td class="bugd">一部の火山マップに現れる「空中に浮いている」宝箱を指す呼び方だったが、メカニズムが同じため、本ツールでは「壁の中に封じ込められている」宝箱もこのカテゴリーに含める。1フロアに宝箱が1つしかなく、かつそれが壁内に封じ込められている場合は「箱無しフロア」と呼ぶ。<br><span class=c888>この名称は 5ch の<a href=https://kako.5ch.net/test/read.cgi/ff/1251713439 target=_blank class=caaa>元スレ</a>に由来する。スレ主 (ぬるぽ氏) が DS のタッチペンで宝箱をツンツンする話をしたとき、2の人が「俺の乳首もツンツンしてくれ」と茶化し、その空気の流れでスレ主の地図が「乳首」と名付けられた。以降、「宝箱が空中に浮いている」地図はすべて「乳首地図」と呼ばれるようになった。</span><br><span class=c996>注：0000~7FFF の中、実機で空中に浮いている宝箱を見える Seed は以下 7 種類：07FE、1811、2416、2489、5808、623C、7930。</span></td>
-</tr>
-<tr>
-<td class="bug">イケない通路</td>
-<td class="bugd">壁に塞がれた直線状の空間。サイズが 1x2 以上ならマップ上に表示される。<br><span class=c888>検索結果ではサイズを <span class=k12>5</span> のように表示。</span></td>
-</tr>
-<tr>
-<td class="bug">チラリズム</td>
-<td class="bugd">見た目には 1×2 以上の「イケない通路」の中に宝箱がある状態。<span class=c888>(実際には 2 つの現象の組み合わせ)</span></td>
-</tr>
-<tr>
-<td class="bug">壁に埋まった階段</td>
-<td class="bugd">理論上は存在し得るが、実際には発生しない。その原因は階段配置のメカニズムに関わる。</td>
-</tr>
-<tr>
-<td class="bug">ゴースト階段</td>
-<td class="bugd">見た目は床なのに、内部データは階段のままになっているマス。同じフロアに複数存在することもある。<br><span class=c888>下のキャンバスでそのマスにマウスを合わせると、右下に「階段」と表示される。</span></td>
-</tr>
-<tr>
-<td class="bug">危険？ハマるフロア</td>
-<td class="bugd">階段と宝箱が隣接しており、下に進むと閉じ込められ、上に進むと戻れなくなる地図。<br><span class=c888>メカニズムが解明された後、同じメカニズムだが階段と宝箱が隣接していない地図もこのカテゴリに分類された。</span></td>
-</tr>
+<!--@TerrainBug_Table-->
 </table>
 <details class="h1det">
 <summary>📖 実際の生成メカニズム</summary>
@@ -1356,41 +1099,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </ul>
 <p class=k6>本検索機能のオプションは以下の通り：</p>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w130>オプション</th>
-<th>説明</th>
-</tr>
-<tr>
-<td class="bug">最短地図<br>最短地図 (詳細版)</td>
-<td class="bugd">Lv／場所／深さ／BOSS／特殊フロア (ElistOfs)／オンリーモンスター のいずれか 1 つを指定し、入口～ボスフロアまで マス目最短の上位 50 件を算出する <span class=c888>(詳細版では各フロアの距離も表示)</span>
-<br>注：BOSS に「グレイナル」を指定して検索する場合を除き、本オプションはボスが グレイナル の地図を全て無視する。他のオプションにこの制限はない。<span class=c888>(何故なら、本オプションは「発掘用種地図」を探すために使われるが、グレイナル は普通の宝の地図をドロップできないため、竜王の地図を発掘する場合以外には利用する意味が無いのである)</span></td>
-</tr>
-<tr>
-<td rowspan=3 class="bug">最短フロア<br>最短フロア (詳細版)</td>
-<td class="bugd">深さ／特殊フロア (ElistOfs)／オンリーモンスター のいずれか 1 つを指定し、入口～指定フロアまでのマス目を算出する <span class=c888>(詳細版では各フロアの距離も表示)</span></td>
-</tr>
-<tr>
-<td class="bugd"><strong>深さ</strong>：各地図本来の深さを無視し、その値を「指定フロア番号」として扱い、全 Seed から 入口～「指定フロア+1の上り階段」まで マス目最短の上位 50 件を検索する<br>※例えば「深さ12」を入力すると、B13F 上り階段まで マス目最短の上位 50 件を検索する<br><span class=c888>(便宜上、「全 Rank を検索」にチェックが入っている場合、フロア番号 ≤14 かつ 地図名／Lv／敵ランク／BOSS／場所 &amp; Base値／宝箱 のいずれも指定していない場合は Rank DD のみ、15～16 なら全 Rank を検索する。チェックを外す場合は現在の Rank を検索する)</span></td>
-</tr>
-<tr>
-<td class="bugd"><strong>特殊フロア (ElistOfs)／オンリーモンスター</strong>：入口～「特殊フロアの上り階段」までのマス目を検索する<br>(この組み合わせは ① 件数無制限 ② 複数の特殊フロア の検索には非対応)</td>
-</tr>
-<tr>
-<td class="bug">最長地図<br>最長地図 (詳細版)</td>
-<td class="bugd">条件なしで検索でき、Lv／場所／深さ／BOSS／特殊フロア／オンリーモンスター での絞り込みも可能。入口からボスフロアまでの合計距離が長い順に上位 50 件を表示する <span class=c888>(詳細版では各フロアの距離も表示)</span></td>
-</tr>
-<tr>
-<td class="bug">マス目最大 (フロア)<br>マス目最小 (フロア)<br>マス目最長 <br>(1階分の走行距離)</td>
-<td class="bugd">ここからの 5 項目は常に <strong>Rank DD</strong>・16 フロア強制で検索し、地図全体でなく「<strong>1 フロア</strong>」の極端な値を探す。<br>本グループは 1 フロアの白マスが最多／最少、あるいは上り～下り階段の距離が最長のフロアを探す。結果は<strong>フロアサイズ</strong> (16x16、15x15 … 10x10) ごとにグループを分け、各グループの上位 10 件 (同点は全て含む) を表示する。</td>
-</tr>
-<tr>
-<td class="bug">イケない通路<br>の最大面積 (フロア)</td>
-<td class="bugd">1 フロア内でマス目最大の「イケない通路」を探す。<strong>3 マス以上のみ対象</strong>。<br>結果はマス目ごとにグループを分けて表示する。</td>
-</tr>
-<tr>
-<td class="bug">ゴースト階段<br>最多 (フロア)</td>
-<td class="bugd">1 フロア内のゴースト階段が最も多いフロアを探す。<br>上位 50 件。50 位が同点の場合はその同点が尽きるまで延長する。</td>
-</tr>
+<!--@FastestOptions_Table-->
 </table>
 <div class="h1box3">
 <strong class=cf88>上記 5 つの「1 フロアの極端な値」の検索の走査範囲</strong><br>
@@ -1406,34 +1115,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </details>
 <h3 class="h1sec" id="sec-special-floor-JP">特殊フロア (ElistOfs) と オンリーモンスター</h3>
 <table class="h1w">
-<tr class=hdr2>
-<th class=w90>種別</th>
-<th>説明</th>
-</tr>
-<tr>
-<td class="bug">敵無</td>
-<td class="bugd">そのフロアにモンスターが出ない</td>
-</tr>
-<tr>
-<td class="bug">オンリー</td>
-<td class="bugd">そのフロアに出るモンスターは <strong class=cfff>1</strong> 種類</td>
-</tr>
-<tr>
-<td class="bug">敵減</td>
-<td class="bugd">そのフロアに出るモンスターは <strong class=cfff>2〜4</strong> 種類</td>
-</tr>
-<tr>
-<td class="bug">部分敵無</td>
-<td class="bugd">全てのモンスターが出るものの、フロアの右下に「モンスターの出ないエリア」がある</td>
-</tr>
-<tr>
-<td class="bug">複数の特殊フロア</td>
-<td class="bugd">その地図に <strong class=cfff>2 つ以上</strong> の特殊フロアがある</td>
-</tr>
-<tr>
-<td class="bug">Flag0<br><span class=k16>(D 値)</span></td>
-<td class="bugd">特殊フロアの右下、「モンスターの出ないエリア」にある白マスの数。<br><span class=c888>検索結果では <span class="flag-d">15</span> のように表示される。</span><br><span class=c39c5bb>※ このエリアに「地図法」でモンスターのアイテムをドロップさせることができる</span></td>
-</tr>
+<!--@SpecialFloor_Table-->
 </table>
 <div class="h1box3">
 <strong class=cf88>オンリーモンスター</strong><br>各 <code class=cf8f>地形 × FloorMR</code> の組み合わせの、モンスターリストの一番先にいるモンスター（トラップモンスターを除く）。このツールでは洞窟・遺跡・氷・水・火山の順に、敵ランクの小さい順で並ぶ。
@@ -1524,17 +1206,11 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <summary>📖 Rank 02 / 38 / 3D の構造的制約</summary>
 <p class=mb4><strong class=h2b9>Rank 02</strong>（深さ 2–4、SMR 1–3）：<strong class=cac0>Bug 深さ = SMR+1</strong></p>
 <table class="h1s">
-<tr class=hdr2><th>元の SMR</th><th>Bug 深さ</th><th>結果</th></tr>
-<tr><td>1</td><td>2</td><td class=cf84>必ず増加しない (元の深さ ≥ 2)</td></tr>
-<tr><td>2</td><td>3</td><td>元の深さ = 2 の場合のみ増加</td></tr>
-<tr><td>3</td><td>4</td><td>元の深さ = 2 または 3 で増加</td></tr>
+<!--@BugDepth02_Table-->
 </table>
 <p class=mb4><strong class=h2b9>Rank 38 / 3D</strong>（深さ 4–6、SMR 2–4）：<strong class=cac0>Bug 深さ = SMR+2</strong></p>
 <table class="h1s">
-<tr class=hdr2><th>元の SMR</th><th>Bug 深さ</th><th>結果</th></tr>
-<tr><td>2</td><td>4</td><td class=cf84>必ず増加しない (元の深さ ≥ 4)</td></tr>
-<tr><td>3</td><td>5</td><td>元の深さ = 4 の場合のみ増加</td></tr>
-<tr><td>4</td><td>6</td><td>元の深さ = 4 または 5 で増加</td></tr>
+<!--@BugDepth38_Table-->
 </table>
 <p class=mb4>したがって：</p>
 <ul class=k2>
@@ -1547,7 +1223,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div id="h2Modal" class="modal-overlay modal-overlay-help mt-cyan">
 <div class="modal-content modal-content-md" onclick="event.stopPropagation()">
 <div class="modal-header">
-<h3 id="h2ModalTitle" data-i18n="K02"></h3>
+<h3 data-i18n="K02"></h3>
 <button class="modal-close" onclick="closeModal('h2')">×</button>
 </div>
 <div class="modal-body modal-lang-body modal-lang-body-help">
@@ -1622,27 +1298,20 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <details class="h1det">
 <summary>📖 常見體感秒數的操作方法</summary>
 <table class="h1s">
-<tr class=hdr2><th>秒數</th><th>操作方法</th></tr>
-<tr><td>11</td><td>到達目標樓層→<strong class="h2k">立即回上一層</strong>→中斷存檔<br>讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 下樓開寶箱</td></tr>
-<tr><td>12</td><td></td></tr>
-<tr><td>13</td><td>到達目標樓層→中斷存檔<br>讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 1 個來回</td></tr>
-<tr><td>14</td><td></td></tr>
-<tr><td>15</td><td>到達目標樓層→<strong class="h2k">立即回上一層</strong>→中斷存檔<br>讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 1.5 個來回</td></tr>
-<tr><td>17</td><td>到達目標樓層→中斷存檔<br>讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 2 個來回</td></tr>
-<tr><td>9+4N</td><td>【N 為小數時】<br>到達目標樓層→<strong class="h2k">立即回上一層</strong>→中斷存檔<br>讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 N 個來回<br>【N 為整數時】<br>到達目標樓層→中斷存檔<br>讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 N 個來回</td></tr>
+<!--@ChestTiming_Table-->
 </table>
 </details>
 <h3 class=h1sec>本工具的 按鈕 使用說明</h3>
 <strong class="h2btn">【即一人旅】</strong>
 <ul class=k10>
 <li>找出在同一層樓中，能透過<strong class="h2m">「中斷即開」</strong>或<strong class="h2m">「一人旅」</strong>取得 2~3 個指定物品的地圖。</li>
-<li><strong class="h2b9">B9F 物品</strong> 找 B9F，其餘物品 找 B3F 或 B4F。</li>
+<!--@Chest_ItemFloors-->
 <li><strong class="h2w">⚠️ 注意：</strong>此按鈕不適用於搜「寶箱怪」—— 戰鬥結束後 內部計時器也會更新，導致下一個原本該出寶箱怪的寶箱 不再出寶箱怪。</li>
 </ul>
 <strong class="h2btn">【體感】</strong>
 <ul class=k10>
 <li>先透過「中斷即開」或「一人旅」取得指定物品，再用<strong class="h2m">「體感」操作</strong>更新內部計時器，使 同一層 或 相鄰樓層 的「第 3 個寶箱 (整列箱)」也能開出指定物品。</li>
-<li><strong class="h2b9">B9F 物品</strong> 找 B9F，其餘物品 找 B3F 或 B4F。</li>
+<!--@Chest_ItemFloors-->
 </ul>
 <strong class="h2btn">【整列箱】</strong>
 <ul class=k10>
@@ -1733,27 +1402,20 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <details class="h1det">
 <summary>📖 How to Do Common Taikan Seconds</summary>
 <table class="h1s">
-<tr class=hdr2><th>Seconds</th><th>Operation</th></tr>
-<tr><td>11</td><td>Reach the target floor → <strong class="h2k">immediately return to the previous floor</strong> → Quicksave<br>After Quickload, mash A while holding Up on the D-pad, go downstairs and open the chest ASAP</td></tr>
-<tr><td>12</td><td></td></tr>
-<tr><td>13</td><td>Reach the target floor → Quicksave<br>After Quickload, mash A while holding Up on the D-pad, walk 1 round trip ASAP</td></tr>
-<tr><td>14</td><td></td></tr>
-<tr><td>15</td><td>Reach the target floor → <strong class="h2k">immediately return to the previous floor</strong> → Quicksave<br>After Quickload, mash A while holding Up on the D-pad, walk 1.5 round trips ASAP</td></tr>
-<tr><td>17</td><td>Reach the target floor → Quicksave<br>After Quickload, mash A while holding Up on the D-pad, walk 2 round trips ASAP</td></tr>
-<tr><td>9+4N</td><td>[When N is a non-integer]<br>Reach the target floor → <strong class="h2k">immediately return to the previous floor</strong> → Quicksave<br>After Quickload, mash A while holding Up on the D-pad, walk N round trips ASAP<br>[When N is an integer]<br>Reach the target floor → Quicksave<br>After Quickload, mash A while holding Up on the D-pad, walk N round trips ASAP</td></tr>
+<!--@ChestTiming_Table-->
 </table>
 </details>
 <h3 class=h1sec>Button Guide for This Tool</h3>
 <strong class="h2btn">【QL】</strong>
 <ul class=k10>
 <li>Finds maps where you can get 2~3 specified items on the same floor via <strong class="h2m">"Party"</strong> or <strong class="h2m">"Solo"</strong>.</li>
-<li><strong class="h2b9">B9F items</strong> search B9F; other items search B3F or B4F.</li>
+<!--@Chest_ItemFloors-->
 <li><strong class="h2w">⚠️ Note:</strong> This button is not for searching "Chest Monsters" —— the internal timer is also updated when a battle ends, so the next chest that should have given a chest monster no longer does.</li>
 </ul>
 <strong class="h2btn">【Combo】</strong>
 <ul class=k10>
 <li>First get the specified item via "Party" or "Solo", then use a <strong class="h2m">"Taikan" operation</strong> to update the internal timer so that the "3rd chest (整列箱)" on the same or an adjacent floor also gives the specified item.</li>
-<li><strong class="h2b9">B9F items</strong> search B9F; other items search B3F or B4F.</li>
+<!--@Chest_ItemFloors-->
 </ul>
 <strong class="h2btn">【3rd】</strong>
 <ul class=k10>
@@ -1844,27 +1506,20 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <details class="h1det">
 <summary>📖 よくある体感秒数の操作方法</summary>
 <table class="h1s">
-<tr class=hdr2><th>秒数</th><th>操作方法</th></tr>
-<tr><td>11</td><td>目標フロアに到達→<strong class="h2k">すぐに前のフロアに戻る</strong>→中断セーブ<br>ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で階段を降りて宝箱を開ける</td></tr>
-<tr><td>12</td><td></td></tr>
-<tr><td>13</td><td>目標フロアに到達→中断セーブ<br>ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で 1 往復する</td></tr>
-<tr><td>14</td><td></td></tr>
-<tr><td>15</td><td>目標フロアに到達→<strong class="h2k">すぐに前のフロアに戻る</strong>→中断セーブ<br>ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で 1.5 往復する</td></tr>
-<tr><td>17</td><td>目標フロアに到達→中断セーブ<br>ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で 2 往復する</td></tr>
-<tr><td>9+4N</td><td>【N が小数のとき】<br>目標フロアに到達→<strong class="h2k">すぐに前のフロアに戻る</strong>→中断セーブ<br>ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で N 往復する<br>【N が整数のとき】<br>目標フロアに到達→中断セーブ<br>ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で N 往復する</td></tr>
+<!--@ChestTiming_Table-->
 </table>
 </details>
 <h3 class=h1sec>本ツールのボタンの使い方</h3>
 <strong class="h2btn">【即一人旅】</strong>
 <ul class=k10>
 <li>同じフロアで、<strong class="h2m">「中断即開」</strong>または<strong class="h2m">「一人旅」</strong>により 2~3 個の指定アイテムを入手できる地図を探す。</li>
-<li><strong class="h2b9">B9F アイテム</strong>は B9F、それ以外のアイテムは B3F または B4F を探す。</li>
+<!--@Chest_ItemFloors-->
 <li><strong class="h2w">⚠️ 注意：</strong>このボタンは「宝箱モンスター」の検索には使えない。戦闘終了後にも内部タイマーが更新されるため、本来宝箱モンスターが出るはずだった次の宝箱から宝箱モンスターが出なくなる。</li>
 </ul>
 <strong class="h2btn">【体感】</strong>
 <ul class=k10>
 <li>まず「中断即開」または「一人旅」で指定アイテムを取得し、次に<strong class="h2m">「体感」操作</strong>で内部タイマーを更新して、同じフロアまたは隣のフロアの「3 つ目の宝箱 (整列箱)」からも指定アイテムが出るようにする。</li>
-<li><strong class="h2b9">B9F アイテム</strong>は B9F、それ以外のアイテムは B3F または B4F を探す。</li>
+<!--@Chest_ItemFloors-->
 </ul>
 <strong class="h2btn">【整列箱】</strong>
 <ul class=k10>
@@ -1942,22 +1597,6 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div class="h1box2 mt12">
 <p class=mb4><strong class=h2m>小工具：掉落歸屬速查</strong></p>
 <p class="dwnote">前提：4 名玩家、每人各帶 1 本盜賊秘傳書 → 書1～書4 全部生效</p>
-<div class=dwrow>
-<label class=dwf>地形<select id="dw_env_TW" onchange="dwUpd('TW')">
-<option value="1"></option><option value="2"></option><option value="3"></option><option value="4" selected></option><option value="5"></option></select></label>
-<label class=dwf>FloorMR<select id="dw_mr_TW" onchange="dwUpd('TW')">
-<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" selected>8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></label>
-<label class=dwf>主怪<select id="dw_mon_TW" onchange="dwChanged('TW')" class=dw-mon></select></label>
-</div>
-<div class=dwrow>
-<label class=dwf>跟班1<select id="dw_sup1_TW" onchange="dwChanged('TW')" class=dw-sup1></select></label>
-<label class=dwf>跟班2<select id="dw_sup2_TW" onchange="dwChanged('TW')" class=dw-sup2></select></label>
-</div>
-<div class=dwrow>
-<label class=dwf>Seed<input id="dw_seed_TW" maxlength="4" placeholder="7854" oninput="dwRenderDeb('TW')"></label>
-<label class=dwf>Pattern<select id="dw_pat_TW" onchange="dwChanged('TW')"></select></label>
-<label class=dwf>角色Lv<input type="number" id="dw_lv_TW" value="99" min="1" max="99" oninput="dwRenderDeb('TW')"></label>
-</div>
 <div id="dw_out_TW" class=dwout></div>
 <p class=k52>※ 判定 6 以後不在上表 Pattern 的搜尋範圍內</p>
 </div>
@@ -1982,9 +1621,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <h4 class=h1h4>③ 招式組合 (湊「戰」)</h4>
 <p class=k49>戰鬥起始 AT 步數：</p>
 <table class=h1t>
-<tr><td>先制狀態</td><td>敵怪 1 隻</td><td>敵怪 2-3 隻</td><td>敵怪 4-5 隻</td></tr>
-<tr><td>先制</td><td>第 38 步</td><td>第 39 步</td><td>第 40 步</td></tr>
-<tr><td>非先制</td><td>第 39 步</td><td>第 40 步</td><td>第 41 步</td></tr>
+<!--@BattleAT_Init-->
 </table>
 <p class=k49>「戰」＝戰鬥中 必須用招式消耗掉的 AT 步數：
 <br><code>「戰」＝符合掉寶 Pattern 的 AT 步數－(戰鬥起始 AT 步數＋29×魯拉次數) </code>
@@ -1997,9 +1634,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </ol>
 <p class=k49>先制與否 決定了 我方能出幾招 湊 AT：</p>
 <table class=h1t>
-<tr><td>先制狀態</td><td>效果</td><td>我方行動</td><td>我方最多出</td></tr>
-<tr><td>先制</td><td>第一回合 敵怪 未察覺<br>或被嚇得不敢動</td><td>2 回合</td><td>8 招</td></tr>
-<tr><td>非先制</td><td>第一回合 敵怪 已能行動</td><td>1 回合</td><td>4 招</td></tr>
+<!--@Preemptive_Table-->
 </table>
 <strong class=turn-note>進入第 2 回合時，系統會重新排列怪物的顯示順序並消耗 AT：</strong>
 <ul class=k11>
@@ -2021,31 +1656,13 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </div>
 <p class=k49>如果湊不夠 AT，在多人連線且每片 DQ9 卡帶都有 盜賊秘傳書 時，可以湊「戰-2／戰-4／戰-6」而不影響 掉寶個數／掉寶內容 <span class=c888>(原理: 把判定起始點往前移 2/4/6 步，犧牲掉落／前面幾個人的盜賊秘傳書判定，讓後面幾個人的盜賊秘傳書判定起作用，而使 AT 更容易被湊出) (本工具尚未支援此種搜尋)</span>：</p>
 <table class=h1t>
-<tr><td>Pattern</td><td>戰</td><td>戰-2</td><td>戰-4</td><td>戰-6</td></tr>
-<tr><td>具體湊多少 AT<br>(舉例)</td><td>17</td><td>15</td><td>13</td><td>11</td></tr>
-<tr><td>對應招式組合<br>(舉例)</td><td>マヒャデドス<br>(打1隻怪:17)</td><td>とうこん討ち⚔<br>(打1隻怪2下:15)</td><td>パワフルスロー<br>(打2隻怪各1下:13)</td><td>メラゾーマ<br>(打1隻怪:11)</td></tr>
-<tr><td>浪費頭幾個人<br>的盜賊書判定</td><td>0</td><td>0</td><td>1</td><td>2</td></tr>
+<!--@BattleAT_Examples-->
 </table>
 </div>
 </details>
 <h3 class="h1sec">如何用本工具搜尋「地圖法用地圖」及「戰鬥用招式組合」</h3>
 <table class="h1l">
-<tr class="hdr">
-<th class=w70>按鈕</th>
-<th >功能說明</th>
-</tr>
-<tr>
-<td class="bl">AT</td>
-<td class="cc">指定 <strong>⑤魯拉、⑥最大步數、⑦掉寶率</strong> 搜尋符合 <strong>⑧掉寶 Pattern</strong> 的地圖 Seed。搜尋結果會一併顯示 ③被「くちぶえ」呼叫的怪物 與 ④靈巧值，但不作為篩選條件。</td>
-</tr>
-<tr>
-<td class="tl">M</td>
-<td class="cc">搜尋 使用地圖法秘技後 <strong style=color:#FFC90E>必定能用「くちぶえ」呼叫出 ③指定怪物</strong> 的地圖 Seed。可選填 ④靈巧值上限、⑤魯拉、⑥最大步數、⑦掉寶率、⑧掉寶 Pattern 作為附加篩選條件。<br><strong>注</strong>：為減少相同 Seed 不同 Rank 的搜尋結果霸佔版面，本搜尋功能被設定為 不讓「掃描所有 Rank」方框生效，指定 BQ 時除外。</td>
-</tr>
-<tr>
-<td class="tl">DETAIL</td>
-<td class="cc">指定 <strong style=color:#FFAEC9>地圖 Seed、①地形、②FloorMR、④靈巧值上限、⑤魯拉、⑧掉寶 Pattern、⑥最大步數</strong>，<strong style=color:#99D9EA>Solver (Stats → 讓 隊伍 4 人的職業及數值 生效，Multi → 多人連線 解鎖多人使用 おうえん / 秘傳書招式)</strong>，<strong style=color:#B5E61D>敵組 (敵怪有幾組)、跟班怪物種類、盜賊秘傳書持有者 Lv</strong> 的情況下，算出 <strong style=color:#c018a0>戰鬥中 應該出甚麼招式組合 才能精準掉寶</strong>。<br>注：DETAIL 是一個 附加的小工具，與搜尋無關。將來作者會在 DETAIL 的界面中提供 DETAIL 專用的說明書 (現在還沒開始做)。</td>
-</tr>
+<!--@ATButtons_Table-->
 </table>
 <h4 class="h1h4" id=param-desc-TW>面板參數說明</h4>
 <ul class=k15>
@@ -2138,17 +1755,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <h4 class=h1h4>各代地圖法 掉種子</h4>
 <p class=k47>圖例：◎ 優良 ○ 可 △ 一般 × 差 - 不支援</p>
 <table class=h1t>
-<tr><th>種子名稱</th><th>1 (まさゆき)</th><th>1 (臼倉)</th><th>2 (新宿)</th><th>3 (敵減)</th><th>3.5 (扉)</th><th>4 (6A8F)</th></tr>
-<tr><th>ちからのたね</th><td>○</td><td>○</td><td>◎</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>まもりのたね</th><td>△</td><td>△</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>すばやさのたね</th><td>-</td><td>△</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>きようさのたね</th><td>○</td><td>○</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>まりょくのたね</th><td>×</td><td>×</td><td>-</td><td>◎</td><td>◎</td><td>◎</td></tr>
-<tr><th>しんこうのたね</th><td>○</td><td>△</td><td>-</td><td>△</td><td>◎</td><td>◎</td></tr>
-<tr><th>うつくしそう</th><td>-</td><td>△</td><td>-</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>命のきのみ</th><td>△</td><td>△</td><td>◎</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>ふしぎなきのみ</th><td>×</td><td>×</td><td>-</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>スキルのたね</th><td>-</td><td>-</td><td>-</td><td>○</td><td>○</td><td>-</td></tr>
+<!--@SeedMethods_Table-->
 </table>
 </div>
 </details>
@@ -2204,22 +1811,6 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div class="h1box2 mt12">
 <p class=mb4><strong class=h2m>Which check gives you the drop?</strong></p>
 <p class="dwnote">This example assumes four players, each carrying Thief’s Theory. All four books (B1–B4) are active.</p>
-<div class=dwrow>
-<label class=dwf>Type<select id="dw_env_EN" onchange="dwUpd('EN')">
-<option value="1"></option><option value="2"></option><option value="3"></option><option value="4" selected></option><option value="5"></option></select></label>
-<label class=dwf>FloorMR<select id="dw_mr_EN" onchange="dwUpd('EN')">
-<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" selected>8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></label>
-<label class=dwf>Main<select id="dw_mon_EN" onchange="dwChanged('EN')" class=dw-mon></select></label>
-</div>
-<div class=dwrow>
-<label class=dwf>Support 1<select id="dw_sup1_EN" onchange="dwChanged('EN')" class=dw-sup1></select></label>
-<label class=dwf>Support 2<select id="dw_sup2_EN" onchange="dwChanged('EN')" class=dw-sup2></select></label>
-</div>
-<div class=dwrow>
-<label class=dwf>Seed<input id="dw_seed_EN" maxlength="4" placeholder="7854" oninput="dwRenderDeb('EN')"></label>
-<label class=dwf>Pattern<select id="dw_pat_EN" onchange="dwChanged('EN')"></select></label>
-<label class=dwf>Character Lv<input type="number" id="dw_lv_EN" value="99" min="1" max="99" oninput="dwRenderDeb('EN')"></label>
-</div>
 <div id="dw_out_EN" class="dwout break-word"></div>
 <p class=k52>※ The patterns in the table above cover only the first five checks.</p>
 </div>
@@ -2257,9 +1848,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </ol>
 <p class=k49>A preemptive strike gives you more moves to reach the target.</p>
 <table class=h1t>
-<tr><td>Preemptive?</td><td>Effect</td><td>Your turns</td><td>Max moves</td></tr>
-<tr><td>Yes</td><td>On the first turn, enemies either fail to notice you<br>or are too stunned to move</td><td>2 turns</td><td>8 moves</td></tr>
-<tr><td>No</td><td>Enemies can act on the first turn</td><td>1 turn</td><td>4 moves</td></tr>
+<!--@Preemptive_Table-->
 </table>
 <p class=k49>AT cost of each move</p>
 <table class="h1w">
@@ -2281,31 +1870,13 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </div>
 <p class=k49>If you can’t reach the exact AT total in multiplayer and every player has Thief’s Theory, you can aim for Bat. − 2, Bat. − 4 or Bat. − 6 without changing which items you get or how many you receive. <span class=c888>Starting the checks 2, 4 or 6 steps earlier lets later players’ auto-steal checks take the place of the drop check and, in some cases, earlier players’ checks. This gives you more ways to match the AT total. The tool does not yet search for these alternatives.</span></p>
 <table class=h1t>
-<tr><td>Pattern</td><td>Bat.</td><td>Bat.-2</td><td>Bat.-4</td><td>Bat.-6</td></tr>
-<tr><td>AT to match<br>(example)</td><td>17</td><td>15</td><td>13</td><td>11</td></tr>
-<tr><td>Move combination<br>(example)</td><td>Kacrackle<br>(1 enemy, 17 AT)</td><td>Clap Trap⚔<br>(1 enemy, 2 hits, 15 AT)</td><td>Power Throw<br>(2 enemies, 1 hit each, 13 AT)</td><td>Kafrizz<br>(1 enemy, 11 AT)</td></tr>
-<tr><td>Earlier players’ auto-steal<br>checks given up</td><td>0</td><td>0</td><td>1</td><td>2</td></tr>
+<!--@BattleAT_Examples-->
 </table>
 </div>
 </details>
 <h3 class="h1sec">Searching for Map Method maps and battle moves</h3>
 <table class="h1l">
-<tr class="hdr">
-<th class=w70>Button</th>
-<th>Description</th>
-</tr>
-<tr>
-<td class="bl">AT</td>
-<td class="cc">Set <strong>⑤ Zoom, ⑥ Max Steps and ⑦ Drop Rate</strong> to find map Seeds that match <strong>⑧ Drop Pattern</strong>. Results also show ③ the monster summoned by Whistle and ④ Deftness. These two values do not filter the results.</td>
-</tr>
-<tr>
-<td class="tl">M</td>
-<td class="cc">Find map Seeds that <strong style=color:#FFC90E>guarantee Whistle will summon the monster selected in ③</strong> when you use the Map Method. You can also filter by ④ maximum Deftness, ⑤ Zoom, ⑥ Max Steps, ⑦ Drop Rate and ⑧ Drop Pattern.<br><strong>Note</strong>　To avoid listing the same Seed at many different Ranks, M ignores “Search all Ranks” unless you specify a BQ.</td>
-</tr>
-<tr>
-<td class="tl">DETAIL</td>
-<td class="cc">Enter <strong style=color:#FFAEC9>the map Seed, ① Type, ② FloorMR, ④ maximum Deftness, ⑤ Zoom, ⑧ Drop Pattern and ⑥ Max Steps</strong>. In the <strong style=color:#99D9EA>Solver settings, Stats applies the vocations and stats of all four party members, and Multi lets multiple players use Egg On and scroll skills</strong>. Specify <strong style=color:#B5E61D>the number of enemy groups, the support monsters and the level of the Thief’s Theory holders</strong>. DETAIL then calculates <strong style=color:#c018a0>which moves to use in battle to get the exact drops you want</strong>.<br>DETAIL is a separate calculator. A guide for the DETAIL screen is planned, but work on it has yet to start.</td>
-</tr>
+<!--@ATButtons_Table-->
 </table>
 <h4 class="h1h4" id=param-desc-EN>Search settings</h4>
 <ul class=k15>
@@ -2398,17 +1969,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <h4 class=h1h4>Seed drops by generation</h4>
 <p class=k47>◎ Excellent　○ Good　△ Average　× Poor　- Unsupported</p>
 <table class="h1t break-word">
-<tr><th>Seed</th><th>1 (まさゆき)</th><th>1 (臼倉)</th><th>2 (新宿)</th><th>3 (Reduced)</th><th>3.5 (Door)</th><th>4 (6A8F)</th></tr>
-<tr><th>Seed of strength</th><td>○</td><td>○</td><td>◎</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>Seed of defence</th><td>△</td><td>△</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>Seed of agility</th><td>-</td><td>△</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>Seed of deftness</th><td>○</td><td>○</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>Seed of sorcery</th><td>×</td><td>×</td><td>-</td><td>◎</td><td>◎</td><td>◎</td></tr>
-<tr><th>Seed of therapeusis</th><td>○</td><td>△</td><td>-</td><td>△</td><td>◎</td><td>◎</td></tr>
-<tr><th>Pretty betsy</th><td>-</td><td>△</td><td>-</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>Seed of life</th><td>△</td><td>△</td><td>◎</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>Seed of magic</th><td>×</td><td>×</td><td>-</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>Seed of skill</th><td>-</td><td>-</td><td>-</td><td>○</td><td>○</td><td>-</td></tr>
+<!--@SeedMethods_Table-->
 </table>
 </div>
 </details>
@@ -2464,22 +2025,6 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div class="h1box2 mt12">
 <p class=mb4><strong class=h2m>どの判定でアイテムが手に入るかを調べる</strong></p>
 <p class="dwnote">4 人全員が盗賊の秘伝書を 1 冊ずつ持ち、盗 1～盗 4 が全て有効な場合を想定。</p>
-<div class=dwrow>
-<label class=dwf>地形<select id="dw_env_JP" onchange="dwUpd('JP')">
-<option value="1"></option><option value="2"></option><option value="3"></option><option value="4" selected></option><option value="5"></option></select></label>
-<label class=dwf>FloorMR<select id="dw_mr_JP" onchange="dwUpd('JP')">
-<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" selected>8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></label>
-<label class=dwf>メイン<select id="dw_mon_JP" onchange="dwChanged('JP')" class=dw-mon></select></label>
-</div>
-<div class=dwrow>
-<label class=dwf>お供1<select id="dw_sup1_JP" onchange="dwChanged('JP')" class=dw-sup1></select></label>
-<label class=dwf>お供2<select id="dw_sup2_JP" onchange="dwChanged('JP')" class=dw-sup2></select></label>
-</div>
-<div class=dwrow>
-<label class=dwf>Seed<input id="dw_seed_JP" maxlength="4" placeholder="7854" oninput="dwRenderDeb('JP')"></label>
-<label class=dwf>パターン<select id="dw_pat_JP" onchange="dwChanged('JP')"></select></label>
-<label class=dwf>キャラ Lv<input type="number" id="dw_lv_JP" value="99" min="1" max="99" oninput="dwRenderDeb('JP')"></label>
-</div>
 <div id="dw_out_JP" class=dwout></div>
 <p class=k52>※ 6 回目以降の判定は、上の表のパターン検索の対象外。</p>
 </div>
@@ -2517,9 +2062,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </ol>
 <p class=k49>先制できるかどうかで、「戦」に合わせるために使える技の数が変わる。</p>
 <table class=h1t>
-<tr><td>先制</td><td>効果</td><td>味方の行動</td><td>使える技の数</td></tr>
-<tr><td>できる</td><td>最初のターンは敵がこちらに気づかないか、<br>おどろいて動けない</td><td>2 ターン</td><td>最大 8 つ</td></tr>
-<tr><td>できない</td><td>最初のターンから敵が行動できる</td><td>1 ターン</td><td>最大 4 つ</td></tr>
+<!--@Preemptive_Table-->
 </table>
 <p class=k49>技ごとの AT 消費量</p>
 <table class="h1w">
@@ -2541,31 +2084,13 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </div>
 <p class=k49>マルチプレイで全員のソフトに盗賊の秘伝書があれば、AT がぴったり合わないときに「戦−2」「戦−4」「戦−6」に合わせても、手に入るアイテムの種類や個数は変わらない。<span class=c888>判定の開始位置を 2、4、6 ステップ手前にずらし、ドロップ判定や先のプレイヤーの秘伝書判定を見送って、後のプレイヤーの秘伝書判定に当てる。これで AT を合わせやすくなる。本ツールはまだこの検索に対応していない。</span></p>
 <table class=h1t>
-<tr><td>パターン</td><td>戦</td><td>戦-2</td><td>戦-4</td><td>戦-6</td></tr>
-<tr><td>合わせる AT<br>(例)</td><td>17</td><td>15</td><td>13</td><td>11</td></tr>
-<tr><td>技の組み合わせ<br>（例）</td><td>マヒャデドス<br>（1 匹に 17）</td><td>とうこん討ち⚔<br>（1 匹に 2 回で 15）</td><td>パワフルスロー<br>（2 匹に 1 回ずつで 13）</td><td>メラゾーマ<br>（1 匹に 11）</td></tr>
-<tr><td>最初の何人分の<br>秘伝書判定を見送るか</td><td>0</td><td>0</td><td>1</td><td>2</td></tr>
+<!--@BattleAT_Examples-->
 </table>
 </div>
 </details>
 <h3 class="h1sec">地図法用の地図と戦闘で使う技の組み合わせを探す</h3>
 <table class="h1l">
-<tr class="hdr">
-<th class=w70>ボタン</th>
-<th>機能</th>
-</tr>
-<tr>
-<td class="bl">AT</td>
-<td class="cc"><strong>⑤ルーラ、⑥最大ステップ数、⑦ドロップ率</strong>を指定し、<strong>⑧ドロップパターン</strong>に合う地図の Seed を検索する。③「くちぶえ」で呼び出すモンスターと ④きようさも結果に表示されるが、絞り込みには使わない。</td>
-</tr>
-<tr>
-<td class="tl">M</td>
-<td class="cc">地図法を使うと<strong style=color:#FFC90E>③で指定したモンスターを「くちぶえ」で必ず呼び出せる</strong>地図の Seed を検索する。④きようさの上限、⑤ルーラ、⑥最大ステップ数、⑦ドロップ率、⑧ドロップパターンでさらに絞り込める。<br><strong>注</strong>　同じ Seed で Rank だけが違う結果が並ぶのを防ぐため、Base 値（BQ）を指定した場合を除き、「全てのRankを検索」のチェックは無効になる。</td>
-</tr>
-<tr>
-<td class="tl">DETAIL</td>
-<td class="cc"><strong style=color:#FFAEC9>地図の Seed、①地形、②FloorMR、④きようさの上限、⑤ルーラ、⑧ドロップパターン、⑥最大ステップ数</strong>を指定する。<strong style=color:#99D9EA>Solver で Stats をオンにすると 4 人の職業とステータスが反映され、Multi をオンにするとマルチプレイで複数人が「おうえん」や秘伝書の技を使える</strong>。さらに<strong style=color:#B5E61D>敵のグループ数、お供の種類、盗賊の秘伝書を持つキャラクターの Lv</strong> を指定すると、<strong style=color:#c018a0>狙ったアイテムを落とさせるために、戦闘でどの技をどう組み合わせればよいか</strong>が分かる。<br>DETAIL は検索とは独立した補助ツール。専用の説明書は今後 DETAIL の画面内に用意する予定で、まだ作成には着手していない。</td>
-</tr>
+<!--@ATButtons_Table-->
 </table>
 <h4 class="h1h4" id=param-desc-JP>パネルの項目</h4>
 <ul class=k15>
@@ -2658,17 +2183,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <h4 class=h1h4>世代別 種のドロップ対応表</h4>
 <p class=k47>◎ とても良い　○ 良い　△ 普通　× 悪い　- 非対応</p>
 <table class=h1t>
-<tr><th>種</th><th>1 (まさゆき)</th><th>1 (臼倉)</th><th>2 (新宿)</th><th>3 (敵減)</th><th>3.5 (扉)</th><th>4 (6A8F)</th></tr>
-<tr><th>ちからのたね</th><td>○</td><td>○</td><td>◎</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>まもりのたね</th><td>△</td><td>△</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>すばやさのたね</th><td>-</td><td>△</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>きようさのたね</th><td>○</td><td>○</td><td>○</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>まりょくのたね</th><td>×</td><td>×</td><td>-</td><td>◎</td><td>◎</td><td>◎</td></tr>
-<tr><th>しんこうのたね</th><td>○</td><td>△</td><td>-</td><td>△</td><td>◎</td><td>◎</td></tr>
-<tr><th>うつくしそう</th><td>-</td><td>△</td><td>-</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>命のきのみ</th><td>△</td><td>△</td><td>◎</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>ふしぎなきのみ</th><td>×</td><td>×</td><td>-</td><td>-</td><td>◎</td><td>◎</td></tr>
-<tr><th>スキルのたね</th><td>-</td><td>-</td><td>-</td><td>○</td><td>○</td><td>-</td></tr>
+<!--@SeedMethods_Table-->
 </table>
 </div>
 </details>
@@ -2703,7 +2218,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div><label for="cond_lv">Lv</label><input type="number" id="cond_lv" min="1" max="99" placeholder="99"></div>
 <div><label for="cond_location" data-i18n="G06"></label><input type="text" id="cond_location" data-hex maxlength="2" placeholder="96" onchange="validateHex('cond_location',0x01,0x96,0,A09)" style="text-transform:uppercase;"></div>
 </div>
-<div><label for="cond_bq_count" data-i18n="GBQ"></label><select id="cond_bq_count" style="width:40px;flex-shrink:0;padding:0 1px;display:inline-block;vertical-align:top;margin-right:3px;" onchange="var b=document.getElementById('cond_bq');if(this.value){b.value='';b.disabled=true;b.style.opacity='0.4';}else{b.disabled=false;b.style.opacity='1';}"><option value="">---</option><option value="0">0</option><option value="0p">0'</option><option value="1">1</option><option value="1p">1'</option><option value="D">D</option><option value="Dp">D'</option></select><input type="number" id="cond_bq" min="2" max="248" placeholder="248" style="display:inline-block;vertical-align:top;width:calc(100% - 46px);"></div>
+<div><label for="cond_bq_count" data-i18n="GBQ"></label><select id="cond_bq_count" style="width:40px;padding:0 1px;display:inline-block;vertical-align:top;margin-right:3px;" onchange="var b=document.getElementById('cond_bq');if(this.value){b.value='';b.disabled=true;b.style.opacity='0.4';}else{b.disabled=false;b.style.opacity='1';}"><option value="">---</option><option value="0">0</option><option value="0p">0'</option><option value="1">1</option><option value="1p">1'</option><option value="D">D</option><option value="Dp">D'</option></select><input type="number" id="cond_bq" min="2" max="248" placeholder="248" style="display:inline-block;vertical-align:top;width:calc(100% - 46px);"></div>
 <div><label for="cond_env" data-i18n="C02"></label><select id="cond_env"><option value="">------</option></select></div>
 <div class="us-pair gap6">
 <div><label for="cond_monster" data-i18n="C03"></label><input type="number" id="cond_monster" min="1" max="9" placeholder="9"></div>
@@ -2835,12 +2350,12 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div class="search-group" style="background:#001a1a;border-color:#055;padding:8px;">
 <div class="search-input-row at-row gap2">
 <select id="at_env" onchange="atUpd()" style="max-width:55px;">
-<option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5" selected></option></select>
+</select>
 <select id="at_mr" onchange="atUpd()" style="max-width:45px;">
-<option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+</select>
 <select id="at_mon" style="max-width:240px;"></select>
 <span data-i18n="G18"></span>
-<input type="number" id="at_deft" oninput="debouncedUpdateBattleAT()" min="0" max="999" placeholder="">
+<input type="number" id="at_deft" oninput="debouncedUpdateBattleAT()" min="0" max="999">
 <span data-i18n="G19"></span>
 <input type="checkbox" id="at_sortPOP">
 <input type="number" id="at_n_input" oninput="debouncedUpdateBattleAT()" min="0" value="0">
@@ -2860,12 +2375,11 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 </div>
 </div>
 <div id="searchResults" style="margin-top:10px;padding:12px;background:#0a0a15;border:1px solid #4a4a8a;border-radius:6px;min-height:100px;">
-<div style="color:#666;font-size:13px;text-align:center;margin-top:12px;"></div>
 </div></div>
 <div id="result">
 <div id="map_summary"></div>
 <div class="info-bar map-summary gap6">
-<span id="map_box_label" style="color:#88b;font-weight:bold;white-space:nowrap;"></span>
+<span id="map_box_label" style="font-weight:bold;white-space:nowrap;"></span>
 <div id="map_box_counts" class=gap4></div>
 <span id="map_box_total" style="white-space:nowrap;padding-left:8px;border-left:2px solid #4a4a8a;color:#8cc8ff;font-weight:bold;"></span>
 <div id="controls_target_area">
@@ -2921,38 +2435,24 @@ Dragon Quest IX Copyright 2009, 2010 ARMOR PROJECT/BIRD STUDIO/LEVEL-5/SQUARE EN
 <td>${T('Locale','中間名','地図名3')}</td>
 <td>Lv</td>
 </tr></script>
-<script type="text/html" id="Prefix_Name"><tr class="hdr">
-<th>${T('No.','編號','No')}</th>
+<script type="text/html" id="Name_Header"><tr class="hdr">
+${`<th>${T('No.','編號','No')}</th>
 <th>${T('English','英文','英語')}</th>
 <th>${T('Japanese','日文','日本語')}</th>
-<th>${T('No.','編號','No')}</th>
-<th>${T('English','英文','英語')}</th>
-<th>${T('Japanese','日文','日本語')}</th>
-</tr>
-<tr><td>1</td><td>Clay</td><td>はかなき</td><td>9</td><td>Steel</td><td>放たれし</td></tr>
-<tr><td>2</td><td>Rock</td><td>ちいさな</td><td>10</td><td>Silver</td><td>けだかき</td></tr>
-<tr><td>3</td><td>Granite</td><td>うす暗き</td><td>11</td><td>Gold</td><td>わななく</td></tr>
-<tr><td>4</td><td>Basalt</td><td>ゆらめく</td><td>12</td><td>Platinum</td><td>残された</td></tr>
-<tr><td>5</td><td>Graphite</td><td>ざわめく</td><td>13</td><td>Ruby</td><td>見えざる</td></tr>
-<tr><td>6</td><td>Iron</td><td>ねむれる</td><td>14</td><td>Emerald</td><td>あらぶる</td></tr>
-<tr><td>7</td><td>Copper</td><td>怒れる</td><td>15</td><td>Sapphire</td><td>とどろく</td></tr>
-<tr><td>8</td><td>Bronze</td><td>呪われし</td><td>16</td><td>Diamond</td><td>大いなる</td></tr></script>
-<script type="text/html" id="Suffix_Name"><tr class="hdr">
-<th>${T('No.','編號','No')}</th>
-<th>${T('English','英文','英語')}</th>
-<th>${T('Japanese','日文','日本語')}</th>
-<th>${T('No.','編號','No')}</th>
-<th>${T('English','英文','英語')}</th>
-<th>${T('Japanese','日文','日本語')}</th>
-</tr>
-<tr><td>1</td><td>Joy</td><td>花</td><td>9</td><td>Fear</td><td>運命</td></tr>
-<tr><td>2</td><td>Bliss</td><td>岩</td><td>10</td><td>Dread</td><td>魂</td></tr>
-<tr><td>3</td><td>Glee</td><td>風</td><td>11</td><td>Hurt</td><td>闇</td></tr>
-<tr><td>4</td><td>Doubt</td><td>空</td><td>12</td><td>Gloom</td><td>光</td></tr>
-<tr><td>5</td><td>Woe</td><td>獣</td><td>13</td><td>Doom</td><td>魔神</td></tr>
-<tr><td>6</td><td>Dolour</td><td>夢</td><td>14</td><td>Evil</td><td>星々</td></tr>
-<tr><td>7</td><td>Regret</td><td>影</td><td>15</td><td>Ruin</td><td>悪霊</td></tr>
-<tr><td>8</td><td>Bane</td><td>大地</td><td>16</td><td>Death</td><td>神々</td></tr></script>
+`.repeat(2)}</tr></script>
+<script type="text/html" id="Prefix_Name"></script>
+<script type="text/html" id="Suffix_Name"></script>
+<script>
+{
+for(const[id,names]of[['Prefix_Name',PREFIX_NAMES],['Suffix_Name',SUFFIX_NAMES]]){
+const rows=Array.from({length:8},(_,i)=>`<tr>${[i+1,i+9].map(n=>{
+const[en,jp]=names[n];
+return`<td>${n}</td><td>${en}</td><td>${jp}</td>`;
+}).join('')}</tr>`);
+byId(id).text=byId('Name_Header').text+rows.join('\n');
+}
+}
+</script>
 <script type="text/html" id="Locale_Name"><tr class="hdr">
 <th>${T('No.','編號','No')}</th>
 <th>${T('English','英文','英語')}</th>
@@ -2960,30 +2460,16 @@ Dragon Quest IX Copyright 2009, 2010 ARMOR PROJECT/BIRD STUDIO/LEVEL-5/SQUARE EN
 <th class="w">X</th>
 <th>${T('Appears in terrain','出現於地形','出現する地形')}</th>
 </tr>
-<tr><td>1</td><td>Cave</td><td>洞くつ</td><td>1</td><td>${T('Caves,Ice,Water,Fire','洞窟・冰・水・火山','洞窟・氷・水・火山')}</td></tr>
-<tr><td>2</td><td>Tunnel</td><td>地下道</td><td>1</td><td>${T('Ruins','遺跡')}</td></tr>
-<tr><td>3</td><td>Mine</td><td>坑道</td><td>2</td><td>${T('Caves,Ruins,Fire','洞窟・遺跡・火山')}</td></tr>
-<tr><td>4</td><td>Crevasse</td><td>雪道</td><td>2</td><td>${T('Ice','冰','氷')}</td></tr>
-<tr><td>5</td><td>Marsh</td><td>沼地</td><td>2</td><td>${T('Water','水')}</td></tr>
-<tr><td>6</td><td>Lair</td><td>アジト</td><td>3</td><td>${T('Caves,Ruins','洞窟・遺跡')}</td></tr>
-<tr><td>7</td><td>Icepit</td><td>氷穴</td><td>3</td><td>${T('Ice','冰','氷')}</td></tr>
-<tr><td>8</td><td>Lake</td><td>地底湖</td><td>3</td><td>${T('Water','水')}</td></tr>
-<tr><td>9</td><td>Crater</td><td>火口</td><td>3</td><td>${T('Fire','火山')}</td></tr>
-<tr><td>10</td><td>Path</td><td>道</td><td>4</td><td>${T('Caves,Ruins','洞窟・遺跡')}</td></tr>
-<tr><td>11</td><td>Snowhall</td><td>雪原</td><td>4</td><td>${T('Ice','冰','氷')}</td></tr>
-<tr><td>12</td><td>Moor</td><td>湿原</td><td>4</td><td>${T('Water','水')}</td></tr>
-<tr><td>13</td><td>Dungeon</td><td>牢ごく</td><td>4</td><td>${T('Fire','火山')}</td></tr>
-<tr><td>14</td><td>Crypt</td><td>墓場</td><td>5</td><td>${T('Caves,Ruins,Ice,Water,Fire','洞窟・遺跡・冰・水・火山','洞窟・遺跡・氷・水・火山')}</td></tr>
-<tr><td>15</td><td>Nest</td><td>巣</td><td>6</td><td>${T('Caves,Fire','洞窟・火山')}</td></tr>
-<tr><td>16</td><td>Ruins</td><td>遺跡</td><td>6</td><td>${T('Ruins','遺跡')}</td></tr>
-<tr><td>17</td><td>Tundra</td><td>凍土</td><td>6</td><td>${T('Ice','冰','氷')}</td></tr>
-<tr><td>18</td><td>Waterway</td><td>水脈</td><td>6</td><td>${T('Water','水')}</td></tr>
-<tr><td>19</td><td>World</td><td>世界</td><td>7</td><td>${T('Caves,Ruins,Ice,Water,Fire','洞窟・遺跡・冰・水・火山','洞窟・遺跡・氷・水・火山')}</td></tr>
-<tr><td>20</td><td>Abyss</td><td>奈落</td><td>8</td><td>${T('Caves','洞窟')}</td></tr>
-<tr><td>21</td><td>Maze</td><td>迷宮</td><td>8</td><td>${T('Ruins','遺跡')}</td></tr>
-<tr><td>22</td><td>Glacier</td><td>氷河</td><td>8</td><td>${T('Ice','冰','氷')}</td></tr>
-<tr><td>23</td><td>Chasm</td><td>眠る地</td><td>8</td><td>${T('Water','水')}</td></tr>
-<tr><td>24</td><td>Void</td><td>じごく</td><td>8</td><td>${T('Fire','火山')}</td></tr></script>
+${[
+  [1,'1345'],[1,'2'],[2,'125'],[2,'3'],[2,'4'],
+  [3,'12'],[3,'3'],[3,'4'],[3,'5'],[4,'12'],[4,'3'],[4,'4'],[4,'5'],
+  [5,'12345'],[6,'15'],[6,'2'],[6,'3'],[6,'4'],
+  [7,'12345'],[8,'1'],[8,'2'],[8,'3'],[8,'4'],[8,'5']
+].map(([group,terrain],i)=>{
+  const [en,jp]=LOCALE_NAMES[i+1];
+  const env=Array.from(terrain,k=>ENV_OPTS[k-1]).join(T(',','・'));
+  return `<tr><td>${i+1}</td><td>${en}</td><td>${jp}</td><td>${group}</td><td>${env}</td></tr>`;
+}).join('\n')}</script>
 <script type="text/html" id="Loc_Table"><tr class="hdr">
 <th>${T('FQ Range','FQ 範圍','Final 値')}</th>
 <th>${T('Location Range','位置的候補 (16進位)','場所候補 (16進数)')}</th>
@@ -3160,85 +2646,15 @@ ${`01|◯|4.81s (${T('3rd','第3名','3位')})|ウォルロ地方|Angel Falls|5
 <th>${T('FQ (Hex)','FQ (16進位)','Final 値 (16進数)')}</th>
 <th>${T('FQ (Decimal)','FQ (10進位)','Final 値 (10進数)')}</th>
 </tr>
-<tr><td class="w">02</td><td class="loc">02 ~ 37</td><td class="g">2 ~ 55</td></tr>
-<tr><td class="w">38</td><td class="loc">38 ~ 3C</td><td class="g">56 ~ 60</td></tr>
-<tr><td class="w">3D</td><td class="loc">3D ~ 4B</td><td class="g">61 ~ 75</td></tr>
-<tr><td class="w">4C</td><td class="loc">4C ~ 50</td><td class="g">76 ~ 80</td></tr>
-<tr><td class="w">51</td><td class="loc">51 ~ 64</td><td class="g">81 ~ 100</td></tr>
-<tr><td class="w">65</td><td class="loc">65 ~ 78</td><td class="g">101 ~ 120</td></tr>
-<tr><td class="w">79</td><td class="loc">79 ~ 8C</td><td class="g">121 ~ 140</td></tr>
-<tr><td class="w">8D</td><td class="loc">8D ~ A0</td><td class="g">141 ~ 160</td></tr>
-<tr><td class="w">A1</td><td class="loc">A1 ~ B4</td><td class="g">161 ~ 180</td></tr>
-<tr><td class="w">B5</td><td class="loc">B5 ~ C8</td><td class="g">181 ~ 200</td></tr>
-<tr><td class="w">C9</td><td class="loc">C9 ~ DC</td><td class="g">201 ~ 220</td></tr>
-<tr><td class="w">DD</td><td class="loc">DD ~ F8</td><td class="g">221 ~ 248</td></tr></script>
+${MAP_RANK.map(rank=>{
+  const key=hex2(rank),{fqMin,fqMax}=RANKS[key];
+  return `<tr><td class="w">${key}</td><td class="loc">${hex2(fqMin)} ~ ${hex2(fqMax)}</td><td class="g">${fqMin} ~ ${fqMax}</td></tr>`;
+}).join('\n')}</script>
 <script type="text/html" id="SMRBoss_Table"><tr class=hdr2>
 <th>Rank</th>
 <th>${T('SMR','B1F 怪物等級','B1F 敵ランク')}</th>
 <th>${T('Depth','樓層深度','深さ')}</th>
 <th>${T('Boss','BOSS')}</th>
-</tr>
-<tr>
-<td class="rk">02</td>
-<td class="w">X (1~3)</td>
-<td class="loc">2 ~ 4</td>
-<td rowspan="2" class="p">馬, 爪, 髭</td>
-</tr>
-<tr>
-<td class="rk">38</td>
-<td rowspan="2" class="w">X+1 (2~4)</td>
-<td rowspan="2" class="loc">4 ~ 6</td>
-</tr>
-<tr>
-<td class="rk">3D</td>
-<td rowspan="2" class="p">爪, 髭, 機, 教</td>
-</tr>
-<tr>
-<td class="rk">4C</td>
-<td rowspan="2" class="w">X+2 (3~5)</td>
-<td rowspan="2" class="loc">6 ~ 10</td>
-</tr>
-<tr>
-<td class="rk">51</td>
-<td class="p">髭, 機, 教, 血, 巨</td>
-</tr>
-<tr>
-<td class="rk">65</td>
-<td rowspan="2" class="w">X+3 (4~6)</td>
-<td class="loc">8 ~ 12</td>
-<td class="p">機, 教, 血, 巨</td>
-</tr>
-<tr>
-<td class="rk">79</td>
-<td class="loc">10 ~ 14</td>
-<td class="p">教, 血, 巨, 猪, 鳥</td>
-</tr>
-<tr>
-<td class="rk">8D</td>
-<td rowspan="2" class="w">X+4 (5~7)</td>
-<td rowspan="2" class="loc">10 ~ 16</td>
-<td class="p">血, 巨, 猪, 鳥</td>
-</tr>
-<tr>
-<td class="rk">A1</td>
-<td class="p">巨, 猪, 鳥, 猫</td>
-</tr>
-<tr>
-<td class="rk">B5</td>
-<td class="w">Y (6~9)</td>
-<td class="loc">11 ~ 16</td>
-<td class="p">猪, 鳥, 猫, 滅, 竜</td>
-</tr>
-<tr>
-<td class="rk">C9</td>
-<td class="w">8 (Y${T(' is even','為偶數','が偶数')})<br>9 (Y${T(' is odd','為奇數','が奇数')})</td>
-<td class="loc">12 ~ 16</td>
-<td rowspan="2" class="p">${T('All 12 types','全12種')}</td>
-</tr>
-<tr>
-<td class="rk">DD</td>
-<td class="w">9</td>
-<td class="loc">14 ~ 16</td>
 </tr></script>
 <script type="text/html" id="Boss_Name"><tr class="hdr">
 <th>No.</th>
@@ -3246,19 +2662,7 @@ ${`01|◯|4.81s (${T('3rd','第3名','3位')})|ウォルロ地方|Angel Falls|5
 <th>${T('English','英文全名','英語名')}</th>
 <th>${T('Japanese','日文全名','日本語名')}</th>
 
-</tr>
-<tr><td>1</td><td>馬</td><td>Equinox</td><td>黒竜丸</td></tr>
-<tr><td>2</td><td>爪</td><td>Nemean</td><td>ハヌマーン</td></tr>
-<tr><td>3</td><td>髭</td><td>Shogum</td><td>スライムジェネラル</td></tr>
-<tr><td>4</td><td>機</td><td>Trauminator</td><td>Sキラーマシン</td></tr>
-<tr><td>5</td><td>教</td><td>Elusid</td><td>イデアラゴン</td></tr>
-<tr><td>6</td><td>血</td><td>Sir Sanguinus</td><td>ブラッドナイト</td></tr>
-<tr><td>7</td><td>巨</td><td>Atlas</td><td>アトラス</td></tr>
-<tr><td>8</td><td>猪</td><td>Hammibal</td><td>怪力軍曹イボイノス</td></tr>
-<tr><td>9</td><td>鳥</td><td>Fowleye</td><td>邪眼皇帝アウルート</td></tr>
-<tr><td>10</td><td>猫</td><td>Excalipurr</td><td>魔剣神レパルド</td></tr>
-<tr><td>11</td><td>滅</td><td>Tyrannosaurus Wrecks</td><td>破壊神フォロボス</td></tr>
-<tr><td>12</td><td>竜</td><td>Greygnarl</td><td>グレイナル</td></tr></script>
+</tr></script>
 <script type="text/html" id="ElistOfs_Table"><tr class=hdr2>
 <th class=w90>ElistOfs</th>
 <th class=w40>${T('MonC','怪數','モン数')}</th>
@@ -3321,16 +2725,54 @@ ${`01|◯|4.81s (${T('3rd','第3名','3位')})|ウォルロ地方|Angel Falls|5
 <th>${T('Min Floor','最小樓層數','最小階層数')}</th>
 <th>${T('Max Floor','最大樓層數','最大階層数')}</th>
 <th>${T('Range','變動範圍','変動範囲')}</th>
-</tr>
-<tr><td>02</td><td>2</td><td>4</td><td>3</td></tr>
-<tr><td>38~3D</td><td>4</td><td>6</td><td>3</td></tr>
-<tr><td>4C~51</td><td>6</td><td>10</td><td>5</td></tr>
-<tr><td>65</td><td>8</td><td>12</td><td>5</td></tr>
-<tr><td>79</td><td>10</td><td>14</td><td>5</td></tr>
-<tr><td>8D~A1</td><td>10</td><td>16</td><td>7</td></tr>
-<tr><td>B5</td><td>11</td><td>16</td><td>6</td></tr>
-<tr><td>C9</td><td>12</td><td>16</td><td>5</td></tr>
-<tr><td>DD</td><td>14</td><td>16</td><td>3</td></tr></script>
+</tr></script>
+<script>
+{
+const params=[
+[3,1,3,2,275,0],[3,2,3,4,275,0],[3,2,3,4,300,100],
+[3,3,5,6,300,100],[3,3,5,6,280,200],[3,4,5,8,205,275],
+[3,4,5,10,170,350],[3,5,7,10,120,400],[3,5,7,10,90,450],
+[4,6,6,11,80,480],[2,8,5,12,560,0],[1,9,3,14,560,0]
+];
+const bossEnds=[99,199,274,349,399,449,479,499,519,539,549,559];
+byId('Boss_Name').text+=bossEnds.map((end,i)=>{
+const[en,abbr,jp]=BOSS_NAMES[i+1];
+return`<tr><td>${i+1}</td><td>${abbr}</td><td>${en}</td><td>${jp}</td></tr>`;
+}).join('\n');
+const ranks=MAP_RANK.map(n=>hex2(n)),depths=[];
+const summary=params.map(([size,min,range,floor,count,start],i)=>{
+const max=floor+range-1,last=depths[depths.length-1];
+if(last&&last.floor===floor&&last.max===max)last.end=ranks[i];
+else depths.push({first:ranks[i],floor,max,range});
+let smr=(min>1?`X+${min-1}`:'X')+` (${min}~${min+size-1})`;
+if(size===4)smr=`Y (${min}~${min+size-1})`;
+if(size===2)smr="8 (Y${T(' is even','為偶數','が偶数')})<br>9 (Y${T(' is odd','為奇數','が奇数')})";
+if(size===1)smr=min;
+const bosses=[];
+bossEnds.forEach((end,n)=>{
+if(end>=start&&end<start+count)bosses.push(BOSS_NAMES[n+1][1]);
+});
+const label=bosses.length===bossEnds.length?"${T('All 12 types','全12種')}":bosses.join(', ');
+return[smr,`${floor} ~ ${max}`,label];
+});
+byId('Multibug_Table').text+=depths.map(({first,end,floor,max,range})=>
+`<tr><td>${end?first+'~'+end:first}</td><td>${floor}</td><td>${max}</td><td>${range}</td></tr>`
+).join('\n');
+for(const[id,rows,cls]of[['SMRBoss_Table',summary,['rk','w','loc','p']]]){
+byId(id).text+=rows.map((row,i)=>{
+const cells=row.map((value,col)=>{
+if(i&&rows[i-1][col]===value)return'';
+let span=1;
+while(i+span<rows.length&&rows[i+span][col]===value)span++;
+const merge=span>1?` rowspan="${span}"`:'';
+const style=cls[col+1]?` class="${cls[col+1]}"`:'';
+return`<td${merge}${style}>${value}</td>`;
+});
+return`<tr><td class="${cls[0]}">${ranks[i]}</td>${cells.join('')}</tr>`;
+}).join('\n');
+}
+}
+</script>
 <script type="text/html" id="ChestItem_Table"><tr class=hdr2>
 <th>${T('Chest Rank','寶箱等級','宝箱ランク')}</th>
 <th>${T('Equipment','裝備','装備')}</th>
@@ -3338,240 +2780,134 @@ ${`01|◯|4.81s (${T('3rd','第3名','3位')})|ウォルロ地方|Angel Falls|5
 </tr>
 <tr>
 <td rowspan=3>S</td>
-<td rowspan=3><strong>${T('Stardust sword','ほしくずのつるぎ')}<br>
-${T('Poker','きしんのまそう')}<br>
-${T('Deft dagger','サウザンドダガー')}<br>
-${T('Bright staff','ひかりの杖')}<br>
-${T('Gringham whip','グリンガムのムチ')}<br>
-${T('Knockout rod','しゅらのこん')}<br>
-${T('Dragonlord claws','竜王のツメ')}<br>
-${T('Critical fan','ひっさつのおうぎ')}<br>
-${T('Bad axe','グレートアックス')}<br>
-${T('Groundbreaker','大地くだき')}<br>
-${T('Meteorang','メテオエッジ')}<br>
-${T('Angel\'s bow','天使の弓')}</strong></td>
-<td><strong>${T('Sainted soma','天使のソーマ')}</strong><br>
-<b>${T('Yggdrasil leaf','せかいじゅのは')}<br>
-${T('Reset stone','リサイクルストーン')}</b><br>
-${T('Orichalcum','オリハルコン')}<br>
-${T('Gold bar','きんかい')}<br>
-${T('Sage\'s elixir','けんじゃのせいすい')}<br>
-${T('Evac-u-bell','おもいでのすず')}</td>
+<td rowspan=3><strong>${ITEMS_S_WEAPONS.map(getDispItem).join('<br>\n')}</strong></td>
+<td><strong>${getDispItem('Sainted soma')}</strong><br>
+<b>${['Yggdrasil leaf','Reset stone'].map(getDispItem).join('<br>\n')}</b><br>
+${['Orichalcum','Gold bar','Sage\'s elixir','Evac-u-bell'].map(getDispItem).join('<br>\n')}</td>
 </tr>
-<tr><td>${T('Gleeban gold piece','グビアナきんか')}</td></tr>
-<tr><td>${T('Pandora\'s box','パンドラボックス')}</td></tr>
+<tr><td>${getDispItem('Gleeban gold piece')}</td></tr>
+<tr><td>${getDispItem('Pandora\'s box')}</td></tr>
 <tr>
 <td rowspan=3>A</td>
-<td rowspan=3><strong>${T('Metal slime sword','メタスラの剣')}<br>
-${T('Metal slime spear','メタスラのやり')}<br>
-${T('Metal slime shield','メタスラの盾')}<br>
-${T('Metal slime helm','メタスラヘルム')}<br>
-${T('Metal slime armour','メタスラよろい')}<br>
-${T('Metal slime gauntlets','メタスラのこて')}<br>
-${T('Metal slime sollerets','メタスラブーツ')}</strong><br>
-${T('Reckless necklace','しにがみの首かざり')}</td>
-<td><strong>${T('Ethereal stone','げんませき')}</strong><br>
-${T('Orichalcum','オリハルコン')}<br>
-${T('Astral plume','天使のはね')}<br>
-${T('Sage\'s elixir','けんじゃのせいすい')}<br>
-${T('Mini medal','ちいさなメダル')}</td>
+<td rowspan=3><strong>${[
+  'Metal slime sword','Metal slime spear','Metal slime shield','Metal slime helm',
+  'Metal slime armour','Metal slime gauntlets','Metal slime sollerets'
+].map(getDispItem).join('<br>\n')}</strong><br>
+${getDispItem('Reckless necklace')}</td>
+<td><strong>${getDispItem('Ethereal stone')}</strong><br>
+${['Orichalcum','Astral plume','Sage\'s elixir','Mini medal'].map(getDispItem).join('<br>\n')}</td>
 </tr>
-<tr><td>${T('Gleeban gold piece','グビアナきんか')}<br>3000G</td></tr>
-<tr><td>${T('Pandora\'s box','パンドラボックス')}</td></tr>
+<tr><td>${getDispItem('Gleeban gold piece')}<br>3000G</td></tr>
+<tr><td>${getDispItem('Pandora\'s box')}</td></tr>
 <tr>
 <td rowspan=3>B</td>
-<td rowspan=3><strong>${T('Hero spear','えいゆうのやり')}<br>
-${T('Pruning knife','こがらしのダガー')}<br>
-${T('Wyrmwand','ドラゴンの杖')}<br>
-${T('Wizardly whip','カルベロビュート')}</strong><br>
-${T('Beast claws','まじゅうのツメ')}<br>
-<strong>${T('Attribeauty','風林火山')}</strong><br>
-${T('Heavy hatchet','ふんさいのおおなた')}<br>
-${T('Megaton hammer','メガトンハンマー')}<br>
-<strong>${T('Pentarang','ペンタグラム')}</strong></td>
-<td><b>${T('Enchanted stone','せいれいせき')}</b><br>
-${T('Gold bar','きんかい')}<br>
-${T('Mythril ore','ミスリルこうせき')}<br>
-${T('Sage\'s elixir','けんじゃのせいすい')}<br>
-${T('Mini medal','ちいさなメダル')}</td>
+<td rowspan=3><strong>${['Hero spear','Pruning knife','Wyrmwand','Wizardly whip'].map(getDispItem).join('<br>\n')}</strong><br>
+${getDispItem('Beast claws')}<br>
+<strong>${getDispItem('Attribeauty')}</strong><br>
+${['Heavy hatchet','Megaton hammer'].map(getDispItem).join('<br>\n')}<br>
+<strong>${getDispItem('Pentarang')}</strong></td>
+<td><b>${getDispItem('Enchanted stone')}</b><br>
+${['Gold bar','Mythril ore','Sage\'s elixir','Mini medal'].map(getDispItem).join('<br>\n')}</td>
 </tr>
-<tr><td>${T('Gleeban gold piece','グビアナきんか')}<br>1500G</td></tr>
-<tr><td>${T('Pandora\'s box','パンドラボックス')}</td></tr>
+<tr><td>${getDispItem('Gleeban gold piece')}<br>1500G</td></tr>
+<tr><td>${getDispItem('Pandora\'s box')}</td></tr>
 <tr>
 <td rowspan=3>C</td>
-<td rowspan=3>${T('Depressing shoes','しわよせのくつ')}<br>
-<strong>${T('Unhappy hat','しわよせのぼうし')}<br>
-${T('Veteran\'s armour','古強者のよろい')}<br>
-${T('Spellspadrilles','だいまどうシューズ')}<br>
-${T('Veteran\'s boots','古強者のブーツ')}<br>
-${T('Combat boots','ぶしんのブーツ')}<br>
-${T('She-mage shoes','まじょのブーツ')}<br>
-${T('Trinity tights','しんかんのタイツ')}</strong><br>
-${T('Ruinous shield','はめつの盾')}<br>
-${T('Divine dress','さとりのワンピース')}<br>
-${T('Skull helm','ドクロのかぶと')}<br>
-${T('Matador\'s gloves','マタドールグラブ')}</td>
-<td><strong>${T('Lucida shard','ほしのカケラ')}</strong><br>
-<b>${T('Perfect panacea','超ばんのうぐすり')}</b><br>
-${T('Saint\'s ashes','せいじゃのはい')}<br>
-${T('Densinium','ヘビーメタル')}<br>
-${T('Sage\'s elixir','けんじゃのせいすい')}<br>
-${T('Mini medal','ちいさなメダル')}</td>
+<td rowspan=3>${getDispItem('Depressing shoes')}<br>
+<strong>${[
+  'Unhappy hat','Veteran\'s armour','Spellspadrilles','Veteran\'s boots',
+  'Combat boots','She-mage shoes','Trinity tights'
+].map(getDispItem).join('<br>\n')}</strong><br>
+${['Ruinous shield','Divine dress','Skull helm','Matador\'s gloves'].map(getDispItem).join('<br>\n')}</td>
+<td><strong>${getDispItem('Lucida shard')}</strong><br>
+<b>${getDispItem('Perfect panacea')}</b><br>
+${['Saint\'s ashes','Densinium','Sage\'s elixir','Mini medal'].map(getDispItem).join('<br>\n')}</td>
 </tr>
 <tr><td>880G</td></tr>
-<tr><td>${T('Mimic','ミミック')}</td></tr>
+<tr><td>${getDispItem('Mimic')}</td></tr>
 <tr>
 <td rowspan=3>D</td>
-<td rowspan=3><strong>${T('Riotous wristbands','ぶしんのリスト')}<br>
-${T('Fingerless gloves','オープンフィンガー')}<br>
-${T('Veteran\'s gloves','古強者のグローブ')}<br>
-${T('Oh-no bow','じごくの弓')}</strong><br>
-${T('Blessed boots','しんかんのブーツ')}<br>
-${T('Skull ring','ドクロのゆびわ')}<br>
-${T('Hela\'s hammer','まじんのかなづち')}<br>
-${T('Hades\' helm','サタンヘルム')}<br>
-${T('Demon whip','あくまのムチ')}</td>
-<td><b>${T('Mystifying mixture','おかしなくすり')}</b><br>
-${T('Astral plume','天使のはね')}<br>
-${T('Mythril ore','ミスリルこうせき')}<br>
-${T('Densinium','ヘビーメタル')}<br>
-${T('Hephaestus\' flame','ヘパイトスのひだね')}<br>
-${T('Mini medal','ちいさなメダル')}</td>
+<td rowspan=3><strong>${['Riotous wristbands','Fingerless gloves','Veteran\'s gloves','Oh-no bow'].map(getDispItem).join('<br>\n')}</strong><br>
+${['Blessed boots','Skull ring','Hela\'s hammer','Hades\' helm','Demon whip'].map(getDispItem).join('<br>\n')}</td>
+<td><b>${getDispItem('Mystifying mixture')}</b><br>
+${['Astral plume','Mythril ore','Densinium','Hephaestus\' flame','Mini medal'].map(getDispItem).join('<br>\n')}</td>
 </tr>
-<tr><td>${T('Gleeban guinea','グビアナぎんか')}</td></tr>
-<tr><td>${T('Mimic','ミミック')}</td></tr>
+<tr><td>${getDispItem('Gleeban guinea')}</td></tr>
+<tr><td>${getDispItem('Mimic')}</td></tr>
 <tr>
 <td rowspan=2>E</td>
-<td rowspan=2><b>${T('Muscle belt','あらくれベルト')}</b><br>
-${T('Maid outfit','メイド服')}<br>
-<b>${T('Thug boots','あらくれブーツ')}<br>
-${T('Thug\'s mug','あらくれマスク')}</b><br>
-${T('Maid\'s mop','ヘッドドレス')}<br>
-<b>${T('Toughie trousers','あらくれズボン')}</b><br>
-<strong class=h2op>${T('Dangerous bustier','あぶないビスチェ')}</strong><br>
-${T('Brouhaha boomstick','まてきの杖')}</td>
-<td><b>${T('Panacea','ばんのうぐすり')}<br>
-${T('Narspicious','あやかしそう')}<br>
-${T('Finessence','ぶどうエキス')}<br>
-${T('Aggressence','とうこんエキス')}</b><br>
-${T('Hephaestus\' flame','ヘパイトスのひだね')}<br>
-${T('Magic water','まほうのせいすい')}<br>
-${T('Mini medal','ちいさなメダル')}</td>
+<td rowspan=2><b>${getDispItem('Muscle belt')}</b><br>
+${getDispItem('Maid outfit')}<br>
+<b>${['Thug boots','Thug\'s mug'].map(getDispItem).join('<br>\n')}</b><br>
+${getDispItem('Maid\'s mop')}<br>
+<b>${getDispItem('Toughie trousers')}</b><br>
+<strong class=h2op>${getDispItem('Dangerous bustier')}</strong><br>
+${getDispItem('Brouhaha boomstick')}</td>
+<td><b>${['Panacea','Narspicious','Finessence','Aggressence'].map(getDispItem).join('<br>\n')}</b><br>
+${['Hephaestus\' flame','Magic water','Mini medal'].map(getDispItem).join('<br>\n')}</td>
 </tr>
-<tr><td>${T('Mimic','ミミック')}</td></tr>
+<tr><td>${getDispItem('Mimic')}</td></tr>
 <tr>
 <td rowspan=3>F</td>
-<td rowspan=3><strong class=h2op>${T('Fuddle bow','ゆうわくの弓')}</strong><br>
-${T('Glombolero','ふしぎなボレロ')}<br>
-${T('Sorcerer\'s stone','ひらめきのジュエル')}</td>
-<td><b>${T('Flintstone','つけもの石')}<br>
-${T('Mirrorstone','かがみ石')}<br>
-${T('Manky mud','どくどくヘドロ')}<br>
-${T('Nectar','花のみつ')}<br>
-${T('Malicite','うらみのほうじゅ')}</b><br>
-${T('Saint\'s ashes','せいじゃのはい')}<br>
-${T('Magic water','まほうのせいすい')}<br>
-${T('Mini medal','ちいさなメダル')}</td>
+<td rowspan=3><strong class=h2op>${getDispItem('Fuddle bow')}</strong><br>
+${['Glombolero','Sorcerer\'s stone'].map(getDispItem).join('<br>\n')}</td>
+<td><b>${['Flintstone','Mirrorstone','Manky mud','Nectar','Malicite'].map(getDispItem).join('<br>\n')}</b><br>
+${['Saint\'s ashes','Magic water','Mini medal'].map(getDispItem).join('<br>\n')}</td>
 </tr>
-<tr><td>${T('Gleeban guinea','グビアナぎんか')}<br>670G</td></tr>
-<tr><td>${T('Mimic','ミミック')}</td></tr>
+<tr><td>${getDispItem('Gleeban guinea')}<br>670G</td></tr>
+<tr><td>${getDispItem('Mimic')}</td></tr>
 <tr>
 <td rowspan=3>G</td>
-<td rowspan=3><strong style=color:#0ce>${T('Slime shield','スライムトレイ')}</strong><br>
-${T('Strength ring','ちからのゆびわ')}<br>
-${T('Agility ring','はやてのリング')}</td>
-<td><b>${T('Resurrock','命の石')}<br>
-${T('Iron ore','てっこうせき')}<br>
-${T('Corundum','ルビーのげんせき')}<br>
-${T('Toad oil','ガマのあぶら')}</b><br>
-${T('Fisticup','げんこつダケ')}<br>
-${T('Mini medal','ちいさなメダル')}</td>
+<td rowspan=3><strong style=color:#0ce>${getDispItem('Slime shield')}</strong><br>
+${['Strength ring','Agility ring'].map(getDispItem).join('<br>\n')}</td>
+<td><b>${['Resurrock','Iron ore','Corundum','Toad oil'].map(getDispItem).join('<br>\n')}</b><br>
+${['Fisticup','Mini medal'].map(getDispItem).join('<br>\n')}</td>
 </tr>
-<tr><td>${T('Gleeban guinea','グビアナぎんか')}<br>${T('Gleeban groat','グビアナどうか')}<br>450G</td></tr>
-<tr><td>${T('Cannibox','ひとくいばこ')}</td></tr>
+<tr><td>${getDispItem('Gleeban guinea')}<br>${getDispItem('Gleeban groat')}<br>450G</td></tr>
+<tr><td>${getDispItem('Cannibox')}</td></tr>
 <tr>
 <td rowspan=2>H</td>
-<td rowspan=2>${T('Gold ring','きんのゆびわ')}<br>
-${T('Gold bracer','きんのブレスレット')}<br>
-${T('Iron mask','てっかめん')}<br>
-${T('Silver platter','シルバートレイ')}</td>
-<td><b>${T('Strong antidote','上どくけしそう')}<br>
-${T('Superior medicine','いやしそう')}<br>
-${T('Angel bell','天使のすず')}<br>
-${T('Rockbomb shard','ばくだん石')}<br>
-${T('Iron nails','てつのクギ')}<br>
-${T('Lava lump','ようがんのカケラ')}<br>
-${T('Royal soil','まりょくの土')}</b><br>
-${T('Fisticup','げんこつダケ')}</td>
+<td rowspan=2>${['Gold ring','Gold bracer','Iron mask','Silver platter'].map(getDispItem).join('<br>\n')}</td>
+<td><b>${['Strong antidote','Superior medicine','Angel bell','Rockbomb shard','Iron nails','Lava lump','Royal soil'].map(getDispItem).join('<br>\n')}</b><br>
+${getDispItem('Fisticup')}</td>
 </tr>
-<tr><td>${T('Gleeban groat','グビアナどうか')}<br>268G</td></tr>
+<tr><td>${getDispItem('Gleeban groat')}<br>268G</td></tr>
 <tr>
 <td rowspan=2>I</td>
-<td rowspan=2>${T('Oaken club','こんぼう')}<br>
-${T('Silver bracelets','ぎんのリスト')}<br>
-${T('Pop socks','ニーソックス')}<br>
-${T('Bunny tail','うさぎのおまもり')}</td>
-<td><b>${T('Medicinal herb','やくそう')}<br>
-${T('Strong medicine','上やくそう')}<br>
-${T('Antidotal herb','どくけしそう')}<br>
-${T('Moonwort bulb','まんげつそう')}<br>
-${T('Holy water','せいすい')}</b><br>
-${T('Magic water','まほうのせいすい')}<br>
-<b>${T('Chimaera wing','キメラのつばさ')}</b><br>
-${T('Evac-u-bell','おもいでのすず')}</td>
+<td rowspan=2>${['Oaken club','Silver bracelets','Pop socks','Bunny tail'].map(getDispItem).join('<br>\n')}</td>
+<td><b>${['Medicinal herb','Strong medicine','Antidotal herb','Moonwort bulb','Holy water'].map(getDispItem).join('<br>\n')}</b><br>
+${getDispItem('Magic water')}<br>
+<b>${getDispItem('Chimaera wing')}</b><br>
+${getDispItem('Evac-u-bell')}</td>
 </tr>
-<tr><td>${T('Gleeban groat','グビアナどうか')}<br>125G</td></tr></script>
-<script type="text/html" id="ATPattern_List"><tr class="hdr">
-<th>Pattern ${T('(1 group)','(敵1組)')}</th>
-<th class="cr">${T('D','掉','落')}</th>
-<th class="ct">${T('B','書','盗')}1</th>
-<th class="ct">${T('B','書','盗')}2</th>
-<th class="ct">${T('B','書','盗')}3</th>
-<th class="ct">${T('B','書','盗')}4</th>
-</tr>
-<tr class="hdr">
-<th>${T('(2 groups)','(2組同時)')}</th>
-<th class="cr">${T('D-','掉','落')}A</th>
-<th class="cr">${T('D-','掉','落')}B</th>
-<th class="ct">${T('B','書','盗')}1A</th>
-<th class="ct">${T('B','書','盗')}1B</th>
-<th class="cgd">${T('B','書','盗')}2A</th>
-</tr>
-<tr class="hdr">
-<th>${T('(3 groups)','(3組同時)')}</th>
-<th class="cr">${T('D-','掉','落')}A</th>
-<th class="cr">${T('D-','掉','落')}B</th>
-<th class="cr">${T('D-','掉','落')}C</th>
-<th class="ct">${T('B','書','盗')}1A</th>
-<th class="ct">${T('B','書','盗')}1B</th>
-</tr>
-<tr><td class="bg">${T('2 Rare','連續 2 個稀有','レア×2')}</td><td class="cr">R</td><td class="cr">R</td><td class="cx">xx</td><td class="cx">xx</td><td class="cx">xx</td></tr>
-<tr><td class="bg">${T('2 Rare (N/N+3','連續 2 個稀有 (N/N+3','レア×2 (チカラめし')})</td><td class="cr">R</td><td class="cx">xx</td><td class="cr">R</td><td class="cx">xx</td><td class="cx">xx</td></tr>
-<tr><td class="bg">${T('2 Rare (N/N+5','連續 2 個稀有 (N/N+5','レア×2 (N/N+5')})</td><td class="cr">R</td><td class="cx">xx</td><td class="cx">xx</td><td class="cr">R</td><td class="cx">xx</td></tr>
-<tr><td class="bg">${T('2 Rare (N/N+7','連續 2 個稀有 (N/N+7','レア×2 (N/N+7')})</td><td class="cr">R</td><td class="cx">xx</td><td class="cx">xx</td><td class="cx">xx</td><td class="cr">R</td></tr>
-<tr><td class="bg">${T('3 Rare','連續 3 個稀有','レア×3')}</td><td class="cr">R</td><td class="cr">R</td><td class="cr">R</td><td class="cx">xx</td><td class="cx">xx</td></tr>
-<tr><td class="bg">${T('4 Rare','連續 4 個稀有','レア×4')}</td><td class="cr">R</td><td class="cr">R</td><td class="cr">R</td><td class="cr">R</td><td class="cx">xx</td></tr>
-<tr><td class="bg">${T('5 Rare','連續 5 個稀有','レア×5')}</td><td class="cr">R</td><td class="cr">R</td><td class="cr">R</td><td class="cr">R</td><td class="cr">R</td></tr>
-<tr><td rowspan="3" class="bg">${T('4 in 6 Rare','6 個中 4 個稀有','レア×4 (6連続)')}</td><td class="cr">R</td><td class="cx">xx</td><td class="cr">R</td><td class="cr">R</td><td class="cr">R</td></tr>
-<tr><td class="cr">R</td><td class="cr">R</td><td class="cx">xx</td><td class="cr">R</td><td class="cr">R</td></tr>
-<tr><td class="cr">R</td><td class="cr">R</td><td class="cr">R</td><td class="cx">xx</td><td class="cr">R</td></tr>
-<tr><td rowspan="5" class="bg">${T('3 in 7 Rare','7 個中 3 個稀有','レア×3 (7連続)')}</td><td class="cr">R</td><td class="cx">xx</td><td class="cr">R</td><td class="cr">R</td><td class="cx">xx</td></tr>
-<tr><td class="cr">R</td><td class="cx">xx</td><td class="cr">R</td><td class="cx">xx</td><td class="cr">R</td></tr>
-<tr><td class="cr">R</td><td class="cx">xx</td><td class="cx">xx</td><td class="cr">R</td><td class="cr">R</td></tr>
-<tr><td class="cr">R</td><td class="cr">R</td><td class="cx">xx</td><td class="cr">R</td><td class="cx">xx</td></tr>
-<tr><td class="cr">R</td><td class="cr">R</td><td class="cx">xx</td><td class="cx">xx</td><td class="cr">R</td></tr>
-<tr><td class="bg">${T('2 Normal','連續 2 個通常','通常×2')}</td><td class="cc">xN</td><td class="cc">xN</td><td class="cx">xx</td><td class="cx">xx</td><td class="cx">xx</td></tr>
-<tr><td class="bg">${T('3 Normal','連續 3 個通常','通常×3')}</td><td class="cc">xN</td><td class="cc">xN</td><td class="cc">xN</td><td class="cx">xx</td><td class="cx">xx</td></tr>
-<tr><td class="bg">${T('4 Normal','連續 4 個通常','通常×4')}</td><td class="cc">xN</td><td class="cc">xN</td><td class="cc">xN</td><td class="cc">xN</td><td class="cx">xx</td></tr>
-<tr><td class="bg">${T('5 Normal','連續 5 個通常','通常×5')}</td><td class="cc">xN</td><td class="cc">xN</td><td class="cc">xN</td><td class="cc">xN</td><td class="cc">xN</td></tr>
-<tr><td rowspan="3" class="bg">${T('4 in 10 Normal','10 個中 4 個通常','通常×4 (10連続)')}</td><td class="cc">xN</td><td class="cx">xx</td><td class="cc">xN</td><td class="cc">xN</td><td class="cc">xN</td></tr>
-<tr><td class="cc">xN</td><td class="cc">xN</td><td class="cx">xx</td><td class="cc">xN</td><td class="cc">xN</td></tr>
-<tr><td class="cc">xN</td><td class="cc">xN</td><td class="cc">xN</td><td class="cx">xx</td><td class="cc">xN</td></tr>
-<tr><td rowspan="5" class="bg">${T('3 in 10 Normal','10 個中 3 個通常','通常×3 (10連続)')}</td><td class="cc">xN</td><td class="cx">xx</td><td class="cc">xN</td><td class="cc">xN</td><td class="cx">xx</td></tr>
-<tr><td class="cc">xN</td><td class="cx">xx</td><td class="cc">xN</td><td class="cx">xx</td><td class="cc">xN</td></tr>
-<tr><td class="cc">xN</td><td class="cx">xx</td><td class="cx">xx</td><td class="cc">xN</td><td class="cc">xN</td></tr>
-<tr><td class="cc">xN</td><td class="cc">xN</td><td class="cx">xx</td><td class="cc">xN</td><td class="cx">xx</td></tr>
-<tr><td class="cc">xN</td><td class="cc">xN</td><td class="cx">xx</td><td class="cx">xx</td><td class="cc">xN</td></tr></script>
+<tr><td>${getDispItem('Gleeban groat')}<br>125G</td></tr></script>
+<script type="text/html" id="ATPattern_List">${["Pattern "+T('(1 group)','(敵1組)'),T('(2 groups)','(2組同時)'),T('(3 groups)','(3組同時)')].map((title,i)=>{
+  const cells=[];
+  forEachDropSlot(i+1,[1,1,1,1],(group,book)=>{
+    if(cells.length===5)return;
+    const suffix=i?'ABC'[group]:'';
+    const cls=!book?'cr':i===1&&book===2?'cgd':'ct';
+    const label=book?T('B','書','盗')+book:T(i?'D-':'D','掉','落');
+    cells.push(`<th class="${cls}">${label}${suffix}</th>`);
+  });
+  return `<tr class="hdr"><th>${title}</th>${cells.join('')}</tr>`;
+}).join('\n')}
+${AT_O.map(([,label,patterns,normal])=>{
+  // 說明表的列序與搜尋順序不同。
+  const count=patterns.length,order=count===3?[2,1,0]:count===5?[2,3,4,0,1]:[0];
+  const span=count>1?` rowspan="${count}"`:'';
+  return order.map((index,row)=>{
+    let pos=normal?2:1;
+    const cells=Array.from({length:5},()=>{
+      const hit=patterns[index].includes(pos);
+      pos+=hit&&!normal?1:2;
+      if(!hit)return '<td class="cx">xx</td>';
+      return normal?'<td class="cc">xN</td>':'<td class="cr">R</td>';
+    });
+    const name=row?'':`<td${span} class="bg">${label}</td>`;
+    return `<tr>${name}${cells.join('')}</tr>`;
+  }).join('\n');
+}).join('\n')}</script>
 <script type="text/html" id="BattleAT_Init"><tr><td>${T('Preemptive?','先制狀態','先制')}</td><td>${T('1 enemy','敵怪 1 隻','敵 1 匹')}</td><td>${T('2–3 enemies','敵怪 2-3 隻','敵 2～3 匹')}</td><td>${T('4–5 enemies','敵怪 4-5 隻','敵 4～5 匹')}</td></tr>
 <tr><td>${T('Yes','先制','できる')}</td><td>${T('Step 38','第 38 步','38 ステップ目')}</td><td>${T('Step 39','第 39 步','39 ステップ目')}</td><td>${T('Step 40','第 40 步','40 ステップ目')}</td></tr>
 <tr><td>${T('No','非先制','できない')}</td><td>${T('Step 39','第 39 步','39 ステップ目')}</td><td>${T('Step 40','第 40 步','40 ステップ目')}</td><td>${T('Step 41','第 41 步','41 ステップ目')}</td></tr></script>
@@ -3667,5 +3003,307 @@ bl|${T('Egg On','おうえん')}|cwc|<b>0</b>|cgc|-|cgc|-|cc|${T('Use when extra
 <td class="ct"><b>〇</b></td>
 <td class="ct"><b>〇</b></td>
 </tr></script>
+<script type="text/html" id="Chest_ItemFloors"><li><strong class="h2b9">B9F ${T('items','物品','アイテム')}</strong>${T(' search B9F; other items search B3F or B4F.',' 找 B9F，其餘物品 找 B3F 或 B4F。','は B9F、それ以外のアイテムは B3F または B4F を探す。')}</li></script>
+<script type="text/html" id="Region_References"><a href="https://w.atwiki.jp/gaoodq9/pages/56.html" target=_blank class=k1>がおちゃさんwiki</a>、
+<a href="https://w.atwiki.jp/airu_ob/pages/56.html" target=_blank class=k1>永遠の旅人さんwiki</a>、
+<a href="https://w.atwiki.jp/midori7188/pages/136.html" target=_blank class=k1>天龍さんwiki</a></script>
+<script type="text/html" id="TerrainBug_Table"><tr class=hdr2>
+<th class=w130>${T('Phenomenon','現象名稱','現象')}</th>
+<th>${T('Description','說明','説明')}</th>
+</tr>
+<tr>
+<td class="bug">${T('Nipple','乳首')}</td>
+<td class="bugd">${T(
+  'Originally a term for a chest "floating in mid-air" on certain Fire maps.<br>Because the mechanism is the same, this tool also groups chests "embedded inside a wall" under the same name.<br>If a floor contains only a single chest embedded in the wall, it is called "Chestless."<br><span class=c888>This name originates from a <a href=https://kako.5ch.net/test/read.cgi/ff/1251713439 target=_blank class=caaa>5ch thread</a>. OP mentioned poking a chest with the DS stylus, then #2 joked about poking his nipples too, which derailed the whole thread into naming OP\'s grotto "Nipple Map". Since then, all maps with "chests floating in mid-air" have been categorized into Nipple Maps.</span><br><span class=c996>Note: In 0000~7FFF, only 7 Seeds player can actually see the chest floating in mid-air: 07FE, 1811, 2416, 2489, 5808, 623C, 7930.</span>',
+  '原本用於形容「浮在半空中」的寶箱 <span class=c888>(僅部分火山地形的地圖 肉眼可見)</span>，因機制相同，本工具將「被封在牆壁中」的寶箱也歸於此類。<br>如果整層樓只有一個被封在牆壁中的寶箱，則在本工具中叫做「無寶箱樓層」。<br><span class=c888>此名稱源自於 5ch <a href=https://kako.5ch.net/test/read.cgi/ff/1251713439 target=_blank class=caaa>原 Post</a>。樓主講到用 Nintendo DS 的觸摸筆戳寶箱時，2 樓大叔插話說不如也戳一戳他的乳首，之後整個氣氛被帶到把樓主的地圖命名為「乳首」。自此之後所有「寶箱浮在半空中」的地圖都叫「乳首地圖」。</span><br><span class=c996>注：0000~7FFF 中，實機上能看到「浮在半空中的寶箱」的 Seed 只有 7 種：07FE、1811、2416、2489、5808、623C、7930。</span>',
+  '一部の火山マップに現れる「空中に浮いている」宝箱を指す呼び方だったが、メカニズムが同じため、本ツールでは「壁の中に封じ込められている」宝箱もこのカテゴリーに含める。1フロアに宝箱が1つしかなく、かつそれが壁内に封じ込められている場合は「箱無しフロア」と呼ぶ。<br><span class=c888>この名称は 5ch の<a href=https://kako.5ch.net/test/read.cgi/ff/1251713439 target=_blank class=caaa>元スレ</a>に由来する。スレ主 (ぬるぽ氏) が DS のタッチペンで宝箱をツンツンする話をしたとき、2の人が「俺の乳首もツンツンしてくれ」と茶化し、その空気の流れでスレ主の地図が「乳首」と名付けられた。以降、「宝箱が空中に浮いている」地図はすべて「乳首地図」と呼ばれるようになった。</span><br><span class=c996>注：0000~7FFF の中、実機で空中に浮いている宝箱を見える Seed は以下 7 種類：07FE、1811、2416、2489、5808、623C、7930。</span>'
+)}</td>
+</tr>
+<tr>
+<td class="bug">${T('Chamber','イケない通路')}</td>
+<td class="bugd">${T(
+  'A straight-line space sealed inside walls. If its size is 1x2 or larger, it can be seen on the minimap.',
+  '被封在牆壁中的一段直線空間。如果尺寸是 1x2 或以上，則能在大地圖上被顯示。',
+  '壁に塞がれた直線状の空間。サイズが 1x2 以上ならマップ上に表示される。'
+)}<br><span class=c888>${T('In search results, the size is shown as ','搜尋結果中，尺寸用 ','検索結果ではサイズを ')}<span class=k12>5</span>${T('.',' 來表示。',' のように表示。')}</span></td>
+</tr>
+<tr>
+<td class="bug">${T('Nipple+Chamber','チラリズム')}</td>
+<td class="bugd">${T(
+  'Looks like a chest inside a 1×2 or larger Chamber.<br><span class=c888>(Actually it is a combination of two separated phenomena)</span>',
+  '外觀看上去是一段 1×2 或以上的「イケない通路」裡面有寶箱。<br><span class=c888>(實際上它是兩種現象的結合)</span>',
+  '見た目には 1×2 以上の「イケない通路」の中に宝箱がある状態。<span class=c888>(実際には 2 つの現象の組み合わせ)</span>'
+)}</td>
+</tr>
+<tr>
+<td class="bug">${T('Wall-Embedded Stair','被封在牆壁中的樓梯','壁に埋まった階段')}</td>
+<td class="bugd">${T(
+  'Theoretically possible, but does not actually occur. The reason is related to the staircase placement mechanism.',
+  '理論上它能存在，但實際上不存在。原因與放樓梯的機制有關。',
+  '理論上は存在し得るが、実際には発生しない。その原因は階段配置のメカニズムに関わる。'
+)}</td>
+</tr>
+<tr>
+<td class="bug">${T('Ghost Stair','幽靈樓梯','ゴースト階段')}</td>
+<td class="bugd">${T(
+  'A tile that looks like an ordinary floor but the underlying data says "stairs". A single floor may have several of them.',
+  '外觀是地板、底層數據卻是樓梯的方格。同一層樓可能有好幾個。',
+  '見た目は床なのに、内部データは階段のままになっているマス。同じフロアに複数存在することもある。'
+)}<br><span class=c888>${T(
+  'On the canvas below, hovering the mouse over such a tile makes the text in the bottom-right corner read "Stair."',
+  '下方畫布中，滑鼠移到該方格時，右下角顯示的文字為「樓梯」。',
+  '下のキャンバスでそのマスにマウスを合わせると、右下に「階段」と表示される。'
+)}</span></td>
+</tr>
+<tr>
+<td class="bug">${T('Softlock','危険？ハマるフロア')}</td>
+<td class="bugd">${T(
+  'A map where a staircase and a chest are placed adjacent to each other, trapping the player with no way out if going down, or no way back if going up.',
+  '樓梯與寶箱挨在一起，往下走被困住出不去，往上走無法回頭的地圖。',
+  '階段と宝箱が隣接しており、下に進むと閉じ込められ、上に進むと戻れなくなる地図。'
+)}<br><span class=c888>${T(
+  'After discovering the mechanism, maps produced by the same mechanism but where the stairs and chest are not adjacent were also classified under this category.',
+  '發現其生成機制後，相同機制但樓梯與寶箱不挨在一起的地圖也被歸於此類。',
+  'メカニズムが解明された後、同じメカニズムだが階段と宝箱が隣接していない地図もこのカテゴリに分類された。'
+)}</span></td>
+</tr></script>
+<script type="text/html" id="FastestOptions_Table"><tr class=hdr2>
+<th class=w130>${T('Option','選項','オプション')}</th>
+<th>${T('Description','說明','説明')}</th>
+</tr>
+<tr>
+<td class="bug">${T('Fastest Map<br>Fastest Map (Detail)','最短地圖<br>最短地圖 (詳細版)','最短地図<br>最短地図 (詳細版)')}</td>
+<td class="bugd">${T(
+  'Pick one of Lv / Location / Depth / Boss / Sp.Floor / ONLY Monster, and get the top 50 maps with the shortest total distance from the entrance down to the map\'s full depth ',
+  '選擇 Lv / 位置 / 樓層深度 / BOSS / 特殊樓層 / ONLY 怪物 其中一項，算出 入口～樓層深度 的距離之和 最短前 50 名 ',
+  'Lv／場所／深さ／BOSS／特殊フロア (ElistOfs)／オンリーモンスター のいずれか 1 つを指定し、入口～ボスフロアまで マス目最短の上位 50 件を算出する '
+)}<span class=c888>${T('(the Detail version also shows each floor\'s distance)','(詳細版 能顯示 每層樓的距離)','(詳細版では各フロアの距離も表示)')}</span>
+<br>${T(
+  'Note: unless you explicitly search for the boss Greygnarl, this option ignores every map whose boss is Greygnarl. No other option has this restriction. ',
+  '注：除非玩家指定搜尋 BOSS グレイナル，否則本選項將忽略所有 BOSS 為 グレイナル 的地圖。其他選項無此限制。',
+  '注：BOSS に「グレイナル」を指定して検索する場合を除き、本オプションはボスが グレイナル の地図を全て無視する。他のオプションにこの制限はない。'
+)}<span class=c888>${T(
+  '(This option is normally used to find seed maps that yield a new map as fast as possible, and Greygnarl does not give the player a new map.)',
+  '(本選項一般用來搜尋 最快獲得新地圖 的種子地圖，而 グレイナル 不能使玩家獲得新地圖)',
+  '(何故なら、本オプションは「発掘用種地図」を探すために使われるが、グレイナル は普通の宝の地図をドロップできないため、竜王の地図を発掘する場合以外には利用する意味が無いのである)'
+)}</span></td>
+</tr>
+<tr>
+<td rowspan=3 class="bug">${T('Fastest Floor<br>Fastest Floor (Detail)','最短樓層<br>最短樓層 (詳細版)','最短フロア<br>最短フロア (詳細版)')}</td>
+<td class="bugd">${T(
+  'Pick one of Depth / Sp.Floor (ElistOfs) / ONLY Monster, and get the total distance from the entrance down to the specified floor ',
+  '選擇 樓層深度 / 特殊樓層 (ElistOfs) / 指定 ONLY 怪物 其中一項，算出 入口～指定樓層 的距離之和 ',
+  '深さ／特殊フロア (ElistOfs)／オンリーモンスター のいずれか 1 つを指定し、入口～指定フロアまでのマス目を算出する '
+)}<span class=c888>${T('(the Detail version also shows each floor\'s distance)','(詳細版 能顯示 每層樓的距離)','(詳細版では各フロアの距離も表示)')}</span></td>
+</tr>
+<tr>
+<td class="bugd"><strong>${T('Depth','樓層深度','深さ')}</strong>${T(
+  ': ignores each map\'s own depth and treats the value as "the target floor number"; searches all Seeds for the top 50 with the shortest total distance from the entrance to the up-staircase of the floor after the target floor',
+  '：無視每張地圖本身的 樓層深度，把它的値當作「指定第幾層」，搜所有 Seed 入口～「指定樓層+1 的上樓梯」距離之和 最短的前 50 名',
+  '：各地図本来の深さを無視し、その値を「指定フロア番号」として扱い、全 Seed から 入口～「指定フロア+1の上り階段」まで マス目最短の上位 50 件を検索する'
+)}<br>${T(
+  '※For example, entering "Depth 12" searches for the top 50 with the shortest total distance to the B13F up-staircase',
+  '※例如輸入「樓層深度 12」，則搜尋 入口～B13F 上樓梯 距離之和 最短的前 50 名',
+  '※例えば「深さ12」を入力すると、B13F 上り階段まで マス目最短の上位 50 件を検索する'
+)}<br><span class=c888>${T(
+  '(for convenience: with "Search all Ranks" ticked, only Rank DD is searched when the floor number is ≤14 and none of Name / Lv / SMR / Boss / Location &amp; BQ / Chests is specified, and all Ranks are searched when it is 15~16; with "Search all Ranks" unticked, the currently selected Rank is searched)',
+  '(為方便，勾選「搜尋全部 Rank」、樓層數 ≤14、且未指定 地圖名稱／Lv／怪物等級／BOSS／位置與 BQ／寶箱 其中任何一項時，只搜 Rank DD；樓層數 15～16 時搜全部 Rank，取消勾選「搜尋全部 Rank」時搜尋當前 Rank)',
+  '(便宜上、「全 Rank を検索」にチェックが入っている場合、フロア番号 ≤14 かつ 地図名／Lv／敵ランク／BOSS／場所 &amp; Base値／宝箱 のいずれも指定していない場合は Rank DD のみ、15～16 なら全 Rank を検索する。チェックを外す場合は現在の Rank を検索する)'
+)}</span></td>
+</tr>
+<tr>
+<td class="bugd"><strong>${T('Sp.Floor (ElistOfs) / ONLY Monster','特殊樓層 (ElistOfs) / 指定 ONLY 怪物','特殊フロア (ElistOfs)／オンリーモンスター')}</strong>${T(': searches the total distance from the entrance to the up-staircase of the special floor','：搜 入口～「特殊樓層的上樓梯」 的距離之和','：入口～「特殊フロアの上り階段」までのマス目を検索する')}<br>${T(
+  '(this combination ① is not limited to 50 results ② does not support searching for multiple special floors)',
+  '(本組合 ① 不限排名數目 ② 不支援搜尋 複數特殊層)',
+  '(この組み合わせは ① 件数無制限 ② 複数の特殊フロア の検索には非対応)'
+)}</td>
+</tr>
+<tr>
+<td class="bug">${T('Slowest Map<br>Slowest Map (Detail)','最長地圖<br>最長地圖 (詳細版)','最長地図<br>最長地図 (詳細版)')}</td>
+<td class="bugd">${T(
+  'Search with or without filters (Lv / Location / Depth / Boss / Sp.Floor / ONLY Monster). Lists the 50 maps with the longest total distance from the entrance to the boss floor ',
+  '可直接搜尋，也可用 Lv / 位置 / 樓層深度 / BOSS / 特殊樓層 / ONLY 怪物 篩選。列出從入口到 BOSS 樓層總距離最長的前 50 張地圖 ',
+  '条件なしで検索でき、Lv／場所／深さ／BOSS／特殊フロア／オンリーモンスター での絞り込みも可能。入口からボスフロアまでの合計距離が長い順に上位 50 件を表示する '
+)}<span class=c888>${T('(the Detail version also shows each floor\'s distance)','(詳細版 能顯示 每層樓的距離)','(詳細版では各フロアの距離も表示)')}</span></td>
+</tr>
+<tr>
+<td class="bug">${T('Max Floor Tiles<br>Min Floor Tiles<br>Max Floor Walk Dist','最大樓層格子數<br>最小樓層格子數<br>最大樓層行走距離','マス目最大 (フロア)<br>マス目最小 (フロア)<br>マス目最長 <br>(1階分の走行距離)')}</td>
+<td class="bugd">${T(
+  'The following 5 options <strong>need no conditions at all</strong>. They always search <strong>Rank DD</strong> with 16 floors forced, and look for the extreme value of a <strong>single floor</strong> rather than a whole map.<br>This group finds the floor with the most / fewest white tiles, or the longest up-to-down staircase distance. Results are grouped by <strong>floor area class</strong> (16x16, 15x15 … 10x10), top 10 per group (ties included).',
+  '以下 5 項<strong>不需要任何條件</strong>，固定只搜 <strong>Rank DD</strong> 並強制 16 層，找的是「<strong>某一層樓</strong>」的極値而不是整張地圖。<br>本組找出 單層 白方格最多 / 最少 / 上下樓梯距離最長 的樓層，結果按<strong>樓層面積分類</strong>（16x16、15x15 … 10x10）分組，每組取前 10 (同分全納)。',
+  'ここからの 5 項目は常に <strong>Rank DD</strong>・16 フロア強制で検索し、地図全体でなく「<strong>1 フロア</strong>」の極端な値を探す。<br>本グループは 1 フロアの白マスが最多／最少、あるいは上り～下り階段の距離が最長のフロアを探す。結果は<strong>フロアサイズ</strong> (16x16、15x15 … 10x10) ごとにグループを分け、各グループの上位 10 件 (同点は全て含む) を表示する。'
+)}</td>
+</tr>
+<tr>
+<td class="bug">${T('Max Chamber Area<br>(Floor)','單層最大<br>イケない通路面積','イケない通路<br>の最大面積 (フロア)')}</td>
+<td class="bugd">${T(
+  'Finds the largest Chamber on a single floor, <strong>counting only 3 tiles or more</strong>.<br>Results are grouped by <strong>tile count</strong>, with every entry in a group listed.',
+  '找出 單層 中最大的一段「イケない通路」，<strong>只計 3 格以上</strong>。<br>結果按<strong>格數</strong>分組，每組全數列出。',
+  '1 フロア内でマス目最大の「イケない通路」を探す。<strong>3 マス以上のみ対象</strong>。<br>結果はマス目ごとにグループを分けて表示する。'
+)}</td>
+</tr>
+<tr>
+<td class="bug">${T('Max Ghost Stairs<br>(Floor)','單層最多幽靈樓梯','ゴースト階段<br>最多 (フロア)')}</td>
+<td class="bugd">${T(
+  'Finds the floor with the most ghost staircases.<br><strong>No grouping</strong> — the top 50; if the 50th place is tied, the list extends until that tie is exhausted.',
+  '找出 單層 幽靈樓梯最多的樓層。<br><strong>不分組</strong>，取前 50 名，若第 50 名有同分，則一路收到同分結束。',
+  '1 フロア内のゴースト階段が最も多いフロアを探す。<br>上位 50 件。50 位が同点の場合はその同点が尽きるまで延長する。'
+)}</td>
+</tr></script>
+<script type="text/html" id="SpecialFloor_Table"><tr class=hdr2>
+<th class=w90>${T('Type','類型','種別')}</th>
+<th>${T('Description','說明','説明')}</th>
+</tr>
+<tr>
+<td class="bug">${T('No-enemy','敵無')}</td>
+<td class="bugd">${T('No monsters appear on that floor','整層樓不出現任何怪物','そのフロアにモンスターが出ない')}</td>
+</tr>
+<tr>
+<td class="bug">${T('ONLY','ONLY','オンリー')}</td>
+<td class="bugd">${T('Only ','整層樓只出現 ','そのフロアに出るモンスターは ')}<strong class=cfff>1</strong>${T(' type of monster appears on that floor',' 種怪物',' 種類')}</td>
+</tr>
+<tr>
+<td class="bug">${T('Reduced<br><span class=k16>2/3/4-enemy</span>','敵減')}</td>
+<td class="bugd">${T('','整層樓只出現 ','そのフロアに出るモンスターは ')}<strong class=cfff>${T('2 – 4','2 ~ 4','2〜4')}</strong>${T(' types of monsters appear on that floor',' 種怪物',' 種類')}</td>
+</tr>
+<tr>
+<td class="bug">${T('Partially No-enemy','部分敵無')}</td>
+<td class="bugd">${T('All monsters appear, but there is a "no-spawn zone" in the bottom-right of the floor','整層樓能出現所有怪物，但在右下角有一片不出現任何怪物的區域','全てのモンスターが出るものの、フロアの右下に「モンスターの出ないエリア」がある')}</td>
+</tr>
+<tr>
+<td class="bug">${T('Multiple Sp. Floors','複數特殊層','複数の特殊フロア')}</td>
+<td class="bugd">${T('A single map has ','一張地圖有 ','その地図に ')}<strong class=cfff>${T('2 or more','2 個或以上','2 つ以上')}</strong>${T(' special floors',' 的特殊樓層',' の特殊フロアがある')}</td>
+</tr>
+<tr>
+<td class="bug">Flag0<br><span class=k16>${T('(D value)','(D 値)')}</span></td>
+<td class="bugd">${T('The number of white tiles in the "no-spawn zone" at the bottom-right of a special floor.','特殊樓層右下角，不出現任何怪物的區域中的白方格數。','特殊フロアの右下、「モンスターの出ないエリア」にある白マスの数。')}<br><span class=c888>${T('In search results, it is shown as ','搜尋結果中，以 ','検索結果では ')}<span class="flag-d">15</span>${T('.',' 這樣的圖案來表示。',' のように表示される。')}</span><br><span class=c39c5bb>${T('※ In this zone, the "Map Method" can be used to control monster drops','※ 此區域可使用「地圖法秘技」來操縱怪物掉寶','※ このエリアに「地図法」でモンスターのアイテムをドロップさせることができる')}</span></td>
+</tr></script>
+<script type="text/html" id="BugDepth02_Table"><tr class=hdr2><th>${T('Orig. SMR','原始 SMR','元の SMR')}</th><th>${T('Bug Depth','Bug 樓層深度','Bug 深さ')}</th><th>${T('Result','結果')}</th></tr>
+<tr><td>1</td><td>2</td><td class=cf84>${T('Never increases (original Depth ≥ 2)','必定不增加（原始樓層深度 ≥ 2）','必ず増加しない (元の深さ ≥ 2)')}</td></tr>
+<tr><td>2</td><td>3</td><td>${T('Increases only if original Depth = 2','僅在原始樓層深度 = 2 時增加','元の深さ = 2 の場合のみ増加')}</td></tr>
+<tr><td>3</td><td>4</td><td>${T('Increases if original Depth = 2 or 3','原始樓層深度 = 2 或 3 時增加','元の深さ = 2 または 3 で増加')}</td></tr></script>
+<script type="text/html" id="BugDepth38_Table"><tr class=hdr2><th>${T('Orig. SMR','原始 SMR','元の SMR')}</th><th>${T('Bug Depth','Bug 樓層深度','Bug 深さ')}</th><th>${T('Result','結果')}</th></tr>
+<tr><td>2</td><td>4</td><td class=cf84>${T('Never increases (original Depth ≥ 4)','必定不增加（原始樓層深度 ≥ 4）','必ず増加しない (元の深さ ≥ 4)')}</td></tr>
+<tr><td>3</td><td>5</td><td>${T('Increases only if original Depth = 4','僅在原始樓層深度 = 4 時增加','元の深さ = 4 の場合のみ増加')}</td></tr>
+<tr><td>4</td><td>6</td><td>${T('Increases if original Depth = 4 or 5','原始樓層深度 = 4 或 5 時增加','元の深さ = 4 または 5 で増加')}</td></tr></script>
+<script type="text/html" id="ChestTiming_Table"><tr class=hdr2><th>${T('Seconds','秒數','秒数')}</th><th>${T('Operation','操作方法')}</th></tr>
+<tr><td>11</td><td>${T('Reach the target floor → ','到達目標樓層→','目標フロアに到達→')}<strong class="h2k">${T('immediately return to the previous floor','立即回上一層','すぐに前のフロアに戻る')}</strong>${T(' → Quicksave','→中斷存檔','→中断セーブ')}<br>${T(
+  'After Quickload, mash A while holding Up on the D-pad, go downstairs and open the chest ASAP',
+  '讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 下樓開寶箱',
+  'ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で階段を降りて宝箱を開ける'
+)}</td></tr>
+<tr><td>12</td><td></td></tr>
+<tr><td>13</td><td>${T('Reach the target floor → Quicksave','到達目標樓層→中斷存檔','目標フロアに到達→中断セーブ')}<br>${T('After Quickload, mash A while holding Up on the D-pad, walk 1 round trip ASAP','讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 1 個來回','ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で 1 往復する')}</td></tr>
+<tr><td>14</td><td></td></tr>
+<tr><td>15</td><td>${T('Reach the target floor → ','到達目標樓層→','目標フロアに到達→')}<strong class="h2k">${T('immediately return to the previous floor','立即回上一層','すぐに前のフロアに戻る')}</strong>${T(' → Quicksave','→中斷存檔','→中断セーブ')}<br>${T('After Quickload, mash A while holding Up on the D-pad, walk 1.5 round trips ASAP','讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 1.5 個來回','ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で 1.5 往復する')}</td></tr>
+<tr><td>17</td><td>${T('Reach the target floor → Quicksave','到達目標樓層→中斷存檔','目標フロアに到達→中断セーブ')}<br>${T('After Quickload, mash A while holding Up on the D-pad, walk 2 round trips ASAP','讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 2 個來回','ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で 2 往復する')}</td></tr>
+<tr><td>9+4N</td><td>${T('[When N is a non-integer]','【N 為小數時】','【N が小数のとき】')}<br>${T('Reach the target floor → ','到達目標樓層→','目標フロアに到達→')}<strong class="h2k">${T('immediately return to the previous floor','立即回上一層','すぐに前のフロアに戻る')}</strong>${T(' → Quicksave','→中斷存檔','→中断セーブ')}<br>${T('After Quickload, mash A while holding Up on the D-pad, walk N round trips ASAP','讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 N 個來回','ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で N 往復する')}<br>${T('[When N is an integer]','【N 為整數時】','【N が整数のとき】')}<br>${T('Reach the target floor → Quicksave','到達目標樓層→中斷存檔','目標フロアに到達→中断セーブ')}<br>${T('After Quickload, mash A while holding Up on the D-pad, walk N round trips ASAP','讀檔後，邊連打 A 邊按住上方向鍵，以最快速度 走 N 個來回','ロード後、A を連打しながら上方向キーを押しっぱなしにして、最速で N 往復する')}</td></tr></script>
+<script type="text/html" id="Preemptive_Table"><tr><td>${T('Preemptive?','先制狀態','先制')}</td><td>${T('Effect','效果','効果')}</td><td>${T('Your turns','我方行動','味方の行動')}</td><td>${T('Max moves','我方最多出','使える技の数')}</td></tr>
+<tr><td>${T('Yes','先制','できる')}</td><td>${T('On the first turn, enemies either fail to notice you<br>or are too stunned to move','第一回合 敵怪 未察覺<br>或被嚇得不敢動','最初のターンは敵がこちらに気づかないか、<br>おどろいて動けない')}</td><td>${T('2 turns','2 回合','2 ターン')}</td><td>${T('8 moves','8 招','最大 8 つ')}</td></tr>
+<tr><td>${T('No','非先制','できない')}</td><td>${T('Enemies can act on the first turn','第一回合 敵怪 已能行動','最初のターンから敵が行動できる')}</td><td>${T('1 turn','1 回合','1 ターン')}</td><td>${T('4 moves','4 招','最大 4 つ')}</td></tr></script>
+<script type="text/html" id="BattleAT_Examples"><tr><td>${T('Pattern','Pattern','パターン')}</td><td>${T('Bat.','戰','戦')}</td><td>${T('Bat.-2','戰-2','戦-2')}</td><td>${T('Bat.-4','戰-4','戦-4')}</td><td>${T('Bat.-6','戰-6','戦-6')}</td></tr>
+<tr><td>${T('AT to match<br>(example)','具體湊多少 AT<br>(舉例)','合わせる AT<br>(例)')}</td><td>17</td><td>15</td><td>13</td><td>11</td></tr>
+<tr><td>${T('Move combination<br>(example)','對應招式組合<br>(舉例)','技の組み合わせ<br>（例）')}</td><td>${T('Kacrackle','マヒャデドス')}<br>${T('(1 enemy, 17 AT)','(打1隻怪:17)','（1 匹に 17）')}</td><td>${T('Clap Trap⚔','とうこん討ち⚔')}<br>${T('(1 enemy, 2 hits, 15 AT)','(打1隻怪2下:15)','（1 匹に 2 回で 15）')}</td><td>${T('Power Throw','パワフルスロー')}<br>${T('(2 enemies, 1 hit each, 13 AT)','(打2隻怪各1下:13)','（2 匹に 1 回ずつで 13）')}</td><td>${T('Kafrizz','メラゾーマ')}<br>${T('(1 enemy, 11 AT)','(打1隻怪:11)','（1 匹に 11）')}</td></tr>
+<tr><td>${T('Earlier players’ auto-steal<br>checks given up','浪費頭幾個人<br>的盜賊書判定','最初の何人分の<br>秘伝書判定を見送るか')}</td><td>0</td><td>0</td><td>1</td><td>2</td></tr></script>
+<script type="text/html" id="ATButtons_Table"><tr class="hdr">
+<th class=w70>${T('Button','按鈕','ボタン')}</th>
+<th >${T('Description','功能說明','機能')}</th>
+</tr>
+<tr>
+<td class="bl">AT</td>
+<td class="cc">${T('Set ','指定 ','')}<strong>${T('⑤ Zoom, ⑥ Max Steps and ⑦ Drop Rate','⑤魯拉、⑥最大步數、⑦掉寶率','⑤ルーラ、⑥最大ステップ数、⑦ドロップ率')}</strong>${T(' to find map Seeds that match ',' 搜尋符合 ','を指定し、')}<strong>${T('⑧ Drop Pattern','⑧掉寶 Pattern','⑧ドロップパターン')}</strong>${T(
+  '. Results also show ③ the monster summoned by Whistle and ④ Deftness. These two values do not filter the results.',
+  ' 的地圖 Seed。搜尋結果會一併顯示 ③被「くちぶえ」呼叫的怪物 與 ④靈巧值，但不作為篩選條件。',
+  'に合う地図の Seed を検索する。③「くちぶえ」で呼び出すモンスターと ④きようさも結果に表示されるが、絞り込みには使わない。'
+)}</td>
+</tr>
+<tr>
+<td class="tl">M</td>
+<td class="cc">${T('Find map Seeds that ','搜尋 使用地圖法秘技後 ','地図法を使うと')}<strong style=color:#FFC90E>${T('guarantee Whistle will summon the monster selected in ③','必定能用「くちぶえ」呼叫出 ③指定怪物','③で指定したモンスターを「くちぶえ」で必ず呼び出せる')}</strong>${T(
+  ' when you use the Map Method. You can also filter by ④ maximum Deftness, ⑤ Zoom, ⑥ Max Steps, ⑦ Drop Rate and ⑧ Drop Pattern.',
+  ' 的地圖 Seed。可選填 ④靈巧值上限、⑤魯拉、⑥最大步數、⑦掉寶率、⑧掉寶 Pattern 作為附加篩選條件。',
+  '地図の Seed を検索する。④きようさの上限、⑤ルーラ、⑥最大ステップ数、⑦ドロップ率、⑧ドロップパターンでさらに絞り込める。'
+)}<br><strong>${T('Note','注')}</strong>${T(
+  '　To avoid listing the same Seed at many different Ranks, M ignores “Search all Ranks” unless you specify a BQ.',
+  '：為減少相同 Seed 不同 Rank 的搜尋結果霸佔版面，本搜尋功能被設定為 不讓「掃描所有 Rank」方框生效，指定 BQ 時除外。',
+  '　同じ Seed で Rank だけが違う結果が並ぶのを防ぐため、Base 値（BQ）を指定した場合を除き、「全てのRankを検索」のチェックは無効になる。'
+)}</td>
+</tr>
+<tr>
+<td class="tl">DETAIL</td>
+<td class="cc">${T('Enter ','指定 ','')}<strong style=color:#FFAEC9>${T(
+  'the map Seed, ① Type, ② FloorMR, ④ maximum Deftness, ⑤ Zoom, ⑧ Drop Pattern and ⑥ Max Steps',
+  '地圖 Seed、①地形、②FloorMR、④靈巧值上限、⑤魯拉、⑧掉寶 Pattern、⑥最大步數',
+  '地図の Seed、①地形、②FloorMR、④きようさの上限、⑤ルーラ、⑧ドロップパターン、⑥最大ステップ数'
+)}</strong>${T('. In the ','，','を指定する。')}<strong style=color:#99D9EA>${T(
+  'Solver settings, Stats applies the vocations and stats of all four party members, and Multi lets multiple players use Egg On and scroll skills',
+  'Solver (Stats → 讓 隊伍 4 人的職業及數值 生效，Multi → 多人連線 解鎖多人使用 おうえん / 秘傳書招式)',
+  'Solver で Stats をオンにすると 4 人の職業とステータスが反映され、Multi をオンにするとマルチプレイで複数人が「おうえん」や秘伝書の技を使える'
+)}</strong>${T('. Specify ','，','。さらに')}<strong style=color:#B5E61D>${T('the number of enemy groups, the support monsters and the level of the Thief’s Theory holders','敵組 (敵怪有幾組)、跟班怪物種類、盜賊秘傳書持有者 Lv','敵のグループ数、お供の種類、盗賊の秘伝書を持つキャラクターの Lv')}</strong>${T('. DETAIL then calculates ',' 的情況下，算出 ',' を指定すると、')}<strong style=color:#c018a0>${T('which moves to use in battle to get the exact drops you want','戰鬥中 應該出甚麼招式組合 才能精準掉寶','狙ったアイテムを落とさせるために、戦闘でどの技をどう組み合わせればよいか')}</strong>${T('.','。','が分かる。')}<br>${T(
+  'DETAIL is a separate calculator. A guide for the DETAIL screen is planned, but work on it has yet to start.',
+  '注：DETAIL 是一個 附加的小工具，與搜尋無關。將來作者會在 DETAIL 的界面中提供 DETAIL 專用的說明書 (現在還沒開始做)。',
+  'DETAIL は検索とは独立した補助ツール。専用の説明書は今後 DETAIL の画面内に用意する予定で、まだ作成には着手していない。'
+)}</td>
+</tr></script>
+<script type="text/html" id="SeedMethods_Table"><tr><th>${T('Seed','種子名稱','種')}</th><th>1 (まさゆき)</th><th>1 (臼倉)</th><th>2 (新宿)</th><th>${T('3 (Reduced)','3 (敵減)')}</th><th>${T('3.5 (Door)','3.5 (扉)')}</th><th>4 (6A8F)</th></tr>
+${[
+  [T('Seed of strength','ちからのたね'),'○○◎-◎◎'],
+  [T('Seed of defence','まもりのたね'),'△△○-◎◎'],
+  [T('Seed of agility','すばやさのたね'),'-△○-◎◎'],
+  [T('Seed of deftness','きようさのたね'),'○○○-◎◎'],
+  [T('Seed of sorcery','まりょくのたね'),'××-◎◎◎'],
+  [T('Seed of therapeusis','しんこうのたね'),'○△-△◎◎'],
+  [T('Pretty betsy','うつくしそう'),'-△--◎◎'],
+  [T('Seed of life','命のきのみ'),'△△◎-◎◎'],
+  [T('Seed of magic','ふしぎなきのみ'),'××--◎◎'],
+  [T('Seed of skill','スキルのたね'),'---○○-']
+].map(([name,rating])=>`<tr><th>${name}</th>${Array.from(rating,r=>`<td>${r}</td>`).join('')}</tr>`).join('\n')}</script>
+<script>
+{
+const panel=byId('solverPanel'),books=document.querySelector('label[for="si_t1"] + div');
+[2,2,10,6].forEach((job,index)=>{
+const i=index+1;
+const options=VOC_STATS.map(({jp},n)=>`<option value="${n}"${n===job?' selected':''}>${jp}</option>`).join('');
+const stats=SOLVER_INPUT_FIELDS.map(({dom,preset})=>
+`<input type="number" id="si_${dom}${i}" value="${VOC_STATS[job].s[preset]}" class="sv-stat">`
+).join('\n          ');
+panel.insertAdjacentHTML('beforeend',`<div class="sv-row"><select id="si_job${i}" onchange="applyJobStats(${i})" class="sv-job"><option value="">--</option>${options}</select>
+          <input type="number" id="si_atk${i}" value="" class="sv-stat" min="0" max="999" step="1" placeholder="Auto">
+          ${stats}
+        </div>`);
+books.insertAdjacentHTML('beforeend',`<select id="si_t${i}" onchange="debUpdATDetail()"></select>\n`);
+});
+const selects=[['si_env',2],['at_env',5],['at_mr',9,12]];
+for(const[lang,env,main,support,pattern,level]of[
+['TW','地形','主怪','跟班','Pattern','角色Lv'],
+['EN','Type','Main','Support ','Pattern','Character Lv'],
+['JP','地形','メイン','お供','パターン','キャラ Lv']
+]){
+byId('dw_out_'+lang).insertAdjacentHTML('beforebegin',`<div class=dwrow>
+<label class=dwf>${env}<select id="dw_env_${lang}" onchange="dwUpd('${lang}')">
+</select></label>
+<label class=dwf>FloorMR<select id="dw_mr_${lang}" onchange="dwUpd('${lang}')">
+</select></label>
+<label class=dwf>${main}<select id="dw_mon_${lang}" onchange="dwChanged('${lang}')" class=dw-mon></select></label>
+</div>
+<div class=dwrow>
+<label class=dwf>${support}1<select id="dw_sup1_${lang}" onchange="dwChanged('${lang}')" class=dw-sup1></select></label>
+<label class=dwf>${support}2<select id="dw_sup2_${lang}" onchange="dwChanged('${lang}')" class=dw-sup2></select></label>
+</div>
+<div class=dwrow>
+<label class=dwf>Seed<input id="dw_seed_${lang}" maxlength="4" placeholder="7854" oninput="dwRenderDeb('${lang}')"></label>
+<label class=dwf>${pattern}<select id="dw_pat_${lang}" onchange="dwChanged('${lang}')"></select></label>
+<label class=dwf>${level}<input type="number" id="dw_lv_${lang}" value="99" min="1" max="99" oninput="dwRenderDeb('${lang}')"></label>
+</div>`);
+selects.push(['dw_env_'+lang,4],['dw_mr_'+lang,8,12]);
+}
+for(const[id,selected,max]of selects){
+const select=byId(id);
+for(let i=1;i<=(max||ENV_OPTS.length);i++){
+select.add(new Option(max?i:'',i,i===selected,i===selected));
+}
+}
+}
+</script>
 </body>
 </html>

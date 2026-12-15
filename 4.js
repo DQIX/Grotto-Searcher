@@ -7,7 +7,7 @@ const COLORS={
 6:'#ffd700',
 8:'#ccd8c0'
 };
-const WALL_COLOR='#000';
+const WALL_COLOR='#000',GRID_COLOR='rgba(0,0,0,0.25)';
 const chestItemModes=[[1,'solo',STR_SOLO],[2,'party',STR_PARTY],[4,'ppap','PPAP']];
 const floorGrid=new Path2D();
 for(let p=0;p<=16*TILE_SIZE;p+=TILE_SIZE){
@@ -20,6 +20,20 @@ let mapData=null;
 let activeFloor=0;
 const floorViews=new Map();
 const floorElist=[];
+const tileIndex=(x,y)=>(y<<4)+x;
+const tileCoords=(x,y)=>`(${x},${y})`;
+const MAP_CANVAS_HTML='<div class="map-container"><canvas title=""></canvas><div style="position:absolute;bottom:4px;right:8px;font-size:11px;color:#aaa;font-family:monospace;pointer-events:none"></div></div>';
+function initFloorCanvas(canvas,w,h){
+const width=w*TILE_SIZE,height=h*TILE_SIZE;
+if(canvas.width!==width)canvas.width=width;
+if(canvas.height!==height)canvas.height=height;
+const ctx=canvas.getContext('2d');
+ctx.fillStyle=WALL_COLOR;
+ctx.fillRect(0,0,width,height);
+ctx.textAlign='center';
+ctx.textBaseline='middle';
+return ctx;
+}
 function drawTileCoordinates(ctx,w,h){
 ctx.font='9px monospace';
 ctx.textBaseline='top';
@@ -35,8 +49,8 @@ const up=mapData.getUpStair(f);
 const down=mapData.getDownStair(f);
 const lastFloor=f===mapData.floorCount-1;
 const marks=view.marks=[];
-marks[(down.y<<4)+down.x]={tile:5,label:'▼',hover:lastFloor?'Boss▼':D06+'▼'};
-marks[(up.y<<4)+up.x]={tile:4,label:'▲',hover:D05+'▲'};
+marks[tileIndex(down.x,down.y)]={tile:5,label:'▼',hover:lastFloor?'Boss▼':D06+'▼'};
+marks[tileIndex(up.x,up.y)]={tile:4,label:'▲',hover:D05+'▲'};
 let infoHtml=`<tr><td>${C10}</td><td>${w} × ${h}</td></tr><tr><td>${C11}</td><td>▲ (${up.x}, ${up.y})　${lastFloor?'Boss':'▼'} (${down.x}, ${down.y})</td></tr>`;
 const{hex,state,dValue,kind,count}=floorElist[f];
 const stateHtml=state?` <span style="background:#f4c;color:#fff;padding:1px 5px;border-radius:3px;font-size:10px;margin-left:6px;white-space:nowrap;">${state}</span>`:'';
@@ -61,7 +75,7 @@ infoHtml+=`<tr><td>${C13}</td><td>${boxCount} <font color=#666>${C14}</font></td
 for(let i=0;i<boxCount;i++){
 const box=mapData.getBoxInfo(f,i);
 const rn=CHEST_RANK[box.rank]||box.rank;
-marks[(box.y<<4)+box.x]={tile:6,label:(CHEST_RANK[box.rank]||'?')+(i+1),box:i+1};
+marks[tileIndex(box.x,box.y)]={tile:6,label:(CHEST_RANK[box.rank]||'?')+(i+1),box:i+1};
 infoHtml+=`<tr><td>${C15} ${i+1}</td><td>
 <div class="chest-row"><span class="chest-rank rank-${rn}">Rank ${rn}</span> (${box.x}, ${box.y})</div>
 `;
@@ -78,25 +92,18 @@ const{panel,canvas}=view;
 const info=panel.lastElementChild;
 info.firstElementChild.firstChild.data='B'+(f+1)+'F';
 info.lastElementChild.innerHTML=infoHtml;
-const canvasW=w*TILE_SIZE,canvasH=h*TILE_SIZE;
-if(canvas.width!==canvasW)canvas.width=canvasW;
-if(canvas.height!==canvasH)canvas.height=canvasH;
-const ctx=canvas.getContext('2d');
-ctx.fillStyle=WALL_COLOR;
-ctx.fillRect(0,0,canvasW,canvasH);
+const ctx=initFloorCanvas(canvas,w,h);
 for(let y=0;y<h;y++){
 const row=792+(y<<4);
 for(let x=0;x<w;){
 const start=x++;
 const tile=d[row+start];
 while(x<w&&d[row+x]===tile)x++;
-if(tile===1||tile===3)continue;
+if(!walkable(tile))continue;
 ctx.fillStyle=tile===2||tile===8?COLORS[tile]:COLORS[0];
 ctx.fillRect(start*TILE_SIZE,y*TILE_SIZE,(x-start)*TILE_SIZE,TILE_SIZE);
 }
 }
-ctx.textAlign='center';
-ctx.textBaseline='middle';
 marks.forEach((mark,cell)=>{
 const x=(cell&15)*TILE_SIZE,y=(cell>>4)*TILE_SIZE;
 ctx.fillStyle=COLORS[mark.tile];
@@ -112,7 +119,7 @@ ctx.fillText(mark.label,0,0);
 ctx.restore();
 });
 ctx.lineWidth=2;
-ctx.strokeStyle='rgba(0,0,0,0.25)';
+ctx.strokeStyle=GRID_COLOR;
 ctx.stroke(floorGrid);
 ctx.fillStyle='rgba(0,0,0,0.3)';
 drawTileCoordinates(ctx,w,h);
@@ -143,7 +150,7 @@ view=reusable;
 }else{
 const panel=current.cloneNode(false);
 panel.lang=document.documentElement.lang;
-panel.innerHTML='<div class="map-container"><canvas id="mapCanvas" title=""></canvas><div id="coordDisplay" style="position:absolute;bottom:4px;right:8px;font-size:11px;color:#aaa;font-family:monospace;pointer-events:none"></div></div><div class="floor-info"><h3>B</h3><table></table></div>';
+panel.innerHTML=MAP_CANVAS_HTML+'<div class="floor-info"><h3>B</h3><table></table></div>';
 view={panel,canvas:panel.querySelector('canvas')};
 }
 if(!cached)renderFloor(f,view);
@@ -153,7 +160,7 @@ previous.canvas.removeAttribute('id');
 previous.canvas.nextElementSibling.removeAttribute('id');
 if(!view.panel.isConnected)floors.appendChild(view.panel);
 }else current.replaceWith(view.panel);
-if(!view.panel.id){
+if(!view.canvas.id){
 view.panel.id='floor-content';
 view.canvas.id='mapCanvas';
 view.canvas.nextElementSibling.id='coordDisplay';
@@ -296,6 +303,17 @@ const resultEl=byId('result');
 try{resultEl.scrollIntoView('scrollBehavior'in document.documentElement.style?{behavior:'smooth'}:true);}
 catch(err){resultEl.scrollIntoView(true);}
 }
+function revealInPanel(panel,el){
+if('scrollBehavior'in document.documentElement.style){
+el.scrollIntoView({block:'nearest',inline:'nearest'});
+return;
+}
+const box=panel.getBoundingClientRect(),rect=el.getBoundingClientRect();
+if(rect.top<box.top)panel.scrollTop+=rect.top-box.top;
+else if(rect.bottom>box.bottom)panel.scrollTop+=rect.bottom-box.bottom;
+if(rect.left<box.left)panel.scrollLeft+=rect.left-box.left;
+else if(rect.right>box.right)panel.scrollLeft+=rect.right-box.right;
+}
 const MODAL_TAB_LABELS={TW:'繁體中文',EN:'English',JP:'日本語',SP:'SP'};
 const MODAL_CONFIGS={
 chest:{id:'chestModal',prefix:'ct',langs:['EN','JP']},
@@ -381,28 +399,28 @@ const tileNames=[D01,D02,D03,D02,C11,C11,C15,null,D04];
 function getCanvasTilePoint(canvas,event){
 const rect=canvas.getBoundingClientRect();
 const point=event.touches&&event.touches[0]||event.changedTouches&&event.changedTouches[0]||event;
-return{
-x:Math.floor((point.clientX-rect.left)/TILE_SIZE),
-y:Math.floor((point.clientY-rect.top)/TILE_SIZE),
-};
+const x=Math.floor((point.clientX-rect.left)/TILE_SIZE);
+const y=Math.floor((point.clientY-rect.top)/TILE_SIZE);
+const inside=x>=0&&x*TILE_SIZE<canvas.width&&y>=0&&y*TILE_SIZE<canvas.height;
+return{x,y,cell:inside?tileIndex(x,y):-1};
+}
+function setMapCoordinate(canvas,x,y,label){
+const coord=canvas.nextElementSibling;
+const text=label?tileCoords(x,y)+' '+label:'';
+if(coord.textContent!==text)coord.textContent=text;
 }
 function showMapCoordinate(event){
 const view=floorViews.get(activeFloor);
 if(!view||event.target!==view.canvas)return;
 const{canvas,marks}=view;
-const{x,y}=getCanvasTilePoint(canvas,event);
-const d=mapData.di[activeFloor];
-const inside=x>=0&&x<d[2]&&y>=0&&y<d[3];
-const cell=(y<<4)+x;
-const mark=inside&&marks[cell];
+const{x,y,cell}=getCanvasTilePoint(canvas,event);
+const mark=cell>=0&&marks[cell];
 if(event.type==='click'){
 if(mark&&mark.box)showChestTimer(activeFloor,mark.box-1,x,y);
 return;
 }
-const tile=inside&&d[792+cell];
-const label=inside?`(${x},${y}) ${(mark&&mark.hover)||tileNames[tile]||'tile:'+tile}`:'';
-const coord=canvas.nextElementSibling;
-if(coord.textContent!==label)coord.textContent=label;
+const tile=cell>=0&&mapData.di[activeFloor][792+cell];
+setMapCoordinate(canvas,x,y,cell>=0&&((mark&&mark.hover)||tileNames[tile]||'tile:'+tile));
 canvas.style.cursor=mark&&mark.box?'pointer':'default';
 }
 const MRT_PREVIEW_ROWS=30;
@@ -889,18 +907,15 @@ const target=document.elementFromPoint(e.clientX,e.clientY);
 if(!isModalDragging&&target&&allModalIds.includes(target.id)){target.style.display='none';}
 isModalDragging=false;
 });
-function addHelpBtn(text,title,css,onclick,id){
-const h4=document.querySelector('#unified_search_panel h4');
-if(!h4)return false;
+function addHelpBtn(text,title,css,parent=document.querySelector('#unified_search_panel h4')){
+if(!parent)return null;
 const b=document.createElement('button');
-if(id)b.id=id;
 b.textContent=text;
 b.title=title;
 b.className='help-btn';
 b.style.cssText=css;
-b.onclick=onclick;
-h4.appendChild(b);
-return true;
+parent.appendChild(b);
+return b;
 }
 function onUiReady(init){
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',init,{once:true});
@@ -929,15 +944,15 @@ onDone:d=>{restoreSearchUI(restore);progressSpan.textContent=searchDoneMsg(d.hit
 onError:msg=>handleSearchError('搜尋過程發生錯誤：',msg,restore,progressSpan,hits),
 });
 }
-addHelpBtn('💻','CPU Benchmark','--hb-bd:#088;font-size:11px;',startCPUBenchmark,'cpuBenchBtn');
+const button=addHelpBtn('💻','CPU Benchmark','--hb-bd:#088;font-size:11px;');
+if(button){button.id='cpuBenchBtn';button.onclick=startCPUBenchmark;}
 });
 const DW_L={
 TW:{
-name:md=>md.jp,mainFmt:md=>`${md.jp} (${md.en})`,
 drop:l=>'掉'+l,book:(b,l)=>'書'+b+l,
 tag:['主怪','跟班1','跟班2'],single:'單隻',
-corr:n=>`→ 對照上表「${n===1?'1組':n+'組'}」表頭列`,
-jr:(a,b)=>`判定 ${a}–${b}`,eq5:'＝上表 5 欄',no:'上表未列',
+corr:n=>`→ 對照上表「${n}組」表頭列`,
+jr:'判定',eq5:'＝上表 5 欄',no:'上表未列',
 anchor:'Pattern 錨點（＝判定 1 的 AT 步數）：',
 more:m=>`（共 ${m} 個，僅列前 12）`,
 nf:'AT 38～2037 步內找不到符合的 Pattern 錨點',
@@ -946,11 +961,10 @@ hits:'命中：',leg:'R＝稀有命中　xN＝通常命中　xx＝落空',sep:'�
 nomon:'此 地形×FloorMR 組合無可選主怪。'
 },
 EN:{
-name:md=>md.en,mainFmt:md=>md.en,
 drop:l=>l?'D-'+l:'D',book:(b,l)=>'B'+b+l,
 tag:['Main','Sup1','Sup2'],single:'Single',
-corr:n=>`→ matches the "(${n===1?'1G':n+'G'})" header row above`,
-jr:(a,b)=>`Judg. ${a}–${b}`,eq5:'= 5 cols above',no:'not in table',
+corr:n=>`→ matches the "(${n}G)" header row above`,
+jr:'Judg.',eq5:'= 5 cols above',no:'not in table',
 anchor:'Pattern anchors (AT step of judgment 1): ',
 more:m=>` (${m} total, first 12 shown)`,
 nf:'No matching pattern anchor within AT steps 38–2037',
@@ -959,11 +973,10 @@ hits:'Hits: ',leg:'R = rare hit / xN = normal hit / xx = miss',sep:', ',
 nomon:'No selectable main monster for this terrain × FloorMR.'
 },
 JP:{
-name:md=>md.jp,mainFmt:md=>md.jp,
 drop:l=>'落'+l,book:(b,l)=>'盗'+b+l,
 tag:['メイン','お供1','お供2'],single:'単体',
-corr:n=>`→ 上表「${n===1?'1ｸﾞﾙｰﾌﾟ':n+'ｸﾞﾙｰﾌﾟ'}」の見出し行に対応`,
-jr:(a,b)=>`判定 ${a}–${b}`,eq5:'＝上表の5欄',no:'上表対象外',
+corr:n=>`→ 上表「${n}ｸﾞﾙｰﾌﾟ」の見出し行に対応`,
+jr:'判定',eq5:'＝上表の5欄',no:'上表対象外',
 anchor:'パターンの開始位置（＝判定1のATステップ）：',
 more:m=>`（全 ${m} 件、先頭12件のみ表示）`,
 nf:'AT 38～2037 の範囲に、合うパターンが見つかりません',
@@ -972,109 +985,95 @@ hits:'命中：',leg:'R＝レア成立　xN＝通常成立　xx＝不成立',sep
 nomon:'この地形×FloorMRでは選択可能なモンスターがいません。'
 }
 };
-const DW_CLSC={cr:'#f88',ct:'#39C5BB',cy:'#ffd700',cp:'#c8c',ck:'#cc8'};
-const _dwSel={TW:0,EN:0,JP:0};
-const _dwTmr={};
-function dwRender(L){
-const $=id=>byId(id+'_'+L);
-const out=$('dw_out');
-if(!out)return;
-const X=DW_L[L];
-const monHex=$('dw_mon').value;
-const nameOf=hx=>{const md=MONSTER_DB[hx];return md?X.name(md):'?';};
-const envType=parseInt($('dw_env').value,10),floorMR=parseInt($('dw_mr').value,10);
-const sup=fillSupportSelects([$('dw_sup1'),$('dw_sup2')],getEncounterModel(envType,floorMR,monHex),envType,floorMR,nameOf,true);
+const DW_CLSC=[['cr','#f88'],['ct','#39C5BB'],['cgd'],['cp','#c8c'],['ck','#cc8']];
+function dwRender(L,refresh=false){
+const $=id=>byId('dw_'+id+'_'+L);
+const out=$('out'),env=$('env');
+if(!out||!env)return;
+const X=DW_L[L],lang=L==='EN'?'en':'jp';
+const envType=parseInt(env.value,10),floorMR=parseInt($('mr').value,10),mon=$('mon');
+if(refresh){
+mon.innerHTML='';
+appendSpawnMonsterOptions(mon,getSpawnList(envType,floorMR),md=>L==='TW'?`${md.jp} (${md.en})`:md[lang]);
+}
+const monHex=mon.value,sels=[$('sup1'),$('sup2')];
+const nameOf=hx=>MONSTER_DB[hx]?MONSTER_DB[hx][lang]:'?';
+const sup=fillSupportSelects(sels,getEncounterModel(envType,floorMR,monHex),envType,floorMR,nameOf,true);
 if(!monHex){out.innerHTML=`<span class="dw-hint">${X.nomon}</span>`;return;}
-const groups=[{name:nameOf(monHex),color:'#fff',tag:X.tag[0]}];
-const s1=sup&&$('dw_sup1').value;
-const s2=sup&&$('dw_sup2').value;
-if(s1)groups.push({name:nameOf(s1),color:'#a8f',tag:X.tag[1]});
-if(s2)groups.push({name:nameOf(s2),color:'#8cf',tag:X.tag[2]});
-const n=groups.length;
-const LET=['A','B','C'];
-const BOOK_CLS=['','ct','cgd','cp','ck'];
-const slots=[];
-forEachDropSlot(n,[1,1,1,1],(g,bk)=>{slots.push({lbl:bk?X.book(bk,n>1?LET[g]:''):X.drop(n>1?LET[g]:''),cls:bk?BOOK_CLS[bk]:'cr',g});});
-const seedStr=($('dw_seed')?$('dw_seed').value:'').trim();
-const patKey=$('dw_pat')?$('dw_pat').value:'none';
-let scanHtml='',st=null;
+const groups=[{hex:monHex,name:nameOf(monHex),color:'#fff',tag:X.tag[0]}];
+if(sup)sels.forEach(({value:hex},i)=>{
+if(hex)groups.push({hex,name:nameOf(hex),color:i?'#8cf':'#a8f',tag:X.tag[i+1]});
+});
+const n=groups.length,letters='ABC';
+const seedField=$('seed'),pat=$('pat'),seedStr=seedField&&seedField.value.trim(),patKey=pat&&pat.value;
+let scanHtml='',slots,hits;
 if(seedStr&&patKey&&patKey!=='none'){
 if(!/^[0-9A-Fa-f]{1,4}$/.test(seedStr)){
 scanHtml=`<div style="color:#f66;font-size:11px;margin-bottom:4px">${X.bad}</div>`;
 }else{
-const seed=parseInt(seedStr,16)>>>0;
-const{rare,norm}=dropRarities([monHex,s1,s2].filter(Boolean));
-const lv=Math.min(99,Math.max(1,parseInt($('dw_lv').value,10)||99));
-const tLvs=[lv,lv,lv,lv];
-const evidence=scanDropPatternStarts(seed,patKey,buildDropSlots(n,rare,norm,tLvs),38,2037,60);
-const matches=evidence.map(item=>item.start);
+const{rare,norm}=dropRarities(groups.map(g=>g.hex));
+const lv=Math.min(99,Math.max(1,parseInt($('lv').value,10)||99));
+slots=buildDropSlots(n,rare,norm,[lv,lv,lv,lv]);
+const matches=scanDropPatternStarts(parseInt(seedStr,16),patKey,slots,38,2037,60);
 if(!matches.length){
 scanHtml=`<div style="color:#f80;font-size:11px;margin-bottom:4px">${X.nf}</div>`;
 }else{
-const sel=Math.min(_dwSel[L],matches.length-1);
-_dwSel[L]=sel;
-const seq=evidence[sel].simulation.seq;
-st=[];
-let si=-1;
-for(const e of seq){
-if(e.type.indexOf('(R)')>=0){si++;st[si]=e.red?'R':'x';}
-else if(e.red&&st[si]==='x')st[si]='N';
+const sel=X.sel=Math.min(X.sel,matches.length-1);
+hits={R:[],N:[]};
+let i=-1;
+for(const e of matches[sel].simulation.seq){
+if(e.isR)i++;
+if(e.red)slots[i].hit=e.isR?'R':'N';
 }
-const chips=matches.slice(0,12).map((s,i)=>
-`<span onclick="dwSelStep('${L}',${i})" style="cursor:pointer;padding:0 5px;border:1px solid ${i===sel?'#0f0':'#555'};border-radius:3px;color:${i===sel?'#0f0':'#aaa'};margin:0 3px 2px 0;display:inline-block">${s}</span>`).join('');
+const chips=matches.slice(0,12).map(({start},i)=>
+`<span onclick="dwSelStep('${L}',${i})" style="cursor:pointer;padding:0 5px;border:1px solid ${i===sel?'#0f0':'#555'};border-radius:3px;color:${i===sel?'#0f0':'#aaa'};margin:0 3px 2px 0;display:inline-block">${start}</span>`).join('');
 const moreTxt=matches.length>12?`<span class="dw-detail">${X.more(matches.length)}</span>`:'';
 scanHtml=`<div style="font-size:11px;margin-bottom:4px;color:#0ca">${X.anchor}${chips}${moreTxt}</div>`;
 }
 }
 }
+if(!slots){
+slots=[];
+forEachDropSlot(n,[1,1,1,1],(gIdx,bk)=>slots.push({gIdx,bk}));
+}
 let html=scanHtml+'<div style="margin-bottom:6px;font-size:12px">'+
-groups.map((gr,i)=>`<span style="color:#0ff">${n>1?LET[i]:X.single}</span>＝<span style="color:${gr.color}">${gr.name}</span><span class="dw-detail">(${gr.tag})</span>`).join('　')+
+groups.map((gr,i)=>`<span style="color:#0ff">${n>1?letters[i]:X.single}</span>＝<span style="color:${gr.color}">${gr.name}</span><span class="dw-detail">(${gr.tag})</span>`).join('　')+
 `　<span class="dw-hint">${X.corr(n)}</span></div>`;
 html+='<table class="h1c" style="margin-bottom:4px">';
-for(let r=0;r*5<slots.length;r++){
-html+='<tr><td class="bg" style="width:18%">'+X.jr(r*5+1,r*5+5)+(
+for(let r=0;r<slots.length;r+=5){
+html+='<tr><td class="bg" style="width:18%">'+X.jr+' '+(r+1)+'–'+(r+5)+(
 r===0?`<br><span style="color:#0ca;font-size:10px">${X.eq5}</span>`:`<br><span class="dw-detail">${X.no}</span>`)+'</td>';
 for(let c=0;c<5;c++){
-const s=slots[r*5+c];
+const{gIdx,bk,hit}=slots[r+c],group=groups[gIdx],letter=n>1?letters[gIdx]:'';
+const label=bk?X.book(bk,letter):X.drop(letter),[cls,color]=DW_CLSC[bk];
 let stat='',bg='';
-if(st){
-const v=st[r*5+c];
-if(v==='R'){stat='<br><b class="cr">R</b>';bg=';background:#2a0a0a';}
-else if(v==='N'){stat='<br><b class="cc">xN</b>';bg=';background:#0a2020';}
+if(hits){
+if(hit==='R'){stat='<br><b class="cr">R</b>';bg=';background:#2a0a0a';}
+else if(hit==='N'){stat='<br><b class="cc">xN</b>';bg=';background:#0a2020';}
 else stat='<br><span class="cx">xx</span>';
+if(hit)hits[hit].push(`<span style="color:${color};font-weight:bold">${label}</span>·<span style="color:${group.color}">${group.name}</span>`);
 }
-html+=`<td style="padding:4px${bg}"><b class="${s.cls}">${s.lbl}</b><br><span style="color:${groups[s.g].color};font-size:11px">${groups[s.g].name}</span>${stat}</td>`;
+html+=`<td style="padding:4px${bg}"><b class="${cls}">${label}</b><br><span style="color:${group.color};font-size:11px">${group.name}</span>${stat}</td>`;
 }
 html+='</tr>';
 }
 html+='</table>';
-if(st){
-const hitR=[],hitN=[];
-st.forEach((v,i)=>{if(v==='R')hitR.push(i);else if(v==='N')hitN.push(i);});
-const fmt=i=>`<span style="color:${DW_CLSC[slots[i].cls]};font-weight:bold">${slots[i].lbl}</span>·<span style="color:${groups[slots[i].g].color}">${groups[slots[i].g].name}</span>`;
-html+=`<div style="font-size:11px;margin-bottom:2px"><span style="color:#0ca">${X.hits}</span><span style="color:#f88;font-weight:bold">R </span>${hitR.length?hitR.map(fmt).join(X.sep):'—'}　<span style="color:#ccc;font-weight:bold">N </span>${hitN.length?hitN.map(fmt).join(X.sep):'—'}<span style="color:#555;font-size:10px">　${X.leg}</span></div>`;
+if(hits){
+html+=`<div style="font-size:11px;margin-bottom:2px"><span style="color:#0ca">${X.hits}</span><span style="color:#f88;font-weight:bold">R </span>${hits.R.join(X.sep)||'—'}　<span style="color:#ccc;font-weight:bold">N </span>${hits.N.join(X.sep)||'—'}<span style="color:#555;font-size:10px">　${X.leg}</span></div>`;
 }
 out.innerHTML=html;
 }
-function dwUpd(L){
-const $=id=>byId(id+'_'+L);
-const envEl=$('dw_env');
-if(!envEl)return;
-_dwSel[L]=0;
-const envType=parseInt(envEl.value,10);
-const floorMR=parseInt($('dw_mr').value,10);
+function dwSelStep(L,i,refresh=false){DW_L[L].sel=i;dwRender(L,refresh);}
+function dwUpd(L){dwSelStep(L,0,true);}
+function dwChanged(L){dwSelStep(L,0);}
+function dwRenderDeb(L){
 const X=DW_L[L];
-const monSel=$('dw_mon');
-monSel.innerHTML='';
-const spawnList=getSpawnList(envType,floorMR);
-if(spawnList.length)appendSpawnMonsterOptions(monSel,spawnList,X.mainFmt);
-dwRender(L);
+X.sel=0;
+if(!X.renderLater)X.renderLater=debounce(()=>dwRender(L),200);
+X.renderLater();
 }
-function dwChanged(L){_dwSel[L]=0;dwRender(L);}
-function dwRenderDeb(L){_dwSel[L]=0;clearTimeout(_dwTmr[L]);_dwTmr[L]=setTimeout(()=>dwRender(L),200);}
-function dwSelStep(L,i){_dwSel[L]=i;dwRender(L);}
 function dwInit(){
-['TW','EN','JP'].forEach((L,li)=>{
+MODAL_CONFIGS.h3.langs.forEach((L,li)=>{
 const patSel=byId('dw_pat_'+L);
 const langIndex=[1,0,2][li];
 updateEnvOptions(byId('dw_env_'+L),langIndex);
@@ -1087,85 +1086,14 @@ dwUpd(L);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dwInit);
 else setTimeout(dwInit,0);
-function exportSearchResults(convert){
-try{
-const items=document.querySelectorAll('#searchGrid .search-result-item');
-if(items.length===0){
-alert(A06);
-return;
-}
-let txtContent="RANK,SEED,"+T('Result','搜尋結果','検索結果')+"\n";
-const envNames=new Set(Object.values(ENV_NAMES).flat().map(n=>n.toLowerCase()));
-const keepLine=line=>{
-if(/Lv\.?\s*\d+/i.test(line))return false;
-if(envNames.has(line.toLowerCase()))return false;
-return true;
-};
-const tagLines=row=>{
-const c=row.cloneNode(true);
-c.removeChild(c.firstChild);
-c.querySelectorAll('br').forEach(br=>br.replaceWith('\0'));
-return c.textContent.split('\0').map(t=>t.replace(/[ \t\n\r\f]+/g,' ').trim()).filter(t=>t!=="");
-};
-let seedRows=[];
-const flushSeedRows=()=>{
-seedRows.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-for(const r of seedRows)txtContent+=r[2];
-seedRows=[];
-};
-items.forEach(item=>{
-if(item.classList.contains('srs')){
-const seed=+item.dataset.seed,lines=[...item.querySelectorAll('.srs-lines > span')];
-for(const b of item.querySelectorAll('.srs-ranks button')){
-const rank=b.textContent,fc=+b.dataset.fc,row=b.parentNode.classList.contains('srs-rr')?b.parentNode:null;
-const text=[...(row?tagLines(row):[]),...lines.filter(s=>+s.dataset.f<fc).map(s=>s.textContent.trim())].filter(keepLine).join(" / ");
-seedRows.push([MAP_RANK.indexOf(parseInt(rank,16)),seed,`${rank},${hex4(seed)},${text}${b.dataset.hasD==="true"?",D":""}\n`]);
-}
-return;
-}
-flushSeedRows();
-let lines=item.innerText.split('\n').map(s=>s.trim()).filter(s=>s!=="");
-if(lines.length===0)return;
-let firstLine=lines[0];
-let seed="";
-let rank="--";
-let seedMatch=firstLine.match(/^([0-9A-F]{4})/i);
-if(seedMatch)seed=seedMatch[1].toUpperCase();
-let rankMatch=firstLine.match(/\(Rank\s*([0-9A-F]{2})\)/i);
-if(rankMatch)rank=rankMatch[1].toUpperCase();
-let resultLines=lines.slice(1).filter(keepLine);
-let resultText=resultLines.join(" / ");
-if(/^(B3F|B4F|B9F|B10F)\s+(Solo|Party|一人旅|即開)/i.test(resultText)||/^B\d+F\s+[⑤⑨]\s*x/.test(resultText)){
-const itemName=item.closest('#searchGrid').dataset.searchItem;
-if(itemName)resultText=`${getDispItem(itemName)} ${resultText}`;
-}
-txtContent+=`${rank},${seed},${resultText}${item.dataset.hasD==="true"?",D":""}\n`;
-});
-flushSeedRows();
-const[content,type,ext]=convert?convert(txtContent):[txtContent,'text/plain','txt'];
-const blob=new Blob([content],{type:type+';charset=utf-8'});
-const url=URL.createObjectURL(blob);
-const a=document.createElement('a');
-a.href=url;
-const legacyIOS=/iP(?:hone|ad|od).*OS 12[_\.]/.test(navigator.userAgent);
-if(legacyIOS||!('download'in a)){a.target='_blank';a.rel='noopener';}
-else a.download=`DQ9_Search_Results_${new Date().getTime()}.${ext}`;
-document.body.appendChild(a);
-a.click();
-document.body.removeChild(a);
-setTimeout(()=>URL.revokeObjectURL(url),60000);
-}catch(error){
-alert(A07+error.message);
-console.error("匯出錯誤詳細資訊：",error);
-}
-}
 function searchResultsCSV(txt){
-const rows=[['Rank','Seed',G06,T('BQ','BQ','Base値'),T('Map Name','地圖名','地図名'),'Lv','Boss','SMR',G10,C02,...'SABCDEFGHI',T('ElistOfs Status','ElistOfs狀態','ElistOfs状態')].join(',')];
+const header=['Rank','Seed',G06,T('BQ','BQ','Base値'),T('Map Name','地圖名','地図名'),'Lv','Boss','SMR',G10,C02,...'SABCDEFGHI',T('ElistOfs Status','ElistOfs狀態','ElistOfs状態')],rows=[header.join(',')];
 const cell=v=>(v=''+v,/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v);
-for(const line of txt.split('\n').slice(1)){
-const[rStr,seedHex]=line.split(','),info=[];
+const keys=typeof txt==='string'?txt.split('\n').slice(1).map(line=>line.split(',',2)):txt;
+for(const[rStr,seedHex]of keys){
 if(!seedHex)continue;
-let locs=[['','']];
+const info=[];
+let locs;
 if(RANKS[rStr]){
 const e=new GrottoDetail();
 e.MapSeed=parseInt(seedHex,16);
@@ -1180,12 +1108,86 @@ if(outputOrder.length)locs=outputOrder.map(o=>[hex2(o.location),o.timer===QUEST0
 info.push(dispName(e).replace(/ ?Lv\.?\d+$/,''),e._details[4],dispBoss(e),e.monsterRank,e.floorCount,ENV_OPTS[e._details[3]-1]);
 for(let r=10;r>=1;r--)info.push(box[r]);
 info.push(elist.join(' / '));
-}else while(info.length<17)info.push('');
+}else info.length=header.length-4;
+if(!locs)locs=[['','']];
 for(const loc of locs)rows.push([rStr,seedHex,...loc].map(v=>v&&`="${v}"`).concat(info).map(cell).join(','));
 }
 return['\uFEFF'+rows.join('\n')+'\n','text/csv','csv'];
 }
-window.addEventListener('DOMContentLoaded',()=>{
+function exportSearchResults(convert){
+try{
+const items=document.querySelectorAll('#searchGrid .search-result-item');
+if(items.length===0){
+alert(A06);
+return;
+}
+const csv=convert===searchResultsCSV,seedRows=[];
+const rows=csv?[]:['RANK,SEED,'+T('Result','搜尋結果','検索結果')+'\n'];
+const envNames=!csv&&new Set(Object.values(ENV_NAMES).flat().map(n=>n.toLowerCase()));
+const keepLine=line=>!/Lv\.?\s*\d+/i.test(line)&&!envNames.has(line.toLowerCase());
+const tagLines=row=>{
+const c=row.cloneNode(true);
+c.removeChild(c.firstChild);
+c.querySelectorAll('br').forEach(br=>br.replaceWith('\0'));
+return c.textContent.split('\0').map(t=>t.replace(/[ \t\n\r\f]+/g,' ').trim()).filter(Boolean);
+};
+const formatRow=(el,rank,seed,lines,grouped=false)=>{
+if(csv)return[rank,seed];
+if(grouped){
+const row=el.parentNode,fc=+el.dataset.fc;
+const tags=row.classList.contains('srs-rr')?tagLines(row):[];
+for(const s of lines)if(+s.dataset.f<fc)tags.push(s.textContent.trim());
+lines=tags;
+}
+let resultText=lines.filter(keepLine).join(' / ');
+if(!grouped&&(/^(B3F|B4F|B9F|B10F)\s+(Solo|Party|一人旅|即開)/i.test(resultText)||/^B\d+F\s+[⑤⑨]\s*x/.test(resultText))){
+const itemName=el.closest('#searchGrid').dataset.searchItem;
+if(itemName)resultText=`${getDispItem(itemName)} ${resultText}`;
+}
+return`${rank},${seed},${resultText}${el.dataset.hasD==='true'?',D':''}\n`;
+};
+const flushSeedRows=()=>{
+if(!seedRows.length)return;
+seedRows.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+for(const r of seedRows)rows.push(r[2]);
+seedRows.length=0;
+};
+for(const item of items){
+if(item.classList.contains('srs')){
+const seed=+item.dataset.seed,seedHex=hex4(seed),lines=!csv&&item.querySelectorAll('.srs-lines > span');
+for(const b of item.querySelectorAll('.srs-ranks button')){
+const rank=b.textContent;
+seedRows.push([MAP_RANK.indexOf(parseInt(rank,16)),seed,formatRow(b,rank,seedHex,lines,true)]);
+}
+continue;
+}
+flushSeedRows();
+const text=item.innerText.trim();
+if(!text)continue;
+const[first,...lines]=text.split('\n',csv?1:undefined);
+const seed=first.match(/^[0-9A-F]{4}/i),rank=first.match(/\(Rank\s*([0-9A-F]{2})\)/i);
+rows.push(formatRow(item,rank?rank[1].toUpperCase():'--',seed?seed[0].toUpperCase():'',!csv&&lines.map(s=>s.trim()).filter(Boolean)));
+}
+flushSeedRows();
+const data=csv?rows:rows.join('');
+const[content,type,ext]=convert?convert(data):[data,'text/plain','txt'];
+const blob=new Blob([content],{type:type+';charset=utf-8'});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+const legacyIOS=/iP(?:hone|ad|od).*OS 12[_\.]/.test(navigator.userAgent);
+if(legacyIOS||!('download'in a)){a.target='_blank';a.rel='noopener';}
+else a.download=`DQ9_Search_Results_${Date.now()}.${ext}`;
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+setTimeout(()=>URL.revokeObjectURL(url),60000);
+}catch(error){
+alert(A07+error.message);
+console.error("匯出錯誤詳細資訊：",error);
+}
+}
+onUiReady(()=>{
 const txt=byId('btnExport'),csv=txt.cloneNode(),pair=document.createElement('span');
 csv.removeAttribute('id');
 csv.removeAttribute('data-i18n');
@@ -1195,7 +1197,7 @@ pair.className='cb-pair';
 txt.before(pair);
 pair.append(txt,csv);
 });
-window.addEventListener('DOMContentLoaded',()=>{
+onUiReady(()=>{
 const{userAgent,platform,maxTouchPoints}=navigator;
 const appleTouch=/iPhone|iPad|iPod/.test(userAgent)||(platform==='MacIntel'&&maxTouchPoints>1);
 if(!appleTouch&&!/Android/.test(userAgent))return;
@@ -1230,42 +1232,34 @@ keypad.hidden=true;
 keypad.setAttribute('role','group');
 keypad.innerHTML=Array.from('DEFABC7894561230',key=>`<button type="button" value="${key}"${/[A-F]/.test(key)?' data-hex':''}>${key}</button>`).join('')
 +'<button type="button" value="Enter">↵</button><button type="button" value="Backspace">⌫</button>';
+const controls=keypad.querySelectorAll('[value="Enter"],[value="Backspace"]');
 document.body.appendChild(keypad);
-const numberName=T('Numeric keypad','數字鍵盤','数字キーパッド');
-const hexName=T('Hexadecimal keypad','十六進位鍵盤','16進数キーパッド');
-const backspaceName=T('Backspace','退格','後退');
-const enterName=T('Enter','確認','確定');
-const viewport=window.visualViewport;
-const root=document.documentElement;
+const labels={
+number:T('Numeric keypad','數字鍵盤','数字キーパッド'),hex:T('Hexadecimal keypad','十六進位鍵盤','16進数キーパッド'),
+Backspace:T('Backspace','退格','後退'),Enter:T('Enter','確認','確定')
+};
+const viewport=window.visualViewport,root=document.documentElement;
 let input=null,modal=null,initialValue='',keypadEdited=false,replaceNumber=false;
 let modalScroller=null,modalScrollTop=0,landscape,resizeFrame=0,revealField=false;
 const placeKeypad=(panning=false)=>{
 if(!input)return;
-const width=viewport?viewport.width:innerWidth;
-const height=viewport?viewport.height:innerHeight;
-const left=viewport?viewport.offsetLeft:0;
-const top=viewport?viewport.offsetTop:0;
+const{width,height,offsetLeft:left=0,offsetTop:top=0}=viewport||{width:innerWidth,height:innerHeight};
 keypad.style.left=(left+width/2)+'px';
 keypad.style.top=(top+height-8)+'px';
 keypad.style.width=(width-16)+'px';
 keypad.style.maxHeight=(height*(1-keypadFreePercent/100))+'px';
-if(root.dataset.keypad&&(modal||!panning)){
-const bottom=keypad.getBoundingClientRect().top-8;
-if(modal){
-const rect=modal.getBoundingClientRect();
-const insets=[top-rect.top,rect.right-left-width,rect.bottom-bottom,left-rect.left];
+if(panning&&!modal)return;
+const bottom=keypad.getBoundingClientRect().top-8,rect=modal&&modal.getBoundingClientRect();
+const insets=modal?[top-rect.top,rect.right-left-width,rect.bottom-bottom,left-rect.left]:[innerHeight-bottom];
 root.style.setProperty('--keypad-inset',insets.map(n=>Math.max(0,n)+'px').join(' '));
-}else{
-root.style.setProperty('--keypad-inset',Math.max(0,innerHeight-bottom)+'px');
+if(!modal){
 const overlap=input.getBoundingClientRect().bottom-bottom;
 if(overlap>0)window.scrollBy(0,Math.ceil(overlap));
-}
-}
-if(modal&&!panning){
+}else if(!panning){
 const nextLandscape=width>height;
-if(modalScroller&&landscape!==undefined&&landscape!==nextLandscape)modalScroller.scrollTop=modalScrollTop;
+if(landscape!==undefined&&landscape!==nextLandscape)modalScroller.scrollTop=modalScrollTop;
 landscape=nextLandscape;
-input.scrollIntoView({block:'nearest',inline:'nearest'});
+revealInPanel(modalScroller,input);
 }
 };
 const scheduleKeypad=event=>{
@@ -1287,7 +1281,8 @@ viewport.addEventListener('scroll',scheduleKeypad);
 document.addEventListener('mousedown',event=>{
 const field=event.target;
 if(event.button!==0||!keypadFields.has(field)||document.activeElement===field)return;
-field.focus({preventScroll:true});
+if('scrollBehavior'in root.style)field.focus({preventScroll:true});
+else field.focus();
 if(document.activeElement===field)event.preventDefault();
 });
 document.addEventListener('focusin',event=>{
@@ -1297,19 +1292,19 @@ const nextModal=field.closest('.modal-overlay');
 if(modal&&modal!==nextModal)delete modal.dataset.keypad;
 modal=nextModal;
 modalScroller=modal&&(field.closest('.modal-lang-scroll,.modal-body')||modal.firstElementChild);
-modalScrollTop=modalScroller?modalScroller.scrollTop:0;
+if(modal){
+modalScrollTop=modalScroller.scrollTop;
 landscape=undefined;
-if(modal)modal.dataset.keypad='';
+modal.dataset.keypad='';
+}
 root.dataset.keypad=modal?'modal':'page';
 input=field;
 initialValue=field.value;
 keypadEdited=false;
 replaceNumber=field.type==='number';
-if(replaceNumber)keypad.dataset.mode='number';
-else keypad.dataset.mode='hex';
-keypad.setAttribute('aria-label',replaceNumber?numberName:hexName);
-keypad.querySelector('[value="Backspace"]').setAttribute('aria-label',backspaceName);
-keypad.querySelector('[value="Enter"]').setAttribute('aria-label',enterName);
+keypad.dataset.mode=replaceNumber?'number':'hex';
+keypad.setAttribute('aria-label',labels[keypad.dataset.mode]);
+for(const button of controls)button.setAttribute('aria-label',labels[button.value]);
 if(!replaceNumber)field.select();
 keypad.hidden=false;
 placeKeypad();
@@ -1349,19 +1344,18 @@ if(key==='Enter'){
 input.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
 return;
 }
-const previous=input.value;
-const backspace=key==='Backspace';
+const previous=input.value,backspace=key==='Backspace',insert=backspace?'':key;
 if(input.type==='number'){
 if(!backspace&&!/^\d$/.test(key))return;
 const value=replaceNumber?'':previous;
 replaceNumber=false;
-input.value=backspace?value.slice(0,-1):value+key;
+input.value=backspace?value.slice(0,-1):value+insert;
 }else{
 const end=input.selectionEnd;
 let start=input.selectionStart;
 if(backspace&&start===end)start=Math.max(0,start-1);
 else if(!backspace&&previous.length-(end-start)>=input.maxLength)return;
-input.setRangeText(backspace?'':key,start,end,'end');
+input.setRangeText(insert,start,end,'end');
 }
 if(input.value!==previous){
 keypadEdited=true;

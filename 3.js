@@ -90,7 +90,7 @@ return supported;
 }
 function start(){
 if(supportsFlexGap())return;
-var selector='.header,.checkbox-field,.cb-pair,.chest-count-row,.si-grid,.si-field,#solverPanel .sv-row,#solverPanel .sv-hdr,.mrt-topbar,.mrt-tbg,.gap2,.gap4,.gap6,.gap8,.chest-count-row>label,[style*="gap:"]';
+var selector='.header,.flex-row,.dwrow,.dwf,.checkbox-field,.cb-pair,.chest-count-row,.si-grid,.si-field,#solverPanel .sv-row,#solverPanel .sv-hdr,.mrt-topbar,.mrt-tbg,.gap2,.gap4,.gap6,.gap8,.chest-count-row>label,[style*="gap:"]';
 var states=new WeakMap(),bases=new WeakMap(),applied=new WeakMap(),ownedStyle=new WeakMap();
 function base(child){
 var saved=bases.get(child);
@@ -427,7 +427,30 @@ if(solverTimes.length>5000)solverTimes.splice(0,1000);
 if(row.diff>=1000&&!row.cancelled)console.log('[Solver] +'+row.diff+'ms '+row.enemy+' AT'+row.bat+(row.round2?' R2':'')+' '+row.owner+' #'+(solverTimes.length-1));
 }
 function solverSlowest(n=20){console.table(solverTimes.map((r,i)=>({i,diff:r.diff,enemy:r.enemy,bat:r.bat,round2:r.round2,owner:r.owner,cancelled:r.cancelled})).sort((a,b)=>b.diff-a.diff).slice(0,n));}
-function copySolverTask(i){const r=i===undefined?solverTimes.slice().sort((a,b)=>b.diff-a.diff)[0]:solverTimes[i];if(!r)return;const text=JSON.stringify(r.task);navigator.clipboard.writeText(text).then(()=>console.log('[Solver] copied +'+r.diff+'ms '+r.enemy+' AT'+r.bat),()=>console.log(text));}
+async function copySolverTask(i){
+const r=i===undefined?solverTimes.slice().sort((a,b)=>b.diff-a.diff)[0]:solverTimes[i];
+if(!r)return;
+const text=JSON.stringify(r.task);
+let copied=false;
+try{
+if(navigator.clipboard&&navigator.clipboard.writeText){
+await navigator.clipboard.writeText(text);
+copied=true;
+}else{
+const field=document.createElement('textarea');
+field.readOnly=true;
+field.value=text;
+field.style.cssText='position:fixed;top:0;left:0;opacity:0';
+document.body.appendChild(field);
+try{
+field.select();
+field.setSelectionRange(0,text.length);
+copied=document.execCommand('copy');
+}finally{field.remove();}
+}
+}catch(err){}
+console.log(copied?'[Solver] copied +'+r.diff+'ms '+r.enemy+' AT'+r.bat:text);
+}
 function queueSolveTask(render,options,idBase,bucketBase,owner,key){
 if(!_dq9PreflightDone){
 const gen=_siSolveGen;
