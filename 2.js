@@ -8644,7 +8644,7 @@ const blocked=ordered&&!priority&&!solverFieldMetal&&!_solverUseStats&&walk.plan
 (walk.splitKill||solverLongBat(walk.T,round));
 const band=limits&&limits.band;
 const raw=band&&limits.raw,boost=limits&&limits.boost;
-const levels=blocked&&walk.splitKill&&!boost&&[];
+const levels=blocked&&walk.splitKill&&!boost&&new Map();
 if(band||blocked||priority&&ordered&&walk.planType==='kill_all'){
 state.hitCap=walk.T;
 const{killTargets:groups,T}=walk,full=(1<<T)-1,{masks}=solverStructureStep(groups,true),field={full,targets:masks[full],main:(1<<groups[0].count)-1},hexId=groups[0].hex;
@@ -9621,6 +9621,10 @@ if(extra&&extra.length)chunks.push([space.extra,extra]);
 function buildSolverShardPayload(spec,roots){
 return solverApplyBuildContext(spec,()=>{
 const{kmc,table}=spec,chunks=[],search=solverMapEntry(_solverDmgCache.search.shards,spec,()=>{
+if(!kmc)for(const space of spec.spaces){
+if(!Array.isArray(space.depths))throw new TypeError('Invalid Solver shard depths');
+for(const depth of space.depths)if(!Number.isInteger(depth)||depth<1||depth>SOLVER_MAX_ACTIONS||depth>table.maxSlots)throw new RangeError('Invalid Solver shard depth');
+}
 const s=buildSolverATSearch(spec.order,spec.bat,table.maxSlots,table);
 s.once=solverOnceMap(s.variants);
 if(spec.pruning){
@@ -9707,8 +9711,8 @@ if(!solverRootInSpace(search.variants[root],space,root))continue;
 if(kmc)solverShardBatch(chunks,space,null,buildKmcRootSpace(spec,space,root,search));
 else for(const depth of space.depths){
 const combos=[],pairs=[],{levels}=search.pruning,cap=space.limits[depth];
-const finish=depth===SOLVER_MAX_ACTIONS?search.pruning.finish:levels&&depth>SOLVER_ROUND_SIZE&&
-(levels[depth]||(levels[depth]=solverWalkPruning([],spec.walk,true,spec.bat,false,{boost:getTensionTier(SOLVER_MAX_ACTIONS-depth).mul})));
+const finish=!spec.pruning&&depth>SOLVER_ROUND_SIZE&&(depth===SOLVER_MAX_ACTIONS?search.pruning.finish:
+levels&&solverMapEntry(levels,depth,()=>solverWalkPruning([],spec.walk,true,spec.bat,false,{boost:getTensionTier(SOLVER_MAX_ACTIONS-depth).mul})));
 walkSolverATCombos(search,space.target,depth,(combo,state,pair)=>{
 if(search.screen&&depth>2&&!search.screen(combo))return;
 if(search.panel&&depth>SOLVER_ROUND_SIZE&&solverPartyCannotClear(combo,search.panel,1,null,true))return;
