@@ -933,8 +933,8 @@ function validateHex(id,minVal,maxVal,padLen,errMsg){
 const el=byId(id);
 if(!el||!el.value)return;
 const v=el.value.trim().toUpperCase();
-if(!v.length||/[^0-9A-F]/.test(v)){alert(errMsg);el.value='';return;}
-const n=parseInt(v,16);
+const n=/^[0-9A-F]+$/.test(v)?parseInt(v,16):NaN;
+if(minVal===undefined)return v?n:undefined;
 if(isNaN(n)||n<minVal||n>maxVal){alert(errMsg);el.value='';return;}
 if(padLen)el.value=v.padStart(padLen,'0');
 }
@@ -2176,3 +2176,7 @@ dispatchSolveQueue();
 };
 }
 };
+function onUiReady(init){
+if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',init,{once:true});
+else init();
+}

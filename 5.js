@@ -185,14 +185,14 @@ function renderResult(errorMessage=C18){
 for(const{canvas}of floorViews.values())canvas.width=0;
 floorViews.clear();
 floorElist.length=0;
-const el=byId('map_summary');
+const el=byId('map_summary'),label=byId('map_box_label'),total=byId('map_box_total');
 const hasMap=!!(mapData&&mapData.floorCount>0);
-byId('map_box_label').textContent=hasMap?C08:'';
-for(const id of['map_box_label','map_box_total'])byId(id).style.display=hasMap?'':'none';
+label.textContent=hasMap?C08:'';
+label.style.display=total.style.display=hasMap?'':'none';
 if(!hasMap){
 el.innerHTML='<div class="error" data-i18n="'+(errorMessage===C17?'C17':'C18')+'">'+errorMessage+'</div>';
 byId('map_box_counts').innerHTML='';
-byId('map_box_total').textContent='';
+total.textContent='';
 byId('map_floors').innerHTML='';
 return;
 }
@@ -218,9 +218,7 @@ const fmtRN=v=>v===-1?`<span style="color:#555;">—</span>`:`<span style="color
 const rnHtml=`<span style="color:#f88;">[R2] ${fmtRN(rn.r2)}</span><br><span style="color:#f88;">[+3] ${fmtRN(rn.r2_3)}</span><br><span style="color:#8cf;">[N2] ${fmtRN(rn.n2)}</span>`;
 const wSum=calcWalkCostUpToFloor(mapData,mapData.floorCount);
 const wHtml=wSum!==null?`<span style="color:#ffc90e;">${fmtStep(wSum)}</span>`:`<span style="color:#555;">—</span>`;
-const boxData=mapData.getMapBoxCounts();
-const boxCounts=boxData.counts;
-const totalBoxes=boxData.total;
+const{counts:boxCounts,total:totalBoxes}=mapData.getMapBoxCounts();
 let boxCountHtmlArr=[];
 for(let r=10;r>=1;r--){
 if(boxCounts[r]>0){
@@ -246,7 +244,7 @@ ${col('A*','','text-align:left;',wHtml)}
 </div>`;
 el.innerHTML=html;
 byId('map_box_counts').innerHTML=boxString;
-byId('map_box_total').textContent=`📦 ${totalBoxes}`;
+total.textContent=`📦 ${totalBoxes}`;
 html='<div class="floor-tabs">';
 const ELIST_TAB_COLORS={none:'#c0c0c0',only:'#FFC90E',reduced:'#B5E61D',partial:'#00A2E8'};
 for(let i=0;i<mapData.floorCount;i++){
@@ -262,13 +260,12 @@ switchFloor(activeFloor);
 }
 function calculate(){
 const seedStr=uiVal('seed').trim();
-const seed=parseInt(seedStr,16);
-const rank=parseInt(uiVal('rank'));
-if(isNaN(seed)||seed<0||seed>0x7FFF||!/^[0-9a-fA-F]{1,4}$/.test(seedStr)){
+if(!/^[0-9a-fA-F]{1,4}$/.test(seedStr)){
 mapData=null;
 renderResult(C17);
 return;
 }
+const seed=parseInt(seedStr,16),rank=parseInt(uiVal('rank'));
 if(mapData&&mapData.floorCount>0&&mapData.MapSeed===seed&&mapData.MapRank===rank){
 switchFloor(0);
 return;
@@ -292,7 +289,7 @@ const jumpFloor=+(button||card).dataset.jf;
 byId('seed').value=seedHex;
 if(rStr)byId('rank').value="0x"+rStr;
 calculate();
-if(mapData&&(typeof jumpFloor==='number'&&jumpFloor%1===0)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
+if(mapData&&Number.isInteger(jumpFloor)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
 const siSeed=byId('si_seed');
 if(siSeed)siSeed.value=seedHex;
 const mR=byId('mrt_inRank');
@@ -349,51 +346,39 @@ pane.dataset.tables='1';
 }finally{_L=previous;}
 });
 }
-function openModal(configKey){
+function openModal(configKey,lang=DISPLAY_LANG){
 byId(MODAL_CONFIGS[configKey].id).style.display='flex';
-switchTab(configKey,['TW','EN','JP'].includes(DISPLAY_LANG)?DISPLAY_LANG:'TW');
+switchTab(configKey,lang);
 }
 function closeModal(configKey){byId(MODAL_CONFIGS[configKey].id).style.display='none';}
 function showChestTimer(floorIndex,boxIndex,x,y){
-const modal=byId('chestModal');
 const title=byId('chestModalTitle');
 const body=byId('chestModalBody');
 const boxInfo=mapData.getBoxInfo(floorIndex,boxIndex);
 const rn=CHEST_RANK[boxInfo.rank]||boxInfo.rank;
 title.textContent=`B${floorIndex+1}F ${C15} ${boxIndex+1} (Rank ${rn}) @ (${x}, ${y})`;
-let results=[];
-let currentStart=0;
-let[currentItemEN,currentItemJP]=mapData.getBoxItem(floorIndex,boxIndex,0);
-for(let s=1;s<=255;s++){
-let[itemEN,itemJP]=mapData.getBoxItem(floorIndex,boxIndex,s);
-if(itemEN!==currentItemEN){
-results.push({start:currentStart,end:s-1,itemEN:currentItemEN,itemJP:currentItemJP});
-currentStart=s;
-currentItemEN=itemEN;
-currentItemJP=itemJP;
-}
-}
-results.push({start:currentStart,end:255,itemEN:currentItemEN,itemJP:currentItemJP});
-let htmlEN='';
-let htmlJP='';
-results.forEach(res=>{
-const rangeStr=res.start===res.end?(res.start+CHEST_TIMER_OFFSET).toString().padStart(3,'0'):`${(res.start+CHEST_TIMER_OFFSET).toString().padStart(3,'0')} ~ ${(res.end+CHEST_TIMER_OFFSET).toString().padStart(3,'0')}`;
-const isHighlight=(res.start<=2&&res.end>=1);
+let current=mapData.getBoxItem(floorIndex,boxIndex,0),start=0,htmlEN='',htmlJP='';
+for(let s=1;s<=256;s++){
+const next=s<256?mapData.getBoxItem(floorIndex,boxIndex,s):null;
+if(next&&next[0]===current[0])continue;
+const end=s-1,first=String(start+CHEST_TIMER_OFFSET).padStart(3,'0');
+const rangeStr=start===end?first:first+' ~ '+String(end+CHEST_TIMER_OFFSET).padStart(3,'0');
+const isHighlight=start<=2&&end>=1;
 const rowStyle=isHighlight?'background: rgba(255, 215, 0, 0.15);border-left: 3px solid #ffd700;padding-left: 8px;':'';
 const textStyle=isHighlight?'color: #ffd700;font-weight: bold;':'';
-const renderRow=item=>`<div class="timer-row" style="${rowStyle}">
+const row=`<div class="timer-row" style="${rowStyle}">
 <span class="timer-range" style="${textStyle}">${rangeStr}</span>
-<span class="timer-item" style="${textStyle}">${item}</span></div>`;
-htmlEN+=renderRow(res.itemEN);
-htmlJP+=renderRow(res.itemJP);
-});
+<span class="timer-item" style="${textStyle}">`;
+htmlEN+=row+current[0]+'</span></div>';
+htmlJP+=row+current[1]+'</span></div>';
+start=s;current=next;
+}
 body.style.padding='0';
 body.style.overflowY='hidden';
 body.style.display='flex';
 body.style.flexDirection='column';
 body.innerHTML=`<div class="modal-tabs"></div><div style="padding: 12px 16px;overflow-y: auto;flex: 1;"><div id="ctListEN">${htmlEN}</div><div id="ctListJP">${htmlJP}</div></div>`;
-modal.style.display='flex';
-switchTab('chest',DISPLAY_LANG!=='EN'?'JP':'EN');
+openModal('chest',DISPLAY_LANG==='EN'?'EN':'JP');
 }
 const tileNames=[D01,D02,D03,D02,C11,C11,C15,null,D04];
 function getCanvasTilePoint(canvas,event){
@@ -434,21 +419,21 @@ MRT_HL['Lucida shard']={bg:'#B5E61D',fg:'#000'};
 ['Dangerous bustier','Fuddle bow'].forEach(i=>MRT_HL[i]={bg:'#FFAEC9',fg:'#000'});
 const MRT_RK_COLORS={10:'#f4f',9:'#fa0',8:'#4cf',7:'#8f8',6:'#ff8',5:'#aaa',4:'#888',3:'#666',2:'#555',1:'#444'};
 const MRT_PRESETS={
-'DD,263C':{custom:{3:[0],4:[0],7:[0],8:[1],9:[0],10:[0],11:[0],12:[0],13:[0],14:[0],15:[0],16:[0]}},
-'B5,3CA2':{custom:{4:[0],5:[0],6:[0],7:[0],8:[0,2],9:[0],10:[1],13:[0],14:[0]}},
-'DD,2E7A':{custom:{3:[0],4:[0],6:[0],7:[1],9:[0],10:[0],11:[0,2],12:[1]}},
-'C9,7FE0':{custom:{3:[0],4:[0,2],5:[0],8:[0],9:[1],10:[0],11:[0],12:[0],13:[0]}},
-'C9,2AC6':{custom:{3:[0,1]}},
-'DD,32BB':{custom:{3:[0,1,2],4:[0,1]}},
-'DD,235E':{custom:{3:[0,1]}},
-'C9,158D':{custom:{3:[0,1]}},
-'DD,5C43':{custom:{3:[0,1],4:[0],5:[1],6:[0],9:[0],10:[0],11:[0],13:[0,1],14:[1]}},
-'DD,47D0':{custom:{3:[0,1],4:[1],5:[0],6:[0],7:[0,1,2],8:[0]}},
-'DD,1341':{custom:{3:[0,1,2],5:[0],6:[0,1],7:[0]}},
+'DD,263C':{3:[0],4:[0],7:[0],8:[1],9:[0],10:[0],11:[0],12:[0],13:[0],14:[0],15:[0],16:[0]},
+'B5,3CA2':{4:[0],5:[0],6:[0],7:[0],8:[0,2],9:[0],10:[1],13:[0],14:[0]},
+'DD,2E7A':{3:[0],4:[0],6:[0],7:[1],9:[0],10:[0],11:[0,2],12:[1]},
+'C9,7FE0':{3:[0],4:[0,2],5:[0],8:[0],9:[1],10:[0],11:[0],12:[0],13:[0]},
+'C9,2AC6':{3:[0,1]},
+'DD,32BB':{3:[0,1,2],4:[0,1]},
+'DD,235E':{3:[0,1]},
+'C9,158D':{3:[0,1]},
+'DD,5C43':{3:[0,1],4:[0],5:[1],6:[0],9:[0],10:[0],11:[0],13:[0,1],14:[1]},
+'DD,47D0':{3:[0,1],4:[1],5:[0],6:[0],7:[0,1,2],8:[0]},
+'DD,1341':{3:[0,1,2],5:[0],6:[0,1],7:[0]},
 };
-let mrtEngine=null,mrtChests=[],mrtVisChests=[],mrtFilter='ALL',mrtCustom=null,mrtHiddenChests=new Set(),mrtRankWidths={};
+let mrtEngine=null,mrtChests=[],mrtVisChests=[],mrtFilter='ALL',mrtHiddenChests=new Set(),mrtRankWidths={};
 let mrtLang=DISPLAY_LANG==='EN'?'en':'jp',mrtRunning=false,mrtRAF=null,mrtOrigin=0,mrtRealSec=0,mrtElapsedMs=0;
-let mrtInputTimer=null;
+let mrtInputTimer=null,mrtTimerText,mrtTimerDisp,mrtBtnStart;
 function mrtMeasureRankWidths(){
 const canvas=document.createElement('canvas');
 const ctx=canvas.getContext('2d');
@@ -463,34 +448,22 @@ for(let i3=TableO[rank-1];i3<TableO[rank];i3++){
 if(acc>99)break;
 acc+=TableP[i3];
 const r=TableR[TableQ[i3]];
-const name=isEN?(r[0]||'\u2014'):(r[1]||r[0]||'\u2014');
+const name=!isEN&&r[1]||r[0]||'\u2014';
 const w=ctx.measureText(name).width;
 if(w>maxW)maxW=w;
 }
 mrtRankWidths[rank]=Math.ceil(maxW)+12;
 }
 }
-function mrtInternalSec(){return mrtRealSec-CHEST_TIMER_OFFSET;}
-function mrtGetStartSec(){
-const el=byId('mrt_timerStart');
-const v=el?parseFloat(el.value):NaN;
-return isNaN(v)?0:v;
-}
 function mrtResizeMain(){
 const tb=document.querySelector('#marathonModal .mrt-topbar');
 const ma=byId('mrt_mainArea');
 if(tb&&ma)ma.style.height=(window.innerHeight-tb.offsetHeight)+'px';
 }
-function mrtIsVis(cd){
-if(mrtFilter==='CUSTOM'&&mrtCustom){const a=mrtCustom[cd.floorNum];return a?a.includes(cd.box):false;}
-if(mrtFilter==='SA')return cd.rank>=9;
-if(mrtFilter==='AB')return cd.rank===9||cd.rank===8;
-return true;
-}
 function mrtRenderRows(){
 const vb=byId('mrt_vbody');
 if(!vb||!mrtVisChests.length)return;
-const is=mrtInternalSec();
+const is=mrtRealSec-CHEST_TIMER_OFFSET;
 const st=Math.max(0,is),ed=st+MRT_PREVIEW_ROWS;
 const isEN=mrtLang!=='jp';
 const cellCls=isEN?'mrt-vcell mrt-vcell-en':'mrt-vcell';
@@ -498,13 +471,12 @@ const parts=[];
 for(let s=st;s<=ed;s++){
 const cur=(s===is),rCls=cur?' mrt-vrow-cur':'';
 parts.push('<div class="mrt-vtime',rCls,'">',String(s+CHEST_TIMER_OFFSET).padStart(3,'0'),'</div>');
-for(let ci=0;ci<mrtVisChests.length;ci++){
-const cd=mrtVisChests[ci];
+for(const cd of mrtVisChests){
 const[en,jp]=mrtEngine.getBoxItem(cd.floor,cd.box,s);
-const hl=en?MRT_HL[en]:null;
+const hl=en?mrtHighlights[en]:null;
 const style=hl?' style="background:'+hl.bg+';color:'+hl.fg+';cursor:pointer"':' style="cursor:pointer"';
-const label=mrtLang==='jp'?(jp||en||'\u2014'):(en||'\u2014');
-parts.push('<div class="',cellCls,rCls,'" data-ck="',cd.floor,':',cd.box,'"',style,'>',label,'</div>');
+const label=!isEN&&jp||en||'\u2014';
+parts.push('<div class="',cellCls,rCls,'" data-ck="',cd.key,'"',style,'>',label,'</div>');
 }
 }
 vb.innerHTML=parts.join('');
@@ -514,59 +486,33 @@ function mrtBuildTable(keepScroll){
 const area=byId('mrt_mainArea');
 const savedScroll=keepScroll?area.scrollLeft:0;
 area.scrollLeft=0;area.scrollTop=0;
-mrtVisChests=mrtChests.filter(cd=>mrtIsVis(cd)&&!mrtHiddenChests.has(cd.floor+':'+cd.box));
-if(!mrtVisChests.length){area.innerHTML='<p style="color:#555;padding:20px;text-align:center">No chests</p>';return;}
-const gridCols='42px '+mrtVisChests.map(cd=>(mrtRankWidths[cd.rank]||100)+'px').join(' ');
-let hdr='<div class="mrt-vhdr-time">sec</div>';
-for(let ci=0;ci<mrtVisChests.length;ci++){
-const cd=mrtVisChests[ci];
+const custom=MRT_PRESETS[mrtFilter];
+mrtVisChests=[];
+let gridCols='42px',hdr='<div class="mrt-vhdr-time">sec</div>';
+for(const cd of mrtChests){
+if(mrtHiddenChests.has(cd.key))continue;
+if(custom){
+const boxes=custom[cd.floor+1];
+if(!boxes||!boxes.includes(cd.box))continue;
+}else if(mrtFilter==='SA'&&cd.rank<9)continue;
+else if(mrtFilter==='AB'&&cd.rank!==9&&cd.rank!==8)continue;
+mrtVisChests.push(cd);
+gridCols+=' '+(mrtRankWidths[cd.rank]||100)+'px';
 const clr=MRT_RK_COLORS[cd.rank]||'#888';
-hdr+='<div class="mrt-vhdr" data-ck="'+cd.floor+':'+cd.box+'"><span class="mrt-vhdr-floor">'+cd.floorLabel+'</span><br><span class="mrt-vhdr-rk" style="color:'+clr+'">'+cd.rankName+(cd.box+1)+'</span></div>';
+hdr+='<div class="mrt-vhdr" data-ck="'+cd.key+'"><span class="mrt-vhdr-floor">B'+(cd.floor+1)+'F</span><br><span class="mrt-vhdr-rk" style="color:'+clr+'">'+(CHEST_RANK[cd.rank]||'?')+(cd.box+1)+'</span></div>';
 }
+if(!mrtVisChests.length){area.innerHTML='<p style="color:#555;padding:20px;text-align:center">No chests</p>';return;}
 area.innerHTML='<div class="mrt-vgrid" style="grid-template-columns:'+gridCols+'">'+hdr+'<div id="mrt_vbody" style="display:contents"></div></div>';
-area.querySelector('.mrt-vgrid').addEventListener('click',function(e){
-const cell=e.target.closest('[data-ck]');
-if(!cell)return;
-mrtHiddenChests.add(cell.dataset.ck);
-mrtMarkFilter(null);
-mrtBuildTable(true);mrtRenderRows();
-});
 if(savedScroll)area.scrollLeft=savedScroll;
-}
-function mrtCompute(){
-const seed=parseInt(uiVal('mrt_inSeed').trim(),16);
-if(isNaN(seed)||seed<0||seed>0x7FFF){byId('mrt_mainArea').innerHTML='<p style="color:#f44;padding:20px">Invalid Seed</p>';return;}
-mrtEngine=new GrottoDetail();
-mrtEngine.MapSeed=seed;
-mrtEngine.MapRank=parseInt(uiVal('mrt_inRank'),16);
-mrtEngine.calculateDetail();
-mrtChests=[];
-for(let f=0;f<mrtEngine.floorCount;f++){
-const d=mrtEngine.di[f];
-for(let b=0;b<d[8];b++){
-const info=mrtEngine.getBoxInfo(f,b);
-mrtChests.push({floor:f,floorNum:f+1,floorLabel:'B'+(f+1)+'F',box:b,rank:info.rank,rankName:CHEST_RANK[info.rank]||'?'});
-}
-}
-mrtMeasureRankWidths();
-mrtBuildTable();
 mrtRenderRows();
 }
-let _mrtTimerText=null,_mrtTimerDisp=null,_mrtBtnStart=null;
-function mrtCacheEls(){
-_mrtTimerText=byId('mrt_timerText');
-_mrtTimerDisp=byId('mrt_timerDisp');
-_mrtBtnStart=byId('mrt_btnStart');
-}
 function mrtUpdateStopwatch(ms){
-if(!_mrtTimerText)mrtCacheEls();
-if(!_mrtTimerText)return;
 const isPrep=ms<0;
 const absMs=Math.abs(ms);
 const s=Math.floor(absMs/1000);
 const cs=Math.floor((absMs%1000)/10);
-_mrtTimerText.textContent=isPrep?'-'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0'):String(s).padStart(3,'0')+'.'+String(cs).padStart(2,'0');
-_mrtTimerDisp.style.color=isPrep?'#f88':'#0f0';
+mrtTimerText.textContent=(isPrep?'-':'')+String(s).padStart(isPrep?2:3,'0')+'.'+String(cs).padStart(2,'0');
+mrtTimerDisp.style.color=isPrep?'#f88':'#0f0';
 }
 function mrtTimerLoop(){
 if(!mrtRunning)return;
@@ -580,7 +526,7 @@ function mrtPauseTimer(){
 if(mrtRAF!==null)cancelAnimationFrame(mrtRAF);
 mrtRAF=null;
 mrtRunning=false;
-if(_mrtBtnStart){_mrtBtnStart.textContent='\u25B6';_mrtBtnStart.classList.remove('running');}
+mrtBtnStart.textContent='\u25B6';mrtBtnStart.classList.remove('running');
 }
 function mrtToggleTimer(){
 if(mrtRunning){
@@ -588,76 +534,70 @@ mrtPauseTimer();
 }else{
 mrtOrigin=Date.now()-mrtElapsedMs;
 mrtRunning=true;
-_mrtBtnStart.textContent='\u23F8';
-_mrtBtnStart.classList.add('running');
+mrtBtnStart.textContent='\u23F8';
+mrtBtnStart.classList.add('running');
 mrtTimerLoop();
 }
 }
 function mrtResetTimer(render=true){
 mrtPauseTimer();
-const s=mrtGetStartSec();
+const s=parseFloat(uiVal('mrt_timerStart'))||0;
 mrtRealSec=s;mrtElapsedMs=s*1000;
 mrtUpdateStopwatch(mrtElapsedMs);
 if(render)mrtRenderRows();
 }
 function mrtSetFilter(f){
-mrtFilter=f;mrtCustom=null;mrtHiddenChests.clear();
+mrtFilter=f;mrtHiddenChests.clear();
 mrtMarkFilter(f);
-mrtBuildTable();mrtRenderRows();
+mrtBuildTable();
 }
 function mrtCancelInput(){clearTimeout(mrtInputTimer);mrtInputTimer=null;}
 function mrtApplyPreset(){
-const sel=byId('mrt_presets');
-if(!sel.value)return;
-mrtCancelInput();
-const[rank,seed]=sel.value.split(',');
+const key=uiVal('mrt_presets');
+if(!key)return;
+const[rank,seed]=key.split(',');
 byId('mrt_inRank').value=rank;
 byId('mrt_inSeed').value=seed;
-const pd=MRT_PRESETS[sel.value];
-if(pd&&pd.custom){mrtFilter='CUSTOM';mrtCustom=pd.custom;mrtMarkFilter(null);}
-mrtHiddenChests.clear();
-mrtResetTimer(false);mrtCompute();
+mrtInputChange(key);
 }
-function mrtInputChange(){
+function mrtInputChange(preset){
 mrtCancelInput();
-byId('mrt_presets').value='';
-const seedVal=uiVal('mrt_inSeed').trim();
-if(seedVal.length<1||/[^0-9A-Fa-f]/.test(seedVal))return;
-mrtCustom=null;mrtFilter='ALL';mrtHiddenChests.clear();
-mrtMarkFilter('ALL');
-mrtResetTimer(false);mrtCompute();
+if(!preset)byId('mrt_presets').value='';
+const seed=validateHex('mrt_inSeed');
+if(seed===undefined||Number.isNaN(seed))return false;
+mrtResetTimer(false);
+if(seed>0x7FFF){byId('mrt_mainArea').innerHTML='<p style="color:#f44;padding:20px">Invalid Seed</p>';return;}
+mrtEngine=new GrottoDetail();
+mrtEngine.MapSeed=seed;
+mrtEngine.MapRank=parseInt(uiVal('mrt_inRank'),16);
+mrtEngine.calculateDetail();
+mrtChests=[];
+for(let f=0;f<mrtEngine.floorCount;f++){
+const d=mrtEngine.di[f];
+for(let b=0;b<d[8];b++){
+mrtChests.push({floor:f,box:b,key:f+':'+b,rank:d[9+b]});
 }
-const debouncedMrtInput=()=>{clearTimeout(mrtInputTimer);mrtInputTimer=setTimeout(mrtInputChange,200);};
+}
+mrtMeasureRankWidths();
+mrtSetFilter(preset||'ALL');
+}
+const debouncedMrtInput=()=>{mrtCancelInput();mrtInputTimer=setTimeout(mrtInputChange,200);};
 const MRT_CUSTOM_HL1={bg:'#801',fg:'#fff'};
 const MRT_CUSTOM_HL2={bg:'#3f48cc',fg:'#fff'};
-let mrtCustomHL1Item='',mrtCustomHL2Item='';
-const MRT_BUILTIN_HL={...MRT_HL};
+let mrtHighlights=MRT_HL;
 function mrtPopulateCustomHL(){
-const seen={},items=[];
-TableR.forEach(r=>{if(!seen[r[0]]){seen[r[0]]=true;items.push({en:r[0],jp:r[1]});}});
-const isJP=mrtLang==='jp';
-items.sort((a,b)=>isJP?a.jp.localeCompare(b.jp,'ja'):a.en.localeCompare(b.en));
-['mrt_customHL1','mrt_customHL2'].forEach(id=>{
-const sel=byId(id);
-if(!sel)return;
-const prev=sel.value;
-const label=id.endsWith('1')?'\u2014 HL1 \u2014':'\u2014 HL2 \u2014';
-let html='<option value="">'+label+'</option>';
-items.forEach(it=>{html+='<option value="'+it.en+'">'+(isJP?it.jp:it.en)+'</option>';});
-sel.innerHTML=html;
+const isJP=mrtLang==='jp',items=new Map();
+for(const[en,jp]of TableR)if(!items.has(en))items.set(en,isJP?jp:en);
+const html=[...items].sort((a,b)=>a[1].localeCompare(b[1],isJP?'ja':undefined))
+.map(([en,label])=>'<option value="'+en+'">'+label+'</option>').join('');
+for(const n of[1,2]){
+const sel=byId('mrt_customHL'+n),prev=sel.value;
+sel.innerHTML='<option value="">— HL'+n+' —</option>'+html;
 sel.value=prev;
-});
+}
 }
 function mrtApplyCustomHL(){
-[mrtCustomHL1Item,mrtCustomHL2Item].forEach(name=>{
-if(!name)return;
-if(MRT_BUILTIN_HL[name])MRT_HL[name]=MRT_BUILTIN_HL[name];
-else delete MRT_HL[name];
-});
-mrtCustomHL1Item=uiVal('mrt_customHL1');
-mrtCustomHL2Item=uiVal('mrt_customHL2');
-if(mrtCustomHL1Item)MRT_HL[mrtCustomHL1Item]=MRT_CUSTOM_HL1;
-if(mrtCustomHL2Item)MRT_HL[mrtCustomHL2Item]=MRT_CUSTOM_HL2;
+mrtHighlights={...MRT_HL,[uiVal('mrt_customHL1')]:MRT_CUSTOM_HL1,[uiVal('mrt_customHL2')]:MRT_CUSTOM_HL2};
 mrtRenderRows();
 }
 function mrtSetLang(lang){
@@ -669,55 +609,58 @@ function mrtToggleLang(){
 mrtSetLang(mrtLang==='en'?'jp':'en');
 mrtPopulateCustomHL();
 mrtMeasureRankWidths();
-mrtBuildTable();mrtRenderRows();
+mrtBuildTable();
 }
 function mrtOpen(){
-mrtCacheEls();
 mrtSetLang(DISPLAY_LANG==='EN'?'en':'jp');
 mrtPopulateCustomHL();
 const modal=byId('marathonModal');
 modal.classList.add('open');
-const rSel=byId('rank');
-const sSel=byId('seed');
-if(rSel){const v=rSel.value.replace('0x','');byId('mrt_inRank').value=v;}
-if(sSel&&sSel.value)byId('mrt_inSeed').value=sSel.value;
-mrtInputChange();
+byId('mrt_inRank').value=uiVal('rank').replace('0x','');
+const seed=uiVal('seed');
+if(seed)byId('mrt_inSeed').value=seed;
+if(mrtInputChange()===false)mrtRenderRows();
 mrtResizeMain();
 }
-function mrtClose(){mrtCancelInput();mrtResetTimer();byId('marathonModal').classList.remove('open');}
+function mrtClose(){mrtCancelInput();mrtResetTimer(false);byId('marathonModal').classList.remove('open');}
 window.addEventListener('resize',()=>{const modal=byId('marathonModal');if(modal&&modal.classList.contains('open'))mrtResizeMain();});
+onUiReady(()=>{
+mrtTimerText=byId('mrt_timerText');
+mrtTimerDisp=byId('mrt_timerDisp');
+mrtBtnStart=byId('mrt_btnStart');
+byId('mrt_mainArea').addEventListener('click',e=>{
+const cell=e.target.closest('[data-ck]');
+if(!cell)return;
+mrtHiddenChests.add(cell.dataset.ck);
+mrtMarkFilter(null);
+mrtBuildTable(true);
+});
+});
 function updateFSItems(groupId,preserveSelection=false){
-let rankSelect=byId(`fs_r_${groupId}`);
-let itemSelect=byId(`fs_i_${groupId}`);
+const rankSelect=byId(`fs_r_${groupId}`);
+const itemSelect=byId(`fs_i_${groupId}`);
 if(!rankSelect||!itemSelect)return;
-let currentVal=preserveSelection?itemSelect.value:"ANY";
-let r=parseInt(rankSelect.value,10);
+const currentVal=preserveSelection?itemSelect.value:"ANY";
+const r=parseInt(rankSelect.value,10);
 let itemOpts=`<option value="ANY">---</option>`;
-let seen=new Set();
-let hasSpecial=false;
+const seen=new Set();
 const inRank=v=>r===0||getChestRanksForItems(expandItemGroup(v)).includes(r);
 [["Sainted soma"],["Ethereal stone"],["Millionaire",T('Millionaire','大富豪')],["Attribeauty"],
 ["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon",T('S Weapon','S武器')]].forEach(([v,label])=>{
 if(!inRank(v))return;
 itemOpts+=`<option value="${v}">${label||getDispItem(v)}</option>`;
 seen.add(v);
-hasSpecial=true;
 });
-if(hasSpecial)itemOpts+=`<option disabled>──────</option>`;
-let validItems=[];
-if(r===0){
-TableR.forEach(p=>{if(!seen.has(p[0])){seen.add(p[0]);validItems.push(p[0]);}});
-}else{
-let startIdx=TableO[r-1];
-let endIdx=(TableO[r]!==undefined)?TableO[r]:TableQ.length;
-for(let i=startIdx;i<endIdx;i++){
-let itemName=TableR[TableQ[i]][0];
-if(!seen.has(itemName)){seen.add(itemName);validItems.push(itemName);}
+if(seen.size)itemOpts+=`<option disabled>──────</option>`;
+const start=r?TableO[r-1]:0,end=r?TableO[r]:TableR.length;
+for(let i=start;i<end;i++){
+const en=TableR[r?TableQ[i]:i][0];
+if(seen.has(en))continue;
+seen.add(en);
+itemOpts+='<option value="'+en+'">'+getDispItem(en)+'</option>';
 }
-}
-validItems.forEach(en=>{itemOpts+=`<option value="${en}">${getDispItem(en)}</option>`;});
 itemSelect.innerHTML=itemOpts;
-itemSelect.value=[...itemSelect.options].some(o=>!o.disabled&&o.value===currentVal)?currentVal:"ANY";
+itemSelect.value=seen.has(currentVal)?currentVal:'ANY';
 }
 function updateEnvOptions(sel,langIndex){
 if(!sel)return;
@@ -731,7 +674,7 @@ if(el.onclick===requestSearchCancel)return;
 const key=el.getAttribute('data-i18n');
 let text=i18nDict[key];
 if(text){
-if(el.tagName==='OPTION'&&b3fThreeItems.includes(el.value)){text=String(text)+String(' (3)');}
+if(el.tagName==='OPTION'&&b3fThreeItems.includes(el.value))text+=' (3)';
 el.textContent=text;
 }
 });
@@ -765,13 +708,13 @@ else{b.style.background='#224';b.style.color='#888';b.style.borderColor='#444';}
 const mm=byId('marathonModal');
 if(mm){
 mrtSetLang(lang==='EN'?'en':'jp');
-if(mm.classList.contains('open')){mrtBuildTable();mrtRenderRows();}
+if(mm.classList.contains('open'))mrtBuildTable();
 }
 if(mapData&&mapData.floorCount>0){
 renderResult();
 }
 }
-window.addEventListener('DOMContentLoaded',()=>{
+onUiReady(()=>{
 const schedule=window.requestIdleCallback?(fn)=>window.requestIdleCallback(fn,{timeout:200}):(fn)=>setTimeout(fn,16);
 let next=0;
 const step=deadline=>{
@@ -783,20 +726,12 @@ if(advanceBqCountFeasibility(next))return;
 schedule(step);
 };
 schedule(step);
-});
-window.addEventListener('DOMContentLoaded',()=>{
 function populateDropdownObj(selectId,dataObj,nameIdx2){
-let selectElement=byId(selectId);
-if(!selectElement)return;
-Object.keys(dataObj).forEach(key=>{
-let item=dataObj[key];
-let option=document.createElement("option");
-option.value=key;
-option.text=`${item[0]} ${item[nameIdx2]}`;
-selectElement.appendChild(option);
-});
+const sel=byId(selectId);
+if(sel)for(const[key,item]of Object.entries(dataObj))sel.add(new Option(item[0]+' '+item[nameIdx2],key));
 }
-MAP_RANK.forEach(r=>{const h=hex2(r),d=r===0xDD;byId('rank').add(new Option(h,'0x'+h,d,d));byId('mrt_inRank').add(new Option(h,h,d,d));});
+const seedInput=byId('seed'),rankSelect=byId('rank'),mrtRank=byId('mrt_inRank');
+MAP_RANK.forEach(r=>{const h=hex2(r),d=r===0xDD;rankSelect.add(new Option(h,'0x'+h,d,d));mrtRank.add(new Option(h,h,d,d));});
 populateDropdownObj('cond_prefix',PREFIX_NAMES,1);
 populateDropdownObj('cond_suffix',SUFFIX_NAMES,1);
 populateDropdownObj('cond_locale',LOCALE_NAMES,1);
@@ -806,54 +741,30 @@ const boxRow=document.querySelector('.chest-count-row');
 for(let r=10;r>=1;r--)boxRow.insertAdjacentHTML('beforeend',`<label>${CHEST_RANK[r]} <input type="number" id="cond_box_${CHEST_RANK[r]}" min="0" max="40" class="cbox-in"></label>`);
 const anomOpts=o=>Object.entries(o).map(([k,v])=>`<option value="${k}" data-i18n="${v.i18n}"></option>`).join('');
 byId('cond_anomaly').insertAdjacentHTML('beforeend',anomOpts(ANOM_RULE)+'<option disabled>─────</option>'+anomOpts(USP_FAST_MODES));
-let topIds=["0B5","01B","0B9"];
-let seenIds=new Set(topIds);
-let envOrder=[1,2,3,4,5];
-let sel=byId('cond_only_mon');
+const sel=byId('cond_only_mon');
 if(sel){
-const createOpt=(id)=>{
-let opt=document.createElement('option');
-let data=MONSTER_DB[id];
-opt.value=data.en;
-opt.textContent=`${data.en} ${data.jp}`;
-return opt;
-};
-const addSep=()=>{
-let s=document.createElement('option');
-s.disabled=true;
-s.textContent="──────────";
-sel.appendChild(s);
-};
-topIds.forEach(id=>sel.appendChild(createOpt(id)));
-addSep();
-envOrder.forEach((env,idx)=>{
-let added=false;
-ONLY_MONSTERS[env].forEach(id=>{
-if(id&&!seenIds.has(id)){
-seenIds.add(id);
-sel.appendChild(createOpt(id));
-added=true;
+const seen=new Set(),groups=[['0B5','01B','0B9'],...Object.values(ONLY_MONSTERS)];
+for(const group of groups){
+const before=seen.size;
+for(const id of group){
+if(!id||seen.has(id))continue;
+seen.add(id);
+const data=MONSTER_DB[id];
+sel.add(new Option(data.en+' '+data.jp,data.en));
 }
-});
-if(added&&idx<envOrder.length-1)addSep();
-});
+if(seen.size>before&&group!==groups[groups.length-1]){
+const line=new Option('──────────');
+line.disabled=true;
+sel.add(line);
+}
+}
 }
 const srDiv=byId('searchResults');
 if(srDiv&&srDiv.children.length<=1)srDiv.innerHTML='<div style="color:#666;font-size:13px;text-align:center;margin-top:20px;">'+J02+'</div>';
 if(srDiv)srDiv.addEventListener('click',showSearchResult);
-const seedInput=byId('seed');
-const rankSelect=byId('rank');
 for(const type of['mousemove','touchstart','touchmove','click'])byId('map_floors').addEventListener(type,showMapCoordinate,{passive:true});
-if(seedInput){
-seedInput.addEventListener('keydown',(e)=>{
-if(e.key==='Enter')calculate();
-});
-}
-if(rankSelect){
-rankSelect.addEventListener('change',()=>{
-if(mapData)calculate();
-});
-}
+if(seedInput)seedInput.addEventListener('keydown',e=>{if(e.key==='Enter')calculate();});
+rankSelect.addEventListener('change',()=>{if(mapData)calculate();});
 function initFreeSearchUI(){
 const container=byId('fs_container');
 if(!container)return;
@@ -881,17 +792,12 @@ container.innerHTML=rows;
 initFreeSearchUI();
 initATDetailUI();
 switchUILang(DISPLAY_LANG);
-const urlParams=new URLSearchParams(window.location.search);
-const urlId=urlParams.get('id');
+const urlId=new URLSearchParams(window.location.search).get('id');
 if(urlId&&/^[0-9A-Fa-f]{6}$/.test(urlId)){
-const urlRank=urlId.substring(0,2).toUpperCase();
-const urlSeed=urlId.substring(2,6).toUpperCase();
-const rankEl=byId('rank');
-const seedEl=byId('seed');
-const rankVal='0x'+urlRank;
-if([...rankEl.options].some(o=>o.value===rankVal)){
-rankEl.value=rankVal;
-seedEl.value=urlSeed;
+const rank=parseInt(urlId.slice(0,2),16);
+if(MAP_RANK.includes(rank)){
+rankSelect.value='0x'+hex2(rank);
+seedInput.value=urlId.slice(2).toUpperCase();
 }
 }
 calculate();
@@ -899,8 +805,7 @@ calculate();
 let isModalDragging=false;
 const allModalIds=Object.values(MODAL_CONFIGS).map(config=>config.id);
 window.addEventListener(window.PointerEvent?'pointerdown':'mousedown',(e)=>{
-if(allModalIds.includes(e.target.id)){isModalDragging=false;}
-else{isModalDragging=true;}
+isModalDragging=!allModalIds.includes(e.target.id);
 });
 window.addEventListener(window.PointerEvent?'pointerup':'mouseup',(e)=>{
 const target=document.elementFromPoint(e.clientX,e.clientY);
@@ -916,10 +821,6 @@ b.className='help-btn';
 b.style.cssText=css;
 parent.appendChild(b);
 return b;
-}
-function onUiReady(init){
-if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',init,{once:true});
-else init();
 }
 onUiReady(function initCPUBenchmark(){
 function startCPUBenchmark(){
@@ -1086,10 +987,9 @@ dwUpd(L);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dwInit);
 else setTimeout(dwInit,0);
-function searchResultsCSV(txt){
+function searchResultsCSV(keys){
 const header=['Rank','Seed',G06,T('BQ','BQ','Base値'),T('Map Name','地圖名','地図名'),'Lv','Boss','SMR',G10,C02,...'SABCDEFGHI',T('ElistOfs Status','ElistOfs狀態','ElistOfs状態')],rows=[header.join(',')];
 const cell=v=>(v=''+v,/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v);
-const keys=typeof txt==='string'?txt.split('\n').slice(1).map(line=>line.split(',',2)):txt;
 for(const[rStr,seedHex]of keys){
 if(!seedHex)continue;
 const info=[];
