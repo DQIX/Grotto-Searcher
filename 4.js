@@ -1206,11 +1206,7 @@ grid.appendChild(fr);
 };
 }
 function startFastestSearch(conds,{mode,slowest,showFloors,metric:metricType}){
-if(mode==='floor'){
-if(!(conds.elist||conds.onlyMon||conds.depth)){alert(A16);return;}
-}else if(mode==='map'&&!slowest){
-if(!(conds.depth||conds.lv||conds.elist||conds.onlyMon||conds.location||conds.boss)){alert(A14);return;}
-}
+if(mode==='floor'&&!(conds.elist||conds.onlyMon||conds.depth)){alert(A16);return;}
 const useDepth2=(mode==='floor'&&!(conds.elist||conds.onlyMon)&&!!conds.depth);
 const allRanksOn=byId('searchAllRanks').checked;
 const isMaxTile=(mode==='maxtile');

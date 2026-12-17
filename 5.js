@@ -1027,10 +1027,7 @@ return['\uFEFF'+rows.join('\n')+'\n','text/csv','csv'];
 function exportSearchResults(convert){
 try{
 const items=document.querySelectorAll('#searchGrid .search-result-item');
-if(items.length===0){
-alert(A06);
-return;
-}
+if(items.length===0){alert(A06);return;}
 const csv=convert===searchResultsCSV,seedRows=[];
 const rows=csv?[]:['RANK,SEED,'+T('Result','搜尋結果','検索結果')+'\n'];
 const envNames=!csv&&new Set(Object.values(ENV_NAMES).flat().map(n=>n.toLowerCase()));
