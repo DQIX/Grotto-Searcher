@@ -271,8 +271,8 @@
 <td><a href=https://seesaawiki.jp/oka33max-dq9maps target=_blank class="h2m">マックスさんwiki</a></td>
 </tr>
 <tr>
-<td><a href=https://youtu.be/@to-madoraquechannel target=_blank class="h2m">トーマさんチャンネル</a></td>
-<td><a href=https://youtu.be/@DQ_Rizu target=_blank class="h2m">リズさんチャンネル</a></td>
+<td><a href=https://youtube.com/@to-madoraquechannel target=_blank class="h2m">トーマさんチャンネル</a></td>
+<td><a href=https://youtube.com/@DQ_Rizu target=_blank class="h2m">リズさんチャンネル</a></td>
 </tr>
 <tr>
 <td><a href=https://dragonquest9.com target=_blank class="h2m">DQ9攻略Wiki</a></td>
@@ -1606,31 +1606,32 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <summary>📖 地圖法用地圖 詳解</summary>
 <div>
 <h4 class=h1h4>地圖法用地圖 (排在地圖頁最下方的地圖)</h4>
-<p class=k49>　把 地圖法用地圖 的 Seed 代入 AT 函數，用其中幾個特定步數的返回值 就能決定 ① 呼叫出哪一種怪物、② 戰鬥能否「先制」、③ 戰鬥中用甚麼招式組合 <span class=c888>(魔法/特技/道具)</span> 才能必定掉寶。</p>
+<p class=k49>　把 地圖法用地圖 的 Seed 代入 AT 函數，用其中幾個特定步數的返回值 就能決定 ① 呼叫出哪一種怪物、② 戰鬥能否「先制」、③ 戰鬥中用甚麼招 <span class=c888>(魔法/特技/道具)</span> 才能必定掉寶。</p>
 <p class=k49>　呼叫怪物前 每用 1 次「魯拉」，下面①②③用的 AT 都往後推 29 步。用 n 次魯拉 則往後推 29n 步。</p>
 <h4 class=h1h4>① 怪物指定</h4>
 <ul class=k15>
 <li>用「第 35 步」的返回值查該 地形×FloorMR 的怪物出現列表，即可查到它指定哪一種怪物</li>
-<li>例外：大地圖 不一定用 第 35 步，具體用第幾步 隨地圖 Seed 及 角色所在地 而變<br><span class=c888>本工具不含 大地圖 怪物出現列表，不支援 大地圖 的地圖法</span></li>
+<li>例外：大地圖 不一定用第 35 步，具體用第幾步 隨地圖 Seed 及 角色所在地 而變<br><span class=c888>本工具不含 大地圖 怪物出現列表，不支援 大地圖 的地圖法</span></li>
 </ul>
 <h4 class=h1h4>② 先制判定</h4>
 <ul class=k15>
 <li>用「第 36 步」的返回值 代入下面的 地圖靈巧值公式 算出 地圖靈巧值，玩家隊伍任一角色靈巧值≥地圖靈巧值 時，進入戰鬥就能「先制」</li>
-<li id=mapdef-formula-TW>地圖靈巧值公式：<code>靈巧值＝ceil(AT÷32768×100-2)×20</code><br>最小為 0 (顯示為 1)，若大於 999 則顯示為 1000</li>
+<li id=mapdef-formula-TW>地圖靈巧值公式：<code style=color:#11F514>靈巧值＝ceil(AT÷32768×100-2)×20</code><br>最小為 0 (顯示為 1)，若大於 999 則顯示為 1000</li>
 <li>例外：用 ① 往指定方向走 遇敵 時 不一定用 第 36 步，有些地圖用第 37 步，還有些地圖用第 38 39 42 步，具體用第幾步 隨 地圖 Seed 及 角色所在地 而變<br><span class=c888>這類地圖大多用來 指定怪物 而非 掉寶，本工具「M」搜尋 已能完美對應</span></li>
 </ul>
-<h4 class=h1h4>③ 招式組合 (湊「戰」)</h4>
+<h4 class=h1h4>③ 戰時選招「湊 AT」</h4>
 <p class=k49>戰鬥起始 AT 步數：</p>
 <table class=h1t>
 <!--@BattleAT_Init-->
 </table>
 <p class=k49>「戰」＝戰鬥中 必須用招式消耗掉的 AT 步數：
 <br><code>「戰」＝符合掉寶 Pattern 的 AT 步數－(戰鬥起始 AT 步數＋29×魯拉次數) </code>
-<br>符合掉寶 Pattern 的 AT 步數 是每個 Seed 的固有值，無法用任何手段改變。掉寶 Pattern 分<a href=#ATP-TW class=k1>好幾種</a>
+<br>符合掉寶 Pattern 的 AT 步數 是每個 Seed 的固有值，無法用任何手段改變
+<br>掉寶 Pattern 分<a href=#ATP-TW class=k1>好幾種</a>(滑鼠點我看詳情)
 <br><span class=c888>本工具「AT」及「M」按鈕 已能完美搜尋 每張地圖法用地圖的「戰」</span></p>
 <p class=k49>招式組合＝一場戰鬥中 敵怪行動前 我方使用的所有招，必須同時滿足以下兩個條件，缺一不可：</p>
 <ol class=k15>
-<li><strong>須剛好「湊夠 AT」</strong><span class=c888>(也就是 <code>所有招 AT 消耗量之和 ＝「戰」</code>)</span></li>
+<li><strong>所有招 AT 消耗量之和 ＝「戰」</strong><span class=c888>(俗稱「湊夠 AT」)</span></li>
 <li><strong>最後一招 恰好能 清光 戰鬥中所有敵怪</strong></li>
 </ol>
 <p class=k49>先制與否 決定了 我方能出幾招 湊 AT：</p>

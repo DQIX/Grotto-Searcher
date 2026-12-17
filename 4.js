@@ -199,7 +199,7 @@ yield:()=>new Promise(r=>setTimeout(r,0)),
 };
 try{
 const hits=await getCoreSearchRunner(job.kind)(job,io);
-if(callbacks.onDone)callbacks.onDone({hits,cancelled:searchCancel});
+if(callbacks.onDone)callbacks.onDone({hits});
 }catch(err){
 console.error(err);
 if(callbacks.onError)callbacks.onError(''+(err&&err.message||err));
@@ -208,9 +208,10 @@ if(callbacks.onError)callbacks.onError(''+(err&&err.message||err));
 function clearPoolWatchdog(a){
 if(a._watchdog){clearTimeout(a._watchdog);a._watchdog=null;}
 }
-function finishPoolRun(a,result,errMsg){
-if(a.finished)return;
+function finishPoolRun(a,stop,errMsg){
+if(!a||a.finished)return;
 a.finished=true;
+if(stop)broadcastToPool({type:'cancel'});
 clearPoolWatchdog(a);
 if(a.slots)flushReadyResults(a);
 if(_dq9Active===a)_dq9Active=null;
@@ -221,7 +222,7 @@ _dq9PoolFailed=false;
 return;
 }
 if(errMsg!==undefined){if(a.callbacks.onError)a.callbacks.onError(errMsg);}
-else{if(a.callbacks.onDone)a.callbacks.onDone(result);}
+else if(a.callbacks.onDone)a.callbacks.onDone({hits:a.hits});
 if(poolHooks)setTimeout(poolHooks.dispatch,0);
 }
 function handlePoolMessage(workerIdx,m){
@@ -249,14 +250,13 @@ a.slots[m.chunkId]=m.items||[];
 flushReadyResults(a);
 }else if(a.callbacks.onBatch&&m.items&&m.items.length)a.callbacks.onBatch(m.items);
 updatePoolProgress(a);
-if(a.doneCount===a.chunks.length){finishPoolRun(a,{hits:a.hits,cancelled:false});}
+if(a.doneCount===a.chunks.length)finishPoolRun(a);
 else{dispatchPoolJobs();}
 return;
 }
 if(m.type==='error'){
 console.error('Worker chunk error:',m.message);
-broadcastToPool({type:'cancel'});
-finishPoolRun(a,null,m.message);
+finishPoolRun(a,true,m.message);
 }
 }
 function startPoolWatchdog(a){
@@ -267,7 +267,7 @@ if(poolHooks)poolHooks.abort('Workers unresponsive');
 for(const w of _dq9Pool.workers)w.terminate();
 _dq9Pool=null;
 _dq9PoolFailed=true;
-finishPoolRun(a,null,'_RETRY_MAIN_THREAD_');
+finishPoolRun(a,false,'_RETRY_MAIN_THREAD_');
 }
 },3000);
 }
@@ -275,11 +275,7 @@ function handlePoolFatalError(workerIdx,e){
 const msg=(e&&e.message)||'Worker error';
 console.error('Search worker fatal error:',e&&(e.message||e));
 if(poolHooks)poolHooks.error(workerIdx,msg);
-const a=_dq9Active;
-if(a&&!a.finished){
-broadcastToPool({type:'cancel'});
-finishPoolRun(a,null,msg);
-}
+finishPoolRun(_dq9Active,true,msg);
 }
 function getSearchWorkerPool(screenOnly=false){
 if(!_dq9PreflightDone||_dq9PoolFailed)return null;
@@ -324,7 +320,7 @@ if(seedMajor)span({ranks:job.ranks},rankCount);
 else if(job.kind==='scan')for(const rank of job.ranks)span({rank});
 else span();
 if(chunks.length===0){
-if(callbacks.onDone)callbacks.onDone({hits:0,cancelled:false});
+if(callbacks.onDone)callbacks.onDone({hits:0});
 return;
 }
 const totalUnits=seedSpan*rankCount;
@@ -348,11 +344,7 @@ runSearchOnMainThread(job,callbacks);
 }
 function requestSearchCancel(){
 searchCancel=true;
-const a=_dq9Active;
-if(a&&!a.finished){
-broadcastToPool({type:'cancel'});
-finishPoolRun(a,{hits:a.hits,cancelled:true});
-}
+finishPoolRun(_dq9Active,true);
 }
 let _siSolveGen=0,_siDtlGen=0;
 let _siSolveSeq=0;
@@ -362,11 +354,23 @@ let solveHooks=null;
 let detailSpeed=null;
 function solverRewriteComboIds(html,comboFn,bucketFn){return html.replace(/expandCombo\((\d+)\)/g,(_,n)=>'expandCombo('+comboFn(n)+')').replace(/combo_detail_(\d+)/g,(_,n)=>'combo_detail_'+comboFn(n)).replace(/\bsb(\d+)(?=[_'"\s]|$)/g,(_,n)=>'sb'+bucketFn(n));}
 function takeIdlePoolWorker(p,t){
+const family=t.owner&&t.owner.family;
+if(family&&family.worker!==undefined&&t.msg.type==='solve'&&t.prefer===undefined){
+const slot=p.idle.indexOf(family.worker);
+if(slot>=0&&(!p.parked||!p.parked.has(family.worker)))return p.idle.splice(slot,1)[0];
+if(solveHooks?p.waiting&&p.waiting.size&&!p.parked.has(family.worker):_siSolveQueue.length>p.idle.length)return-1;
+}
 const at=solveHooks?solveHooks.pick(p,t):p.idle.length-1;
 return at<0?at:p.idle.splice(at,1)[0];
 }
 function solverSendTask(pool,wi,t){
 const worker=pool.workers[wi];
+const family=t.owner&&t.owner.family;
+if(family&&family.id&&t.msg.type!=='solveKmcShard'){
+if(t.msg.type==='solve'&&family.worker===undefined)family.worker=wi;
+t.msg.family=family.id;
+family.workers.add(worker);
+}
 worker.postMessage(solveHooks?solveHooks.payload(pool,wi,t,worker):t.msg);
 }
 function dispatchSolveQueue(){
@@ -466,13 +470,36 @@ if(!pool)return Promise.reject(new Error('Worker pool unavailable'));
 const common={lang:DISPLAY_LANG,dom:{si_useStats:!!options.useStats,si_multiPlayer:!!options.multiPlayer,si_blockFallback:!!options.blockFallback},chars:options.chars};
 const msg={...common,type:'solve',render,idBase,bucketBase};
 const operation={gen:_siSolveGen,owner:owner==='probe'?'probe':'view',cancelled:false};
-const began=performance.now(),finish=()=>noteSolverTime(render,options,operation,began);
-return launch?launch(pool,common,msg,operation,finish):queueSolverWorkerMessage(msg).finally(finish);
+const species=render.bat>0&&solverGroupCanonical(null,render.monGroups);
+if(species){
+const batch=pool.encounters||(pool.encounters=new Map());
+if(!batch.size)Promise.resolve().then(()=>{pool.encounters=null;});
+const layout=[operation.gen,DISPLAY_LANG,render.monId,render.bat,render.mapDeft,render.userDeft,render.canRound2,render.metal,species].join('|');
+const family=operation.family=solverMapEntry(solverMapEntry(batch,options),layout,()=>({pending:0}));
+if(++family.pending===2){family.id=++_siSolveSeq;family.workers=new Set();}
+}
+const began=performance.now();
+const finish=()=>{
+noteSolverTime(render,options,operation,began);
+const family=operation.family;
+if(family&&family.id&&!--family.pending){
+for(const worker of family.workers)worker.postMessage({type:'solveFamilyDrop',family:family.id});
+}
+};
+if(launch)return launch(pool,common,msg,operation,finish);
+if(!species)return queueSolverWorkerMessage(msg).finally(finish);
+return Promise.resolve().then(()=>{
+if(operation.gen!==_siSolveGen)throw new Error('Solver generation changed');
+return queueSolverWorkerMessage(msg,false,operation);
+}).finally(finish);
 };
 if(solveHooks&&poolFeatures&&poolFeatures.solver)return solveHooks.solve(render,options,idBase,bucketBase,owner,key,dispatch);
 return dispatch();
 }
-function replaceSolveWorker(wi){
+function replaceSolveWorker(wi,err){
+const task=_siSolveBusy.get(wi);
+_siSolveBusy.delete(wi);
+if(err)task.reject(err);else _siSolveQueue.unshift(task);
 const p=_dq9Pool||screeningPool;
 if(!p)return;
 if(p.parked)p.parked.delete(wi);
@@ -486,19 +513,16 @@ function cancelAllSolveTasks(reason,keepKeys,owner){
 _siSolveGen++;_siDtlGen++;
 const err=new Error(reason),keep=solveHooks&&solveHooks.cancel(err,keepKeys,owner);
 solverRejectQueued(err,keep);
-for(const[wi,task]of _siSolveBusy)if(!keep||!keep(task)){_siSolveBusy.delete(wi);task.reject(err);replaceSolveWorker(wi);}
+for(const[wi,task]of _siSolveBusy)if(!keep||!keep(task))replaceSolveWorker(wi,err);
 dispatchPoolJobs();
 }
-function requeueBusySolveTasks(){for(const[wi,t]of _siSolveBusy){_siSolveQueue.unshift(t);replaceSolveWorker(wi);}_siSolveBusy.clear();}
+function requeueBusySolveTasks(){for(const wi of _siSolveBusy.keys())replaceSolveWorker(wi);}
 poolHooks={
 init(pool){if(solveHooks)solveHooks.init(pool);},
 dispatch:dispatchSolveQueue,requeue:requeueBusySolveTasks,message:handleSolveMessage,abort:abortAllSolveTasks,
 error(workerIdx,msg){
-const task=_siSolveBusy.get(workerIdx);
-if(!task)return;
-_siSolveBusy.delete(workerIdx);
-task.reject(new Error(msg));
-replaceSolveWorker(workerIdx);
+if(!_siSolveBusy.has(workerIdx))return;
+replaceSolveWorker(workerIdx,new Error(msg));
 if(_siSolveQueue.length&&!_dq9Active)setTimeout(dispatchPoolJobs,0);
 }
 };
@@ -531,7 +555,7 @@ return rebaseSolverCachedResult(entry,idBase,bucketBase);
 }
 function setCachedSolverResult(key,result,idBase,bucketBase){
 const entry={result,idBase:idBase||0,bucketBase:bucketBase||0};
-if(result.renderError||!result.needsBlockFallback&&solverResultVerdict(result)===null)return entry;
+if(result.verdictOnly||result.renderError||!result.needsBlockFallback&&solverResultVerdict(result)===null)return entry;
 solverResultCachePut(_solverResultCache,key,entry);
 return entry;
 }
@@ -552,10 +576,12 @@ function solverParkWorker(pool,wi,task){
 if(task)pool.workers[wi].solverPausedKey=task.msg.proveKey;
 if(pool.parked.size<pool.workers.length-1)pool.parked.add(wi);
 }
-async function runParallelSolverShards({kind,spec,roots,progress,grouped},common,pool,operation){
+async function runParallelSolverShards({kind,spec,roots,progress,grouped},common,pool,operation,ensureCurrent){
 const type=kind==='kmc'?'solveKmcShard':'solveKillAllShard';
 const waveWidth=2*(operation.slots+pool.workers.length-pool.reserved),pending=new Map();
 const batch=grouped?Math.max(1,Math.floor(roots.length/waveWidth)):1;
+const lead=kind==='killAll'&&spec.walk.splitKill&&!spec.ranked&&spec.spaces.length>1&&roots.length>1&&
+spec.spaces.every(s=>s.roots[roots[0]]&&s.depths.length)?spec.spaces.map(space=>({...spec,spaces:[space]})):null;
 let next=0;
 const send=()=>{
 const width=common.parallelOnly?Math.max(waveWidth,pending.size+pool.idle.length):waveWidth;
@@ -566,17 +592,24 @@ pending.set(group[0],queueSolverWorkerMessage({...common,type,spec,roots:group},
 }
 };
 try{
+if(lead){
+const first=await Promise.all(lead.map(part=>queueSolverWorkerMessage({...common,type,spec:part,roots:[roots[0]]},false,operation)));
+ensureCurrent();
+for(const item of first)solverReceiveBatch(progress,item.payload);
+if(!progress.open)return progress;
+next=1;
+}
 send();
-for(let i=0;i<roots.length;i+=batch){
+for(let i=lead?1:0;i<roots.length;i+=batch){
 const root=roots[i],item=await pending.get(root);
 pending.delete(root);
-if(operation.cancelled||operation.gen!==_siSolveGen)throw operation.error||new Error('Solver generation changed');
+ensureCurrent();
 if(item.error)throw item.error;
 if(solverReceiveBatch(progress,item.value.payload))break;
 send();
 }
 }finally{
-solverRejectQueued(new Error('Solver shards filled'),task=>task.msg.spec!==spec);
+solverRejectQueued(new Error('Solver shards filled'),task=>task.msg.spec!==spec&&(!lead||!lead.includes(task.msg.spec)));
 }
 return progress;
 }
@@ -608,6 +641,7 @@ operation.stages.set('screen',screen);
 }
 if(!_dq9Pool)getSearchWorkerPool();
 const parallelOnly=screen===1;
+if(parallelOnly)operation.family=null;
 common.parallelOnly=parallelOnly;
 if(!pool.waiting){pool.waiting=new Map();pool.reserved=pool.waking=0;}
 operation.slots=parallelOnly&&pool.workers.length>8?Math.floor(pool.workers.length/2):1;
@@ -699,7 +733,21 @@ ensureCurrent();
 const{key}=result.shard;
 let pending=operation.stages.get(key);
 if(!pending){
-pending=runParallelSolverShards(result.shard,common,pool,operation);
+const spec=result.shard.spec;
+const batch=spec.common&&operation.family;
+const stage=batch&&key+'|'+spec.walk.killTargets[0].count;
+if(batch){
+if(!batch.stages)batch.stages=new Map();
+pending=batch.stages.get(stage);
+if(pending){
+try{await pending;}
+catch(error){ensureCurrent();pending=null;}
+}
+}
+if(!pending){
+pending=runParallelSolverShards(result.shard,common,pool,operation,ensureCurrent);
+if(batch)batch.stages.set(stage,pending);
+}
 operation.stages.set(key,pending);
 }
 const shards=await pending;
@@ -841,11 +889,8 @@ throw operation.error||new Error('Solver generation changed');
 operation.promise=solverParallelStages(msg,options,operation,pool,ensureCurrent,common).then(result=>{
 ensureCurrent();
 if(!result)return setCachedSolverResult(cacheKey,solverDashResult(false),idBase,bucketBase);
-if(result.verdictOnly){
-solverRetainProbe(cacheKey,operation);
-return{result,idBase:idBase||0,bucketBase:bucketBase||0};
-}
-if(result.needsBlockFallback)result.blockStages=operation.stages;
+if(result.verdictOnly)solverRetainProbe(cacheKey,operation);
+else if(result.needsBlockFallback)result.blockStages=operation.stages;
 return setCachedSolverResult(cacheKey,result,idBase,bucketBase);
 },err=>{
 solverRejectQueued(err,task=>task.owner!==operation);
@@ -869,14 +914,14 @@ const uiChecked=id=>{const el=byId(id);return!!(el&&el.checked);};
 const readRanksToSearch=()=>byId('searchAllRanks').checked?MAP_RANK:[parseInt(uiVal('rank'))];
 const hasUltimateConds=conds=>conds.hasBoxCond||Object.keys(conds).some(k=>k!=='reqBox'&&k!=='hasBoxCond'&&conds[k]!=="");
 function getValidatedSeedRange(){
-let minStr=byId('cond_seed_min')?uiVal('cond_seed_min').trim():"";
-let maxStr=byId('cond_seed_max')?uiVal('cond_seed_max').trim():"";
+const minEl=byId('cond_seed_min'),maxEl=byId('cond_seed_max');
+const minStr=minEl?minEl.value.trim():"",maxStr=maxEl?maxEl.value.trim():"";
 let customMin=minStr?parseInt(minStr,16):0;
 let customMax=maxStr?parseInt(maxStr,16):0x7FFF;
 if(isNaN(customMin)||customMin<0)customMin=0;
 if(isNaN(customMax)||customMax>0x7FFF)customMax=0x7FFF;
 if(customMin>customMax){
-const t=customMin;customMin=customMax;customMax=t;byId('cond_seed_min').value=hex4(customMin);byId('cond_seed_max').value=hex4(customMax);
+const t=customMin;customMin=customMax;customMax=t;minEl.value=hex4(customMin);maxEl.value=hex4(customMax);
 }
 const searchFilterLoc=true;
 const startSeed=customMin;
@@ -1089,30 +1134,27 @@ onDone:(d)=>{
 hitCount=d.hits;
 restoreSearchUI(restoreBtn);
 let shownCount=bySeed?seedCount:hitCount;
+let shown,tail;
 if(dedupMap){
 const entries=[...dedupMap.entries()];
 if(dedupFirst.size>0)entries.sort((a,b)=>dedupFirst.get(a[0])-dedupFirst.get(b[0]));
 const arr=entries.map(e=>e[1]);
 if(config.renderFinal){
 config.renderFinal(arr,costCmp,grid);
-}else{
-arr.sort(costCmp);
-const shown=(sortTopN!==undefined&&sortTopN!==Infinity)?arr.slice(0,sortTopN):arr;
-const fragment=document.createDocumentFragment();
-addItems(fragment,shown);
-if(fragment.childNodes.length>0)grid.appendChild(fragment);
-}
+}else shown=arr.sort(costCmp);
 shownCount=arr.length;
 }else if(sortBucket){
-const arrS=config.preSort?config.preSort(sortBucket.sort(ordCmp)):sortBucket;
-arrS.sort(sortCmp);
-let shown=arrS.slice(0,sortTopN);
-let tail=null;
-if(config.groupTail){
-tail=shown.filter(config.groupTail.match);
-if(tail.length>0)shown=shown.filter(it=>!config.groupTail.match(it));
-else tail=null;
+shown=(config.preSort?config.preSort(sortBucket.sort(ordCmp)):sortBucket).sort(sortCmp);
 }
+if(shown){
+if(shown.length>sortTopN)shown.length=sortTopN;
+if(sortBucket)shownCount=shown.length;
+if(sortBucket&&config.groupTail)shown=shown.filter(it=>{
+if(!config.groupTail.match(it))return true;
+if(!tail)tail=[];
+tail.push(it);
+return false;
+});
 const fragment=document.createDocumentFragment();
 addItems(fragment,shown);
 if(tail){
@@ -1120,7 +1162,6 @@ fragment.appendChild(mkHdr(config.groupTail.label));
 addItems(fragment,tail);
 }
 if(fragment.childNodes.length>0)grid.appendChild(fragment);
-shownCount=shown.length+(tail?tail.length:0);
 }
 progressSpan.textContent=searchDoneMsg(hitCount)+(shownCount!==hitCount?' · '+shownCount:'');
 },
@@ -1313,8 +1354,9 @@ qlSec:mode.startsWith('5')?0:mode.startsWith('9')?4:null
 };
 }
 const preSortB10Rows=key=>arr=>{
-const b10=arr.filter(it=>it[key]).sort((a,b)=>a.sortCost-b.sortCost).slice(0,5);
-return arr.filter(it=>!it[key]).concat(b10);
+const base=[],b10=[];
+for(const it of arr)(it[key]?b10:base).push(it);
+return base.concat(b10.sort((a,b)=>a.sortCost-b.sortCost).slice(0,5));
 };
 function astarPresetConfig(wantAstar,opts){
 if(!wantAstar)return{};
@@ -1438,13 +1480,6 @@ return null;
 function getMonsterNameByAT(atVal,envType,floorMR,id=getMonsterIdByAT(atVal,envType,floorMR)){
 return id!==null&&MONSTER_DB[id]?getMonsterDisplayName(id):"?";
 }
-function updateATOnlyMonsters(){
-const{envType,floorMR}=readAtEnvMR();
-document.querySelectorAll('.at-dynamic-mon').forEach(el=>{
-const atVal=parseInt(el.getAttribute('data-at'),10);
-if(!isNaN(atVal))el.textContent=getMonsterNameByAT(atVal,envType,floorMR);
-});
-}
 function atUpd(){
 const{envType,floorMR}=readAtEnvMR();
 const sel=byId('at_mon');
@@ -1452,7 +1487,10 @@ sel.innerHTML='';
 const spawnList=getSpawnList(envType,floorMR);
 if(!spawnList.length)return;
 appendSpawnMonsterOptions(sel,spawnList,md=>`${md.jp} (${md.en})`);
-updateATOnlyMonsters();
+document.querySelectorAll('.at-dynamic-mon').forEach(el=>{
+const atVal=parseInt(el.getAttribute('data-at'),10);
+if(!isNaN(atVal))el.textContent=getMonsterNameByAT(atVal,envType,floorMR);
+});
 }
 function appendPatternOptions(sel,li){AT_O.forEach(([key,label])=>sel.add(new Option(li===undefined?label:label[li],key)));}
 function atinit(){atUpd();const patSel=byId('at_pattern');if(patSel)appendPatternOptions(patSel);}
@@ -1500,7 +1538,49 @@ for(const res of results)fragment.appendChild(res.node);
 if(fragment.children.length>0)grid.appendChild(fragment);
 updateBattleAT();
 }
-function runAtResultSearch(job,grid,progressSpan,restoreBtn,errorLabel){
+function runAtResultSearch(monster){
+if(isSearching){requestSearchCancel();return;}
+isSearching=true;searchCancel=false;
+const restoreBtn=setStopButton(byId(monster?'atMSearchBtn':'atPtnSchBtn'),'STOP');
+const{threshold,pType,patternName,probText}=readAtPatternUI();
+if(!monster&&pType===0){alert(A01);return restoreSearchUI(restoreBtn);}
+const zd=readAtZoomDeft();
+if(!zd)return restoreSearchUI(restoreBtn);
+const{zoom,N,deftMax,userDeft}=zd;
+let envType,floorMR,entry,conds;
+if(monster){
+({envType,floorMR}=readAtEnvMR());
+const monId=uiVal('at_mon');
+entry=getSpawnList(envType,floorMR).find(e=>e[0]===monId&&e.length>=3);
+if(!entry)return restoreSearchUI(restoreBtn);
+conds=getUltimateConds();
+if(!getLocationBQFilters(conds).valid){
+showConditionConflictResult();
+return restoreSearchUI(restoreBtn);
+}
+if(!validateElistOnlyMonCombo(conds))return restoreSearchUI(restoreBtn);
+}
+const range=getValidatedSeedRange();
+if(!range)return restoreSearchUI(restoreBtn);
+const maxSteps=readAtMaxSteps(N);
+const job={kind:monster?'atMonster':'atPattern',lang:DISPLAY_LANG,...range,userDeft,pType,patternName,probText};
+let header;
+if(monster){
+const[id,atmin,atmax]=entry,md=MONSTER_DB[id];
+const ranks=hasUltimateConds(conds)?sharedRankFilter(readRanksToSearch(),conds):[parseInt(uiVal('rank'))];
+Object.assign(job,{conds,searchOnlyWithD:uiChecked('searchOnlyWithD'),ranks,endSeed:Math.min(range.endSeed,seedCapForConds(conds)),
+N,atmin,atmax,deftMax,atThreshold:threshold,atMaxSteps:maxSteps});
+let headerExtra='';
+if(deftMax>=0)headerExtra+=` ｜ ${G18} ${deftMax}`;
+if(pType>0)headerExtra+=` ｜ ${patternName} (${probText})`;
+header=`${ENV_NAMES[envType][1]} Rank ${floorMR} ｜ ${md.jp} (${md.en}) ｜ POP=${N} (Zoom=${zoom}) ｜ AT: ${atmin}～${atmax} ${headerExtra}`;
+}else{
+const rStr=hex2(parseInt(uiVal('rank')));
+Object.assign(job,{threshold,maxSteps,POPIndex:N,targetRankKey:resolveRankKey(rStr)});
+header=`${patternName} ｜ ${probText} ｜ N=${N} (n=${zoom}) ｜ Rank ${rStr}`;
+}
+const{grid,progressSpan}=initSearchResultArea(`<div style="color:${monster?'#0ca':'#f80'};font-size:12px;margin-bottom:6px;">${header}</div>`);
+if(monster&&!job.ranks.length){progressSpan.textContent="100% ("+B07+")";return restoreSearchUI(restoreBtn);}
 let hitCount=0;
 const allResults=[];
 runSearchJob(job,{
@@ -1512,77 +1592,17 @@ onBatch:(items)=>{
 for(const it of items)allResults.push({node:materializeResultItem(it),pop:it.pop});
 },
 onDone:(d)=>{
-hitCount=d.hits;
 finalizeATSearchResults(allResults,grid,byId('at_sortPOP').checked);
 restoreSearchUI(restoreBtn);
-progressSpan.textContent=searchDoneMsg(hitCount);
+progressSpan.textContent=searchDoneMsg(d.hits);
 },
 onError:(msg)=>{
-handleSearchError(errorLabel,msg,restoreBtn,progressSpan,hitCount);
+handleSearchError(monster?'AT Monster Search error:':'AT Pattern Search error:',msg,restoreBtn,progressSpan,hitCount);
 }
 });
 }
-function atMSearch(){
-if(isSearching){requestSearchCancel();return;}
-isSearching=true;searchCancel=false;
-const restoreBtn=setStopButton(byId('atMSearchBtn'),'STOP');
-const{envType:monEnvType,floorMR:monFloorMR}=readAtEnvMR();
-const monId=uiVal('at_mon');
-const zd=readAtZoomDeft();
-if(!zd)return restoreSearchUI(restoreBtn);
-const{zoom:nVal,N,deftMax,userDeft}=zd;
-const atEntry=getSpawnList(monEnvType,monFloorMR).find(e=>e[0]===monId&&e.length>=3);
-if(!atEntry)return restoreSearchUI(restoreBtn);
-const[,atmin,atmax]=atEntry;
-const md=MONSTER_DB[monId];
-const conds=getUltimateConds();
-if(!getLocationBQFilters(conds).valid){
-showConditionConflictResult();
-return restoreSearchUI(restoreBtn);
-}
-if(!validateElistOnlyMonCombo(conds))return restoreSearchUI(restoreBtn);
-const searchOnlyWithD=uiChecked('searchOnlyWithD');
-const maxSeed=0x7FFF;
-const rangeData=getValidatedSeedRange();
-if(!rangeData)return restoreSearchUI(restoreBtn);
-const{startSeed,endSeed,searchFilterLoc}=rangeData;
-const ranks=hasUltimateConds(conds)?sharedRankFilter(readRanksToSearch(),conds):[parseInt(uiVal('rank'))];
-const{threshold:atThreshold,pType,patternName,probText}=readAtPatternUI();
-const atMaxSteps=readAtMaxSteps(N);
-let headerExtra='';
-if(deftMax>=0)headerExtra+=` ｜ ${G18} ${deftMax}`;
-if(pType>0){
-headerExtra+=` ｜ ${patternName} (${probText})`;
-}
-const{grid,progressSpan}=initSearchResultArea(`<div style="color:#0ca;font-size:12px;margin-bottom:6px;">${ENV_NAMES[monEnvType][1]} Rank ${monFloorMR} ｜ ${md.jp} (${md.en}) ｜ POP=${N} (Zoom=${nVal}) ｜ AT: ${atmin}～${atmax} ${headerExtra}</div>`);
-if(ranks.length===0){progressSpan.textContent="100% ("+B07+")";return restoreSearchUI(restoreBtn);}
-const job={
-kind:'atMonster',lang:DISPLAY_LANG,conds,searchFilterLoc,searchOnlyWithD,ranks,
-startSeed,endSeed:Math.min(endSeed,maxSeed),N,atmin,atmax,deftMax,userDeft,pType,atThreshold,atMaxSteps,patternName,probText,
-};
-runAtResultSearch(job,grid,progressSpan,restoreBtn,"AT Monster Search error:");
-}
-function atPtnSearch(){
-if(isSearching){requestSearchCancel();return;}
-isSearching=true;searchCancel=false;
-const restoreBtn=setStopButton(byId('atPtnSchBtn'),'STOP');
-const{threshold,pType,patternName,probText}=readAtPatternUI();
-if(pType===0){alert(A01);return restoreSearchUI(restoreBtn);}
-const zd=readAtZoomDeft();
-if(!zd)return restoreSearchUI(restoreBtn);
-const{zoom:nVal,N:POPIndex,userDeft}=zd;
-const maxSteps=readAtMaxSteps(POPIndex);
-const rStr=hex2(parseInt(uiVal('rank'))),targetRankKey=resolveRankKey(rStr);
-const rangeData=getValidatedSeedRange();
-if(!rangeData)return restoreSearchUI(restoreBtn);
-const{startSeed,endSeed,searchFilterLoc}=rangeData;
-const{grid,progressSpan}=initSearchResultArea(`<div style="color:#f80;font-size:12px;margin-bottom:6px;">${patternName} ｜ ${probText} ｜ N=${POPIndex} (n=${nVal||0}) ｜ Rank ${rStr}</div>`);
-const job={
-kind:'atPattern',lang:DISPLAY_LANG,
-threshold,pType,maxSteps,POPIndex,userDeft,searchFilterLoc,targetRankKey,startSeed,endSeed,patternName,probText,
-};
-runAtResultSearch(job,grid,progressSpan,restoreBtn,"AT Pattern Search error:");
-}
+function atMSearch(){runAtResultSearch(true);}
+function atPtnSearch(){runAtResultSearch(false);}
 const GC=[[['#f44','#888'],['#FFAEC9','#888']],[['#4c4','#888'],['#fa0','#888']],[['#00A2E8','#888'],['#B5E61D','#888']]];
 function siBuildSeqHtml(seqArray){
 let items=seqArray.map(item=>{
@@ -1613,11 +1633,10 @@ row.killAllDesc=label&&state!=='fallback'?base+tag+pTag:undefined;
 window._solverComboMap={};
 window._solverComboId=0;
 window._solverBucketId=0;
-const snapshotSolverOptions=()=>({chars:readCharStatsFromDom(),useStats:solverUseStatsEnabled(),multiPlayer:solverMultiPlayerEnabled()});
 function solverBucketTask(b,bat,monGroups){return{bat,monGroups,monId:b.monId,mapDeft:b.mapDeft,userDeft:b.userDeft,canRound2:b.canRound2,metal:b.metal&&monGroups.some(g=>isMetalHex(g.hex))};}
 const makeD1SolveTask=b=>b.singleEncounter?solverBucketTask(b,b.d1,b.singleEncounter.monGroups):null;
 function solverFleeHTML(){return'<div style="font-size:9px;margin-left:16px;"><span style="color:#f44;">'+L44+'</span></div>';}
-function solverFleeItemsHTML(items){return items.slice().sort((a,b)=>a.order-b.order).map(v=>v.html).join(' · ');}
+function solverFleeItemsHTML(items){return items.sort((a,b)=>a.order-b.order).map(v=>v.desc).join(' · ');}
 function buildSolverLegendHtml(){
 const legends=[
 ['🛡️',T('Shield block','盾格擋','盾ガード')],
@@ -1746,14 +1765,19 @@ ov.style.display='none';
 const body=byId('si_submodal_body');
 if(body)body.innerHTML='';
 }
-function ensureSolverSubmodal(){
-if(byId('si_submodal'))return;
-const ov=document.createElement('div');
+function ensureSolverSubmodal(title,html){
+let ov=byId('si_submodal');
+if(!ov){
+ov=document.createElement('div');
 ov.id='si_submodal';
 ov.style.cssText='display:none;position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:10001;background:rgba(0,0,0,0.78);align-items:flex-start;justify-content:center;padding:18px;overflow:auto;';
 ov.onclick=(e)=>{if(e.target===ov)closeSolverBucket();};
 ov.innerHTML='<div onclick="event.stopPropagation()" style="background:#0a0a1a;border:1px solid #0ff;border-radius:12px;max-width:920px;width:100%;max-height:90vh;overflow:auto;padding:14px;box-shadow:0 0 24px rgba(0,255,255,0.25);">'+'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;position:-webkit-sticky;position:sticky;top:0;background:#0a0a1a;padding-bottom:6px;border-bottom:1px solid #224;">'+'<span id="si_submodal_title" style="color:#0ff;font-size:14px;font-weight:bold;"></span>'+'<span onclick="closeSolverBucket()" style="cursor:pointer;color:#999;font-size:22px;line-height:1;padding:0 4px;">&times;</span>'+'</div><div id="si_submodal_body"></div></div>';
 document.body.appendChild(ov);
+}
+byId('si_submodal_title').textContent=title;
+byId('si_submodal_body').innerHTML=html;
+ov.style.display='flex';
 }
 function buildSolverBucketView(b,bucket,viewGen){
 const d2=bucket==='d2',label=bucket==='d1'?'1':d2?'2-3':'4-5';
@@ -1786,7 +1810,7 @@ queue(solverBucketTask(b,bat,m.monGroups),{
 section,rowId,descId,desc:m.desc,fleeDesc:m.fleeDesc,fleeOrder:m.order,killAllDesc:m.killAllDesc});
 view.html+='</div>';
 }
-const rowId='si_solver_flee_'+viewGen+'_'+section,itemsId=rowId+'_items',items=entry.flee.map(v=>({order:v.order,html:v.desc}));
+const rowId='si_solver_flee_'+viewGen+'_'+section,itemsId=rowId+'_items',items=entry.flee.slice();
 view.flee.set(section,{rowId,itemsId,items});
 view.html+='<div id="'+rowId+'" style="'+(items.length?'':'display:none;')+'font-size:9px;margin-left:16px;"><span style="color:#f44;">'+L44+'</span> <span id="'+itemsId+'">'+solverFleeItemsHTML(items)+'</span></div>';
 }
@@ -1818,7 +1842,7 @@ if(result&&!result.renderError&&result.needsBlockFallback)return'block-pending';
 const verdict=solverResultVerdict(result);
 return verdict===true&&result.fallback?'fallback':verdict;
 }
-function runSolverBucketTasks(view,options,viewGen){
+function runSolverBucketTasks(view,options,viewGen,keys){
 const{tasks,elementIds,meta}=view,ID_SPAN=100000,BK_SPAN=1000,patterns=new Map(),metalGates=new Set();
 const fill=(i,html)=>{const el=byId(elementIds[i]);if(el)el.innerHTML=html||SOLVER_DASH;};
 const mergePattern=(i,html)=>{
@@ -1847,7 +1871,7 @@ if(viewGen!==_siSolveGen)return;
 if(result.comboMap)Object.assign(window._solverComboMap,result.comboMap);
 if(result.buckets)Object.assign(window._solverBuckets,result.buckets);
 const verdict=solverEncounterVerdict(result),m=meta[i];
-if(detailSpeed)detailSpeed.remember(tasks[i],opt,verdict);
+if(detailSpeed)detailSpeed.remember(tasks[i],opt,verdict,opt===options?keys[i]:undefined);
 if(result.needsMetalGate){
 if(!metalGates.size)window._solverRunMetalGate=i=>{
 const prompt=byId(elementIds[i]+'_mg');
@@ -1879,7 +1903,7 @@ return fill(i,solverBlockPromptHTML(bucketId));
 if(verdict===false&&m){
 const section=view.flee.get(m.section);
 if(section){
-section.items.push({order:m.fleeOrder,html:m.fleeDesc});
+section.items.push({order:m.fleeOrder,desc:m.fleeDesc});
 const itemsEl=byId(section.itemsId),rowEl=byId(section.rowId);
 if(itemsEl)itemsEl.innerHTML=solverFleeItemsHTML(section.items);
 if(rowEl)rowEl.style.display='';
@@ -1893,59 +1917,55 @@ if(verdict==='fallback'&&m&&m.killAllDesc){const descEl=byId(m.descId);if(descEl
 fill(i,html);mergePattern(i,html||SOLVER_DASH);
 };
 tasks.forEach((task,i)=>{
-queueSolveTask(task,options,i*ID_SPAN,i*BK_SPAN).then(m=>complete(i,m)).catch(e=>{
+queueSolveTask(task,options,i*ID_SPAN,i*BK_SPAN,'view',keys[i]).then(m=>complete(i,m)).catch(e=>{
 if(viewGen!==_siSolveGen)return;
 console.warn('[Solver] Worker solve 失敗:',e&&e.message);
 fill(i,'<div style="font-size:9px;margin-left:16px;"><span style="color:#fa0;">'+T('Worker failed. Result unknown.','Worker 失敗，結果未知。','Worker が失敗したため結果は不明です。')+'</span></div>');
 });
 });
 }
+function snapshotSolverOptions(target){
+try{return{chars:readCharStatsFromDom(),useStats:solverUseStatsEnabled(),multiPlayer:solverMultiPlayerEnabled()};}
+catch(e){
+if(!target)throw e;
+window._siBuckets=null;
+if(target==='detail'&&detailSpeed)detailSpeed.reset();
+cancelAllSolveTasks('Invalid character stats',[],'probe');
+const html='<div style="color:#f44;">'+e.message+'</div>';
+if(target==='bucket')ensureSolverSubmodal('Solver',html);
+else{
+const box=byId('si_at_results');if(box)box.innerHTML=html;
+const results=byId('si_target_results');if(results)results.innerHTML='';
+const body=byId('si_submodal_body');if(body)body.textContent=e.message;
+}
+return null;
+}
+}
 function showSolverBucket(bucket){
 const b=window._siBuckets;
 if(!b)return;
-let options;
-try{options=snapshotSolverOptions();}
-catch(e){
-window._siBuckets=null;
-cancelAllSolveTasks('Invalid character stats',[],'probe');
-ensureSolverSubmodal();
-const title=byId('si_submodal_title');if(title)title.textContent='Solver';
-const body=byId('si_submodal_body');if(body)body.innerHTML='<div style="color:#f44;">'+e.message+'</div>';
-const modal=byId('si_submodal');if(modal)modal.style.display='flex';
-return;
-}
+const options=snapshotSolverOptions('bucket');
+if(!options)return;
 const viewGen=_siSolveGen+1;
-ensureSolverSubmodal();
 Object.assign(window,{_solverComboMap:{},_solverComboId:0,_solverBucketId:0,_solverBuckets:{},_solverRunMetalGate:null});
 const view=buildSolverBucketView(b,bucket,viewGen);
-cancelAllSolveTasks('Superseded by a new Solver view',detailSpeed?detailSpeed.keys(view.tasks,options):[]);
-byId('si_submodal_title').textContent=view.title;
-byId('si_submodal_body').innerHTML=view.html;
-byId('si_submodal').style.display='flex';
-if(view.tasks.length)runSolverBucketTasks(view,options,viewGen);
+const keys=detailSpeed?detailSpeed.keys(view.tasks,options):[];
+cancelAllSolveTasks('Superseded by a new Solver view',keys);
+ensureSolverSubmodal(view.title,view.html);
+if(view.tasks.length)runSolverBucketTasks(view,options,viewGen,keys);
 }
 function updATDetail(){
 window._siBuckets=null;
 if(detailSpeed)detailSpeed.begin();
-let _solverOpt;
-try{_solverOpt=snapshotSolverOptions();}
-catch(e){
-if(detailSpeed)detailSpeed.reset();
-cancelAllSolveTasks('Invalid character stats',[],'probe');
-const box=byId('si_at_results');if(box)box.innerHTML='<div style="color:#f44;">'+e.message+'</div>';
-const target=byId('si_target_results');if(target)target.innerHTML='';
-const modalBody=byId('si_submodal_body');if(modalBody)modalBody.textContent=e.message;
-return;
-}
+const options=snapshotSolverOptions('detail');
+if(!options)return;
 const seedHex=uiVal('si_seed').trim();
 const seed=parseInt(seedHex,16);
 const envType=parseInt(uiVal('si_env'),10);
 const floorMR=parseInt(uiVal('si_mr'),10);
 const userDeft=parseInt(uiVal('si_deft'),10)||0;
 const n=parseInt(uiVal('si_n'),10)||0;
-let groupSize=parseInt(uiVal('si_group_size'),10)||1;
-const supSel1=byId('si_sup1');
-const supSel2=byId('si_sup2');
+const supports=[byId('si_sup1'),byId('si_sup2')];
 const tLvs=[parseInt(uiVal('si_t1'),10)||0,parseInt(uiVal('si_t2'),10)||0,parseInt(uiVal('si_t3'),10)||0,parseInt(uiVal('si_t4'),10)||0];
 const scanMax=parseInt(uiVal('si_scan_max'),10)||0;
 const targetTotalStep=parseInt(uiVal('si_target_step'),10)||35;
@@ -1953,7 +1973,7 @@ const pSelect=byId('si_pattern');
 const pTypeStr=pSelect.value;
 const pType=AT_PAT[pTypeStr]||0;
 if(seed>0x7FFF||!/^[0-9A-Fa-f]{1,4}$/.test(seedHex)){
-fillSupportSelects([supSel1,supSel2],null,envType,floorMR,getMonsterShieldName);
+fillSupportSelects(supports,null,envType,floorMR,getMonsterShieldName);
 if(detailSpeed)detailSpeed.reset();
 closeSolverBucket();
 byId('si_at_results').innerHTML='<div style="color:#f44;">'+C17+'</div>';
@@ -1965,19 +1985,19 @@ const{atN:atN_val,atN1:atN1_val}=getATPair(seed,N);
 const monId=getMonsterIdByAT(atN_val,envType,floorMR);
 const monName=getMonsterNameByAT(atN_val,envType,floorMR,monId);
 const encounterModel=getEncounterModel(envType,floorMR,monId);
-const supPool=fillSupportSelects([supSel1,supSel2],encounterModel,envType,floorMR,getMonsterShieldName),_isAlone=!supPool;
-if(_isAlone)groupSize=1;
+const supPool=fillSupportSelects(supports,encounterModel,envType,floorMR,getMonsterShieldName);
 const grpSel=byId('si_group_size');
-grpSel.disabled=_isAlone;
-if(_isAlone)grpSel.value='1';
-if(!_isAlone){
-if((supSel1.disabled=groupSize<=1))supSel1.value='';
-else if(!supSel1.value&&supPool.length)supSel1.value=supPool[0];
-if((supSel2.disabled=groupSize<=2))supSel2.value='';
-else if(!supSel2.value&&supPool.length)supSel2.value=supPool[0];
+grpSel.disabled=!supPool;
+if(!supPool)grpSel.value='1';
+const groupSize=parseInt(grpSel.value,10)||1,dropHexes=[monId];
+if(supPool)for(let i=0;i<supports.length;i++){
+const sel=supports[i];
+if((sel.disabled=groupSize<=i+1)){sel.value='';continue;}
+if(!sel.value&&supPool.length)sel.value=supPool[0];
+dropHexes.push(sel.value||monId);
 }
-const dropHexes=[monId,supSel1.value||monId,supSel2.value||monId],{rare:rareRarity,norm:normRarity}=dropRarities(dropHexes);
-const dropHtml=dropHexes.slice(0,groupSize).map((hx,i)=>{const d=MONSTER_DB[hx]&&MONSTER_DB[hx].d,item=(k,r)=>`<span style="color:${GC[i][r][0]};">${getDispItem(typeof d[k]==='number'?TableR[d[k]][0]:d[k])} (1/${[rareRarity,normRarity][r][i]})</span>`;return`<div style="font-size:11px;color:#aaa;">${[G27,G28,G29][i]}: ${d?item(2,0)+' '+item(0,1):'?'}</div>`;}).join('');
+const{rare:rareRarity,norm:normRarity}=dropRarities(dropHexes);
+const dropHtml=dropHexes.map((hx,i)=>{const d=MONSTER_DB[hx]&&MONSTER_DB[hx].d,item=(k,r)=>`<span style="color:${GC[i][r][0]};">${getDispItem(typeof d[k]==='number'?TableR[d[k]][0]:d[k])} (1/${[rareRarity,normRarity][r][i]})</span>`;return`<div style="font-size:11px;color:#aaa;">${[G27,G28,G29][i]}: ${d?item(2,0)+' '+item(0,1):'?'}</div>`;}).join('');
 const mapDeft=calcDeftness(atN1_val);
 const atContext=battleATContext(N,mapDeft,userDeft);
 const{canRound2}=atContext;
@@ -2000,7 +2020,7 @@ patternMsg=foundOffset!==-1?
 C20+` <span class="si-highlight" style="color:#0f0;">AT +${abs_1+foundOffset}</span>`:`<span style="color:#888;">${scanMax}`+C21+`</span>`;
 }
 let battleStr="";
-const probes=detailSpeed&&detailSpeed.prepare(_solverOpt);
+const probes=detailSpeed&&detailSpeed.prepare(options);
 let seqHtml;
 if(foundOffset!==-1){
 const budgets=battleATBudgetsForRun(atContext,abs_1+foundOffset,anchorEnd);
@@ -2016,20 +2036,24 @@ const pc=p*100;
 const txt=pc>=10?pc.toFixed(0):pc>=1?pc.toFixed(1):pc>=0.01?pc.toFixed(2):'<0.01';
 return` <span style="color:#6a6;font-size:9px;">p≈${txt}%</span>`;
 };
-const _solverMercyLv=maxCharLv(_solverOpt.chars);
-const _taskBase={monId,mapDeft,userDeft,canRound2,metal:encounterModel.metal};
+const mercyLv=maxCharLv(options.chars);
+const buckets={seed,envType,floorMR,pTypeStr,d1,d2,d4,monId,mapDeft,userDeft,canRound2,metal:encounterModel.metal,resultsByT};
 for(const encounter of encounters){
 const{total:T,monGroups:mg,probability}=encounter;
-const atDtlTask=solverBucketTask(_taskBase,battleATForCount(budgets,T),mg);
+if(T===1){
+buckets.singleEncounter=encounter;
+if(probes)probes.key(makeD1SolveTask(buckets));
+continue;
+}
+const atDtlTask=solverBucketTask(buckets,battleATForCount(budgets,T),mg);
 const key=probes&&atDtlTask.bat>=0?probes.key(atDtlTask):null;
-if(T===1)continue;
 const labels=mg.slice(1).map(s=>mergedSpeciesLabel(s));
 const base=`<span style="color:#f9c">${mergedSpeciesLabel(mg[0])}</span>`+(labels.length?` <span style="color:#a8f">+${labels.join('+')}</span>`:'');
 const bucket=solverMapEntry(resultsByT,T,()=>({mixes:[],flee:[],nextOrder:0}));
 const order=bucket.nextOrder++,pTag=_pFmt(probability),fleeDesc=base+pTag;
 const known=atDtlTask.bat<0?false:probes?detailSpeed.peek(key):undefined;
 if(known===false){bucket.flee.push({order,desc:fleeDesc});continue;}
-const plan=known!=='fallback'&&solverBattleSummary(mg,monId,_solverMercyLv,atDtlTask.bat===0,atDtlTask.metal);
+const plan=known!=='fallback'&&solverBattleSummary(mg,monId,mercyLv,atDtlTask.bat===0,atDtlTask.metal);
 let label='';
 if(plan&&plan.planType!=='kill_all'){
 const name=!labels.length?L36:plan.planType==='mercy_first'?L39:plan.postAlive>0?L38:L37;
@@ -2040,8 +2064,7 @@ const pending=probes&&!known&&probes.add(atDtlTask,key,bucket,row,base,label,pTa
 solverEncounterLabel(row,base,label,pTag,pending?'pending':known===null?'metal-gate':known);
 bucket.mixes.push(row);
 }
-window._siBuckets={seed,envType,floorMR,pTypeStr,d1,d2,d4,monId,mapDeft,userDeft,canRound2,metal:encounterModel.metal,resultsByT,
-singleEncounter:encounters.find(e=>e.total===1)};
+window._siBuckets=buckets;
 const _batBtn=(val,bk,lbl)=>`<span onclick="showSolverBucket('${bk}')" title="${L40}${lbl}${L41}" style="color:#fa0;font-weight:bold;font-size:15px;cursor:pointer;text-decoration:underline dotted;padding:0 3px;">${siFormatAT(val)}</span>`;
 battleStr=`<div style="margin:2px 0;">${H06} ${_batBtn(d1,'d1','×1')} / ${_batBtn(d2,'d2','×2-3')} / ${_batBtn(d4,'d4','×4-5')}</div>`+`<div style="color:#0aa;font-size:9px;margin:1px 0 0 0;">${L42}</div>`;
 }
@@ -2146,10 +2169,7 @@ bucket.flee.push({order:row.order,desc:row.fleeDesc});
 row.fled=true;
 changed.add(bucket);
 });
-for(const bucket of changed){
-solverKeep(bucket.mixes,row=>!row.fled);
-bucket.flee.sort((a,b)=>a.order-b.order);
-}
+for(const bucket of changed)solverKeep(bucket.mixes,row=>!row.fled);
 });
 dispatchSolveQueue();
 }

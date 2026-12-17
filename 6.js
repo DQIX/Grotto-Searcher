@@ -5,14 +5,13 @@ let wkCancelled=false;
 let wkChain=Promise.resolve();
 let workerFeatures=null;
 async function runChunk(c){
-if(c.gen!==wkGen||!wkJob){self.postMessage({type:'chunkDone',gen:c.gen,chunkId:c.chunkId,items:[],hits:0,aborted:true});return;}
-const job=wkJob;
-const items=[];
+const job=wkJob,done={type:'chunkDone',gen:c.gen,chunkId:c.chunkId,items:[],hits:0,aborted:true};
+if(c.gen!==wkGen||!job)return self.postMessage(done);
 const io={
 cancelled:()=>wkCancelled||c.gen!==wkGen,
 progress:(p)=>self.postMessage({type:'tick',gen:c.gen,chunkId:c.chunkId,
 frac:p.total>0?p.processed/p.total:1,rStr:p.rStr,seedHex:p.seedHex}),
-batch:b=>{if(!job.discard)for(const x of b)items.push(x);},
+batch:b=>{if(!job.discard)for(const x of b)done.items.push(x);},
 yield:()=>new Promise(r=>setTimeout(r,0)),
 };
 const chunkJob={...job,startSeed:c.startSeed,endSeed:c.endSeed};
@@ -22,9 +21,9 @@ chunkJob.ranks=c.ranks||[c.rank];
 if(c.ranks)chunkJob.seedMajor=true;
 }
 const hits=await getCoreSearchRunner(job.kind)(chunkJob,io);
-const aborted=io.cancelled();
-self.postMessage({type:'chunkDone',gen:c.gen,chunkId:c.chunkId,
-items:aborted?[]:items,hits:aborted?0:hits,aborted});
+if(io.cancelled())done.items.length=0;
+else{done.hits=hits;done.aborted=false;}
+self.postMessage(done);
 }
 self.addEventListener('message',(e)=>{
 const m=e.data;
@@ -35,12 +34,14 @@ if(m.type==='job'){wkGen=m.gen;wkJob=m.job;wkCancelled=false;setDisplayLang(m.jo
 if(m.type==='chunk'){
 wkChain=wkChain.then(()=>runChunk(m)).catch((err)=>{
 console.error('Worker chunk error:',err);
-self.postMessage({type:'error',gen:m.gen,chunkId:m.chunkId,message:''+(err&&err.message||err)});
+self.postMessage({type:'error',gen:m.gen,message:''+(err&&err.message||err)});
 });
 }
 });
 if(typeof solverWorkerSpeed==='function')workerFeatures={type:'ok',solver:true};
+const solverFamilies=new Map();
 function setupSolverWorker(m){
+solverFamily=Number.isSafeInteger(m.family)&&m.family>0?solverMapEntry(solverFamilies,m.family):null;
 setDisplayLang(m.lang||'EN');
 self.window=self;
 const els=new Map();
@@ -48,15 +49,8 @@ for(const id of Object.keys(m.dom||{}))els.set(id,{checked:!!m.dom[id]});
 self.document={getElementById:id=>els.get(id)||null};
 const chars=m.chars;
 readCharStatsFromDom=()=>chars||[];
-Object.assign(window,{
-_solverComboMap:{},
-_solverComboId:m.idBase||0,
-_solverBucketId:m.bucketBase||0,
-_solverBuckets:{},
-_solverFallback:false,
-_solverSolvable:null,
-_solverNeedsKillAll:null
-});
+window._solverFallback=false;
+window._solverNeedsKillAll=null;
 _solverSearchIncomplete=false;
 _solverSearchLimited=false;
 _solverGoldState=null;
@@ -66,7 +60,11 @@ _solverResume=null;
 function solveSolverStep(m,execute){
 if(!m.batChecked&&solverBatUnreachable(m.render,m.dom&&m.dom.si_useStats?m.chars:null))return solverDashResult(false,{type:'solveDone',limited:false,renderError:false});
 setupSolverWorker(m);
-const r=m.render,render=()=>renderSolverResult(r.bat,r.monGroups,r.monId,r.mapDeft,r.canRound2,!!m.deferKillAll,r.metal,true);
+window._solverComboMap={};
+window._solverBuckets={};
+window._solverComboId=m.idBase||0;
+window._solverBucketId=m.bucketBase||0;
+const r=m.render,render=()=>renderSolverResult(r.bat,r.monGroups,r.monId,r.mapDeft,r.canRound2,!!m.deferKillAll,r.metal);
 const out=execute?execute(render):{html:render()};
 if(out.type)return out;
 return{
@@ -79,10 +77,17 @@ fallback:window._solverFallback||false,solvable:window._solverSolvable,...solver
 self.addEventListener('message',(e)=>{
 const m=e.data;
 if(!m||!/^solve/.test(m.type))return;
+if(m.type==='solveFamilyDrop'){
+if(Number.isSafeInteger(m.family)&&m.family>0){
+if(solverFamily===solverFamilies.get(m.family))solverFamily=null;
+solverFamilies.delete(m.family);
+}
+return;
+}
 try{
 if(!workerFeatures&&m.type!=='solve')throw new Error('Unsupported Solver message');
 const out=workerFeatures?solverWorkerSpeed(m,setupSolverWorker,solveSolverStep):solveSolverStep(m);
 if(out){out.solveId=m.solveId;self.postMessage(out);}
 }catch(err){self.postMessage({type:m.type+'Error',solveId:m.solveId,message:''+(err&&err.stack||err)});}
-finally{if(m.type==='solve')self._solverComboMap=self._solverBuckets=null;}
+finally{solverFamily=null;if(m.type==='solve')self._solverComboMap=self._solverBuckets=null;}
 });
