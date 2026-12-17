@@ -82,15 +82,13 @@ Chrome 73+ / Firefox 63+ / Safari 12.1+
 
 (Dropped iOS 10.3-12.1 / Edge 18 support. Android 4.4 needs a standalone Chrome)
 
-Classic Web Worker is available online.
-
-Locally running source code / standalone versions only support single thread.
+Classic Web Worker is available online & on Corvus Version Releases.
 
 CPU Benchmark (2026.12.06 renewal)
 - iPhone 12 Pro Max: 5.89s
 - iPhone 16 Pro: 3.43s
 - i5-5200U: 37.15s (2026.06.30)
-- I5-1145G7: 3.62s
+- i5-1145G7: 3.62s
 - i9-12900KF: 1.25s
 - R9-9950X3D: 0.55s
 
