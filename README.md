@@ -62,11 +62,14 @@ Claude
 - Rewrite Grotto Generate Engine from Reverse-engineered Database
 - Fix Softlock
 - Build Fastest Search, Web Worker, Chest Timer Marathon Tool, AT Detail
+
 Gemini
 - Build Ultimate Search, Chest Timer Search, Map Method Search
 - Build ElistOfs Logic, Multibug Search
+
 ChatGPT
 - Improve AT Detail (Map Method Skill Combo Solver) algorithm
+
 All
 - Fix Bugs
 
