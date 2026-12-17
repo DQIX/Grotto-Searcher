@@ -2,7 +2,7 @@
 
 A powerful Grotto search tool created by using Claude, Gemini and ChatGPT.
 
-Based on reverse-engineered database, dq9tmap101.exe's ElistOfs logic, and some edge cases fixed by TKG and Claude.
+Based on a reverse-engineered database, dq9tmap101.exe's ElistOfs logic, and some edge cases fixed by TKG and Claude.
 
 Improvements from legacy DQ9 Grotto search tools
 - Fixed misjudgments (such as misjudging Single Monster Floor into No-enemy Floor, etc.) by fixing ElistOfs logic by TKG
@@ -55,6 +55,20 @@ Map Method (AT) Search
 - Map Method mechanics
 
 All other languages are AI translated from Traditional Chinese version and manually fixed by the tool author (WIP).
+
+# AI role in this Repo
+
+Claude
+- Rewrite Grotto Generate Engine from Reverse-engineered Database
+- Fix Softlock
+- Build Fastest Search, Web Worker, Chest Timer Marathon Tool, AT Detail
+Gemini
+- Build Ultimate Search, Chest Timer Search, Map Method Search
+- Build ElistOfs Logic, Multibug Search
+ChatGPT
+- Improve AT Detail (Map Method Skill Combo Solver) algorithm
+All
+- Fix Bugs
 
 # Requirements
 
