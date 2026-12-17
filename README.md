@@ -69,6 +69,7 @@ Gemini
 
 ChatGPT
 - Improve AT Detail (Map Method Skill Combo Solver) algorithm
+- Reconstruct Claude / Gemini codes
 
 All
 - Fix Bugs
