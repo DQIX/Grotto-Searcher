@@ -409,7 +409,7 @@ setMapCoordinate(canvas,x,y,cell>=0&&((mark&&mark.hover)||tileNames[tile]||'tile
 canvas.style.cursor=mark&&mark.box?'pointer':'default';
 }
 const MRT_PREVIEW_ROWS=30;
-const MRT_HL={};
+const MRT_HL=Object.create(null);
 MRT_HL['Sainted soma']={bg:'#FFC90E',fg:'#000'};
 ITEMS_S_WEAPONS.forEach(w=>MRT_HL[w]={bg:'#1a8a3c',fg:'#fff'});
 MRT_HL['Ethereal stone']={bg:'#c018a0',fg:'#fff'};
@@ -417,6 +417,9 @@ ITEMS_METAL_SLIME.forEach(i=>MRT_HL[i]={bg:'#383850',fg:'#d0d8f0'});
 ITEMS_MILLIONAIRE.forEach(i=>MRT_HL[i]={bg:'#08c',fg:'#fff'});
 MRT_HL['Lucida shard']={bg:'#B5E61D',fg:'#000'};
 ['Dangerous bustier','Fuddle bow'].forEach(i=>MRT_HL[i]={bg:'#FFAEC9',fg:'#000'});
+const MRT_CUSTOM_HL1={bg:'#801',fg:'#fff'};
+const MRT_CUSTOM_HL2={bg:'#3f48cc',fg:'#fff'};
+let mrtHL1='',mrtHL2='';
 const MRT_RK_COLORS={10:'#f4f',9:'#fa0',8:'#4cf',7:'#8f8',6:'#ff8',5:'#aaa',4:'#888',3:'#666',2:'#555',1:'#444'};
 const MRT_PRESETS={
 'DD,263C':{3:[0],4:[0],7:[0],8:[1],9:[0],10:[0],11:[0],12:[0],13:[0],14:[0],15:[0],16:[0]},
@@ -467,19 +470,28 @@ const is=mrtRealSec-CHEST_TIMER_OFFSET;
 const st=Math.max(0,is),ed=st+MRT_PREVIEW_ROWS;
 const isEN=mrtLang!=='jp';
 const cellCls=isEN?'mrt-vcell mrt-vcell-en':'mrt-vcell';
-const parts=[];
+let cell=vb.firstElementChild;
 for(let s=st;s<=ed;s++){
-const cur=(s===is),rCls=cur?' mrt-vrow-cur':'';
-parts.push('<div class="mrt-vtime',rCls,'">',String(s+CHEST_TIMER_OFFSET).padStart(3,'0'),'</div>');
+const rCls=s===is?' mrt-vrow-cur':'';
+if(!cell)cell=vb.appendChild(document.createElement('div'));
+cell.className='mrt-vtime'+rCls;
+cell.textContent=String(s+CHEST_TIMER_OFFSET).padStart(3,'0');
+cell=cell.nextElementSibling;
 for(const cd of mrtVisChests){
+if(!cell){
+cell=vb.appendChild(document.createElement('div'));
+cell.dataset.ck=cd.key;
+cell.style.cursor='pointer';
+}
 const[en,jp]=mrtEngine.getBoxItem(cd.floor,cd.box,s);
-const hl=en?mrtHighlights[en]:null;
-const style=hl?' style="background:'+hl.bg+';color:'+hl.fg+';cursor:pointer"':' style="cursor:pointer"';
-const label=!isEN&&jp||en||'\u2014';
-parts.push('<div class="',cellCls,rCls,'" data-ck="',cd.key,'"',style,'>',label,'</div>');
+const hl=en&&(en===mrtHL2?MRT_CUSTOM_HL2:en===mrtHL1?MRT_CUSTOM_HL1:MRT_HL[en]);
+cell.className=cellCls+rCls;
+cell.style.background=hl?hl.bg:'';
+cell.style.color=hl?hl.fg:'';
+cell.textContent=!isEN&&jp||en||'\u2014';
+cell=cell.nextElementSibling;
 }
 }
-vb.innerHTML=parts.join('');
 }
 const mrtMarkFilter=f=>document.querySelectorAll('#marathonModal .mrt-fbtn').forEach(b=>b.classList.toggle('active',b.dataset.f===f));
 function mrtBuildTable(keepScroll){
@@ -582,22 +594,20 @@ mrtMeasureRankWidths();
 mrtSetFilter(preset||'ALL');
 }
 const debouncedMrtInput=()=>{mrtCancelInput();mrtInputTimer=setTimeout(mrtInputChange,200);};
-const MRT_CUSTOM_HL1={bg:'#801',fg:'#fff'};
-const MRT_CUSTOM_HL2={bg:'#3f48cc',fg:'#fff'};
-let mrtHighlights=MRT_HL;
 function mrtPopulateCustomHL(){
 const isJP=mrtLang==='jp',items=new Map();
 for(const[en,jp]of TableR)if(!items.has(en))items.set(en,isJP?jp:en);
-const html=[...items].sort((a,b)=>a[1].localeCompare(b[1],isJP?'ja':undefined))
-.map(([en,label])=>'<option value="'+en+'">'+label+'</option>').join('');
+const sorted=[...items].sort((a,b)=>a[1].localeCompare(b[1],isJP?'ja':undefined));
 for(const n of[1,2]){
 const sel=byId('mrt_customHL'+n),prev=sel.value;
-sel.innerHTML='<option value="">— HL'+n+' —</option>'+html;
+sel.length=1;
+for(const[en,label]of sorted)sel.add(new Option(label,en));
 sel.value=prev;
 }
 }
 function mrtApplyCustomHL(){
-mrtHighlights={...MRT_HL,[uiVal('mrt_customHL1')]:MRT_CUSTOM_HL1,[uiVal('mrt_customHL2')]:MRT_CUSTOM_HL2};
+mrtHL1=uiVal('mrt_customHL1');
+mrtHL2=uiVal('mrt_customHL2');
 mrtRenderRows();
 }
 function mrtSetLang(lang){
