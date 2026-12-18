@@ -9313,12 +9313,17 @@ const form=()=>{
 if(!paper)paper=solverOrderPower(e.combo);
 return paper;
 };
+const splitEgg=two&&T>1&&plain&&mercyAt<0&&!_offTargets[0].death&&e.combo.some(solverEggSource)&&form().ids.some((id,i,ids)=>{
+if(ids.indexOf(id)===i)return false;
+const sk=lookupSkill(e.combo[i].id);
+return sk.dmg&&!sk.dmg.st&&sk.target==='S';
+});
 const windowOK=(c,end,grade,unordered)=>{
 if(end!==undefined){
 if(!fieldProof){
 const field=solverStructureStep(_offTargets,true),{transitions,masks:fields}=field;
 const full=(1<<T)-1,choices=new Map(),targets=fields[full];
-const{ids,fEls,eggs,boost}=form(),levels=eggs&&(longProof||metalTail)?{}:null;
+const{ids,fEls,eggs,boost}=form(),levels=eggs&&(longProof||metalTail||splitEgg&&unordered)?{}:null;
 const priority=strict||((plain||metalTail)&&(mercyAt<0||_solverSearchLimited||solverGoldFound()&&!below)?solverGoldFound()&&!below:undefined);
 let main=0,mercy=0;
 for(let t=0;t<T;t++){if(!targets[t].groupIdx)main|=1<<t;if(targets[t].death>0)mercy|=1<<t;}
@@ -9528,10 +9533,11 @@ for(;options;options&=options-1){
 const bit=options&-options,i=31-Math.clz32(bit);
 if(unordered&&previous[i]&rest||reach&&!reach[rest^bit])continue;
 if(books&&ci===SOLVER_ROUND_SIZE-1&&books.some(pair=>!(pair&(rest^bit))||!(pair&~(rest^bit))))continue;
-const v=c[i],budget=unordered&&available&&solverEggDamageAction(v)?available:0;
+const v=c[i],assigned=allocation&&allocation[ci]||1,fixed=splitEgg&&assigned>1?1:0;
+const budget=unordered&&available&&solverEggDamageAction(v)?available:fixed;
 if(!optionsOf&&!last&&(v.earlyKill||mercyAt<0&&weaponMetaValue(v.equip,'wmul')))continue;
-for(let use=budget;use>=0;use--){
-const states=optionsOf?optionsOf[i]:(allocation?levels[allocation[ci]||1]:unordered&&levels?levels[use?getTensionTier(use).mul:1]:choices).get(v)||(v.id===SKILL_ID.みのがす&&choices.get(mercyAction));
+for(let use=budget;use>=fixed;use--){
+const states=optionsOf?optionsOf[i]:(allocation?levels[assigned]:unordered&&levels?levels[use?getTensionTier(use).mul:1]:choices).get(v)||(v.id===SKILL_ID.みのがす&&choices.get(mercyAction));
 if(!states)return 2;
 edges:for(const edge of states[mask]){
 const keepAll=ci<end||ci<SOLVER_ROUND_SIZE&&!removed||unordered&&mask===full&&mercyAt>=0&&context.walk.planType==='mercy_first'&&v.id!==SKILL_ID.みのがす;
@@ -9589,7 +9595,7 @@ if(!windowRows)windowRows=solverGroupDamageRows(e.combo,_offTargets,mercyAt,form
 return solverGroupWindow(e.combo,windowRows,c,grade,windowRows.extra||(windowRows.extra=[]));
 };
 const goldOnly=screen&&(mercyAt<0?plain||mixedMetal:plain&&context.band&&!form().eggs);
-if(goldOnly||longProof&&two&&(plain||mixedMetal&&!isMetal&&mercyAt<0&&!form().eggs)&&!context.dispatched&&
+if(goldOnly||(longProof||splitEgg)&&two&&(plain||mixedMetal&&!isMetal&&mercyAt<0&&!form().eggs)&&!context.dispatched&&
 (mercyAt<0||mercyAt===e.combo.length-1&&context.walk.planType!=='mercy_first'&&
 (solverRaceMulIndex(e.combo)>=0||!e.combo.some(v=>v.at>0&&getSkillEquipOpts(v.id,hexId,'multiplier').length)))){
 const checked=context.clearance||(context.clearance=new WeakSet());
