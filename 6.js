@@ -39,6 +39,7 @@ self.postMessage({type:'error',gen:m.gen,message:''+(err&&err.message||err)});
 }
 });
 if(typeof solverWorkerSpeed==='function')workerFeatures={type:'ok',solver:true};
+const workerProgress=workerFeatures&&{runs:new Map(),stores:new Map(),resumes:new Map()};
 const solverFamilies=new Map();
 function setupSolverWorker(m){
 solverFamily=Number.isSafeInteger(m.family)&&m.family>0?solverMapEntry(solverFamilies,m.family):null;
@@ -86,7 +87,7 @@ return;
 }
 try{
 if(!workerFeatures&&m.type!=='solve')throw new Error('Unsupported Solver message');
-const out=workerFeatures?solverWorkerSpeed(m,setupSolverWorker,solveSolverStep):solveSolverStep(m);
+const out=workerFeatures?solverWorkerSpeed(m,setupSolverWorker,solveSolverStep,workerProgress):solveSolverStep(m);
 if(out){out.solveId=m.solveId;self.postMessage(out);}
 }catch(err){self.postMessage({type:m.type+'Error',solveId:m.solveId,message:''+(err&&err.stack||err)});}
 finally{solverFamily=null;if(m.type==='solve')self._solverComboMap=self._solverBuckets=null;}

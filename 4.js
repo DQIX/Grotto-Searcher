@@ -526,42 +526,12 @@ replaceSolveWorker(workerIdx,new Error(msg));
 if(_siSolveQueue.length&&!_dq9Active)setTimeout(dispatchPoolJobs,0);
 }
 };
-const SOLVER_RESULT_CACHE_MAX=192;
-const _solverResultCache=new Map();
-const _solverResultPending=new Map();
-function solverResultCachePut(map,key,value,retire){
-if(retire)retire(map.get(key));else map.delete(key);
-map.set(key,value);
-if(map.size>SOLVER_RESULT_CACHE_MAX){
-const first=map.keys().next().value;
-if(retire)retire(map.get(first));
-map.delete(first);
-}
-}
-function solverResultCacheKey(render,options){return[DISPLAY_LANG,render.monId,render.bat,solverAllowsRound2(render.mapDeft,render.canRound2)?1:0,render.userDeft,render.mapDeft,options.useStats?1:0,options.multiPlayer?1:0,options.blockFallback?1:0,options.metalGate?1:0,options.useStats?JSON.stringify(options.chars):'neutral',(render.monGroups||[]).map(g=>[g.hex,g.count||1,g.death||0,g.isMain?1:0].join(':')).join(',')].join('|');}
-function rebaseSolverCachedResult(entry,idBase,bucketBase){
-const src=entry.result,idDelta=(idBase||0)-(entry.idBase||0),bucketDelta=(bucketBase||0)-(entry.bucketBase||0);
-const html=idDelta||bucketDelta?solverRewriteComboIds(src.html||'',n=>+n+idDelta,n=>+n+bucketDelta):src.html||'';
-const comboMap={},buckets={};
-for(const[id,value]of Object.entries(src.comboMap||{}))comboMap[+id+idDelta]={...value};
-for(const[id,value]of Object.entries(src.buckets||{})){const m=/^sb(\d+)$/.exec(id);buckets[m?'sb'+(+m[1]+bucketDelta):id]={...value};}
-return{...src,html,comboMap,buckets};
-}
-function getCachedSolverResult(key,idBase,bucketBase){
-const entry=_solverResultCache.get(key);
-if(!entry)return null;
-solverResultCachePut(_solverResultCache,key,entry);
-return rebaseSolverCachedResult(entry,idBase,bucketBase);
-}
-function setCachedSolverResult(key,result,idBase,bucketBase){
-const entry={result,idBase:idBase||0,bucketBase:bucketBase||0};
-if(result.verdictOnly||result.renderError||!result.needsBlockFallback&&solverResultVerdict(result)===null)return entry;
-solverResultCachePut(_solverResultCache,key,entry);
-return entry;
-}
+const SOLVER_MAIN_CACHE_MAX=192;
+const workerPending=new Map();
+let workerProbes;
 function solverAdmitTasks(pool,queue){
 let available;
-if(pool.reserved<pool.workers.length||!queue.length&&pool.idle.length>pool.waking)for(const[op,start]of[...pool.waiting].sort((a,b)=>(a[0].owner==='probe')-(b[0].owner==='probe')||b[0].size-a[0].size)){
+if(pool.reserved<pool.workers.length||!queue.length&&pool.idle.length>pool.waking)for(const[op,start]of[...pool.waiting].sort((a,b)=>(a[0].owner==='probe')-(b[0].owner==='probe')||b[0].size-a[0].size||b[0].priority-a[0].priority)){
 if(pool.reserved+op.slots<=pool.workers.length){pool.reserved+=op.slots;op.admitted=true;start();}
 else{
 if(op.slots>1||queue.length||pool.idle.length<=pool.waking)break;
@@ -641,6 +611,7 @@ operation.stages.set('screen',screen);
 }
 if(!_dq9Pool)getSearchWorkerPool();
 const parallelOnly=screen===1;
+if(screen===2)operation.priority=1;
 if(parallelOnly)operation.family=null;
 common.parallelOnly=parallelOnly;
 if(!pool.waiting){pool.waiting=new Map();pool.reserved=pool.waking=0;}
@@ -758,6 +729,7 @@ result=await proofs(msg,result.worker);
 return result;
 };
 msg.batChecked=true;msg.parallelOnly=parallelOnly;msg.deferKillAll=pool.workers.length>1;
+msg.localKmc=options.useStats&&pool.waiting.size>0;
 const resume=work&&work.stopped;
 if(resume){Object.assign(msg,{resume:resume.key,proveKey:resume.proveKey,proveWidth:resume.proveWidth});if(resume.chain)(operation.chains||(operation.chains=new Map())).set(resume.proveKey,resume.chain.slice());if(resume.owners)for(const[k,w]of resume.owners)proving.owner.set(k,w);}
 else{
@@ -774,14 +746,17 @@ if(result.verdictOnly)operation.stopped={key:msg.resumeKey,worker:result.worker,
 return result;
 }
 function solverBeginOperation(cacheKey,render,options,operation){
-const probeWork=window._solverProbeWork||(window._solverProbeWork=new Map()),work=operation.owner==='probe'?null:probeWork.get(cacheKey);
+const probeWork=workerProbes||(workerProbes=new Map()),work=operation.owner==='probe'?null:probeWork.get(cacheKey);
 if(work)probeWork.delete(cacheKey);
 Object.assign(operation,{work,stages:work?work.stages:options.blockStages||new Map(),promise:null,stopped:null,size:groupTotal(render.monGroups)});
+const groups=render.monGroups;
+const repeated=!options.useStats&&!render.metal&&groups.find((g,i)=>i&&!g.death&&g.count>1);
+operation.priority=repeated&&groups.some(g=>g.death)?MONSTER_DB[repeated.hex].s[0]:0;
 if(work&&work.stopped)operation.proveKeys=new Set([work.stopped.proveKey||work.stopped.key]);
-_solverResultPending.set(cacheKey,operation);
+workerPending.set(cacheKey,operation);
 }
 function solverDiscardProbes(keys,owner){
-const paused=window._solverProbeWork;
+const paused=workerProbes;
 if(owner==='probe'&&paused&&paused.size){
 const drop=new Set();
 for(const[key,work]of paused)if(!keys.has(key)){
@@ -793,11 +768,11 @@ if(drop.size)solverReleaseWork(_dq9Pool,drop);
 if(detailSpeed)detailSpeed.fleePending.clear();
 }
 function solverRetainProbe(cacheKey,operation){
-const probeWork=window._solverProbeWork;
-const retire=old=>{
-if(old&&old.stopped)(operation.proveKeys||(operation.proveKeys=new Set())).add(old.stopped.proveKey||old.stopped.key);
-};
-solverResultCachePut(probeWork,cacheKey,{stages:operation.stages,stopped:operation.stopped},retire);
+const key=workerProbes.size<SOLVER_MAIN_CACHE_MAX||workerProbes.has(cacheKey)?cacheKey:workerProbes.keys().next().value;
+const prior=workerProbes.get(key);
+if(prior&&prior.stopped)(operation.proveKeys||(operation.proveKeys=new Set())).add(prior.stopped.proveKey||prior.stopped.key);
+if(key!==cacheKey)workerProbes.delete(key);
+workerProbes.set(cacheKey,{stages:operation.stages,stopped:operation.stopped});
 if(operation.proveKeys&&operation.stopped)operation.proveKeys.delete(operation.stopped.proveKey||operation.stopped.key);
 }
 function cancelSolverOperation(operation,err){
@@ -857,33 +832,38 @@ if(task.msg.type==='solveScreen')Promise.resolve().then(dispatchSolveQueue);
 else if(!task.route)dispatchSolveQueue();
 },
 abort(err){
-for(const op of _solverResultPending.values())cancelSolverOperation(op,err);
-_solverResultPending.clear();
-if(window._solverProbeWork)window._solverProbeWork.clear();
+for(const op of workerPending.values())cancelSolverOperation(op,err);
+workerPending.clear();
+if(workerProbes)workerProbes.clear();
 },
 cancel(err,keepKeys,owner){
 const keys=new Set(keepKeys||[]),retained=new Set(),keep=task=>retained.has(task.owner)||task.owner&&task.owner.owners&&task.owner.owners.some(op=>retained.has(op));
-for(const[key,operation]of _solverResultPending){
+for(const[key,operation]of workerPending){
 if(keys.has(key)&&!operation.cancelled){operation.gen=_siSolveGen;operation.owner=owner==='probe'?'probe':'view';retained.add(operation);}
-else{_solverResultPending.delete(key);cancelSolverOperation(operation,err);}
+else{workerPending.delete(key);cancelSolverOperation(operation,err);}
+}
+if(keys.size===1&&owner!=='probe'&&screeningPool){
+const screen=_siSolveBusy.get(0);
+if(screen&&screen.msg.type==='solveScreen')retained.add(screen.owner);
 }
 solverDiscardProbes(keys,owner);
 return keep;
 },
 solve(render,options,idBase,bucketBase,owner,key,dispatch){
+const{solverResultCacheKey,getCachedSolverResult,setCachedSolverResult,rebaseSolverCachedResult}=solveHooks;
 const cacheKey=key===undefined?solverResultCacheKey(render,options):key;
-const cached=getCachedSolverResult(cacheKey,idBase,bucketBase);
-if(cached)return Promise.resolve(cached);
-const oldPending=_solverResultPending.get(cacheKey);
+const cached=getCachedSolverResult(cacheKey);
+if(cached)return Promise.resolve(rebaseSolverCachedResult(cached,idBase,bucketBase));
+const oldPending=workerPending.get(cacheKey);
 if(oldPending&&!oldPending.cancelled&&oldPending.gen===_siSolveGen){
 if(owner!=='probe')oldPending.owner='view';
 return oldPending.promise.then(entry=>entry.result.verdictOnly&&owner!=='probe'?queueSolveTask(render,options,idBase,bucketBase,owner):rebaseSolverCachedResult(entry,idBase,bucketBase));
 }
-if(oldPending)_solverResultPending.delete(cacheKey);
+if(oldPending)workerPending.delete(cacheKey);
 return dispatch((pool,common,msg,operation,finish)=>{
 solverBeginOperation(cacheKey,render,options,operation);
 const ensureCurrent=()=>{
-if(operation.cancelled||operation.gen!==_siSolveGen||_solverResultPending.get(cacheKey)!==operation)
+if(operation.cancelled||operation.gen!==_siSolveGen||workerPending.get(cacheKey)!==operation)
 throw operation.error||new Error('Solver generation changed');
 };
 operation.promise=solverParallelStages(msg,options,operation,pool,ensureCurrent,common).then(result=>{
@@ -898,7 +878,7 @@ throw err;
 }).finally(()=>{
 finish();
 if(operation.admitted)pool.reserved-=operation.slots;
-if(_solverResultPending.get(cacheKey)===operation)_solverResultPending.delete(cacheKey);
+if(workerPending.get(cacheKey)===operation)workerPending.delete(cacheKey);
 if(operation.stages.has('screen'))solverReleaseWork(pool,operation.proveKeys);
 dispatchSolveQueue();
 });
@@ -1817,10 +1797,13 @@ function solverComboIds(html){return(html.match(/expandCombo\(\d+\)/g)||[]).map(
 function solverTaskOutputSignature(comboIds,useStats){
 const stable=v=>Array.isArray(v)?v.map(x=>stable(x)):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const json=v=>JSON.stringify(stable(v||null));
-const rowSig=(r,variant)=>[r.actionSig,json(r.eggAssign),json(r.assign),json(r.defend),variant&&!useStats?renderSolverConditionSummary(r):''].join('\x1d');
+const rowSig=r=>{
+const proof=!useStats&&r.neutralConditions&&r.neutralConditions.proof;
+return[r.actionSig,json(r.eggAssign),json(r.assign),json(r.defend),proof?json([proof.statBounds,proof.conditionalBounds]):''].join('\x1d');
+};
 return comboIds.map(id=>{
 const e=window._solverComboMap&&window._solverComboMap[id];
-return e?[rowSig(e),...(e.planVariants||[]).map(r=>rowSig(r,true)),'\x1f',...(e.skillVariants||[]).map(r=>rowSig(r,true))].join('\x1e'):'missing:'+id;
+return e?[rowSig(e),...(e.planVariants||[]).map(rowSig),'\x1f',...(e.skillVariants||[]).map(rowSig)].join('\x1e'):'missing:'+id;
 }).join('\x1c');
 }
 function solverMatchingRows(patterns,m,i,html,useStats){
@@ -2102,6 +2085,33 @@ if(!job)return;
 for(const f of SOLVER_INPUT_FIELDS){const el=byId('si_'+f.dom+charNum);if(el)el.value=job.s[f.preset];}
 updATDetail();
 }
+const _solverResultCache=new Map();
+function solverResultCachePut(key,entry){
+_solverResultCache.delete(key);
+_solverResultCache.set(key,entry);
+if(_solverResultCache.size>SOLVER_MAIN_CACHE_MAX)_solverResultCache.delete(_solverResultCache.keys().next().value);
+}
+function rebaseSolverCachedResult(entry,idBase,bucketBase){
+const src=entry.result,idDelta=(idBase||0)-(entry.idBase||0),bucketDelta=(bucketBase||0)-(entry.bucketBase||0);
+const html=idDelta||bucketDelta?solverRewriteComboIds(src.html||'',n=>+n+idDelta,n=>+n+bucketDelta):src.html||'';
+const comboMap={},buckets={};
+for(const[id,value]of Object.entries(src.comboMap||{}))comboMap[+id+idDelta]={...value};
+for(const[id,value]of Object.entries(src.buckets||{})){const m=/^sb(\d+)$/.exec(id);buckets[m?'sb'+(+m[1]+bucketDelta):id]={...value};}
+return{...src,html,comboMap,buckets};
+}
+function solverResultCacheKey(render,options){return[DISPLAY_LANG,render.monId,render.bat,solverAllowsRound2(render.mapDeft,render.canRound2)?1:0,render.userDeft,render.mapDeft,options.useStats?1:0,options.multiPlayer?1:0,options.blockFallback?1:0,options.metalGate?1:0,options.useStats?JSON.stringify(options.chars):'neutral',(render.monGroups||[]).map(g=>[g.hex,g.count||1,g.death||0,g.isMain?1:0].join(':')).join(',')].join('|');}
+function getCachedSolverResult(key){
+const entry=_solverResultCache.get(key);
+if(entry)solverResultCachePut(key,entry);
+return entry;
+}
+function setCachedSolverResult(key,result,idBase,bucketBase){
+const entry={result,idBase:idBase||0,bucketBase:bucketBase||0};
+if(result.verdictOnly||result.renderError||!result.needsBlockFallback&&solverResultVerdict(result)===null)return entry;
+solverResultCachePut(key,entry);
+return entry;
+}
+if(solveHooks)Object.assign(solveHooks,{solverResultCacheKey,getCachedSolverResult,setCachedSolverResult,rebaseSolverCachedResult});
 const _fleeVerdict=new Map();
 const _fleePending=new Map();
 const FLEE_ID_BASE=900000,FLEE_BK_BASE=9000;
@@ -2110,7 +2120,7 @@ function peekFleeVerdict(k){
 if(_fleeVerdict.has(k))return _fleeVerdict.get(k);
 const cached=_solverResultCache.get(k);
 const state=!cached?null:cached.result.needsBlockFallback?'block-pending':solverResultVerdict(cached.result)==='limit'?'limit':null;
-if(state)solverResultCachePut(_solverResultCache,k,cached);
+if(state)solverResultCachePut(k,cached);
 return state;
 }
 function cacheFleeVerdictResult(task,opt,verdict,key){
