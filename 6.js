@@ -51,6 +51,7 @@ self.document={getElementById:id=>els.get(id)||null};
 const chars=m.chars;
 readCharStatsFromDom=()=>chars||[];
 window._solverFallback=false;
+window._solverRenderError=null;
 window._solverNeedsKillAll=null;
 _solverSearchIncomplete=false;
 _solverSearchLimited=false;

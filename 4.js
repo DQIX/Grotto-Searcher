@@ -1783,7 +1783,7 @@ for(const m of entry.mixes){
 const rowId='si_solver_pattern_'+viewGen+'_'+view.tasks.length,descId=rowId+'_desc';
 view.html+='<div id="'+rowId+'"><div id="'+descId+'" style="font-size:9px;margin-left:16px;color:#888;line-height:1.4;margin-bottom:1px;">'+m.desc+'</div>';
 queue(solverBucketTask(b,bat,m.monGroups),{
-section,rowId,descId,desc:m.desc,fleeDesc:m.fleeDesc,fleeOrder:m.order,killAllDesc:m.killAllDesc});
+section,rowId,descId,desc:m.desc,fleeDesc:m.fleeDesc,fleeOrder:m.order,killAllDesc:m.killAllDesc,byCaster:m.byCaster});
 view.html+='</div>';
 }
 const rowId='si_solver_flee_'+viewGen+'_'+section,itemsId=rowId+'_items',items=entry.flee.slice();
@@ -1892,7 +1892,15 @@ if(row)row.remove();
 return;
 }
 const html=verdict===false?solverFleeHTML():verdict==='limit'||verdict===null?'<div style="font-size:9px;margin-left:16px;color:#fa0;">'+(verdict?SOLVER_LIMIT_LABEL:SOLVER_UNKNOWN_LABEL)+'</div>':result&&result.html!==undefined?result.html:'';
-if(verdict==='fallback'&&m&&m.killAllDesc){const descEl=byId(m.descId);if(descEl)descEl.innerHTML=m.killAllDesc;m.desc=m.killAllDesc;}
+if(m&&m.byCaster&&verdict===true&&result.comboMap){
+const{base,pTag,names}=m.byCaster,used=new Set();
+for(const head of Object.values(result.comboMap))for(const row of[head,...head.planVariants||[],...head.skillVariants||[]]){
+const ci=solverMercyIndex(row.combo),proof=row.battleProof;
+if(ci>=0&&proof)used.add(names.get(actorLv(proof.party,proof.assign,ci)));
+}
+solverEncounterLabel(m,base,Array.from(used).join(' / '),pTag,verdict);
+}else if(verdict==='fallback'&&m&&m.killAllDesc)m.desc=m.killAllDesc;
+if(m&&(m.byCaster||verdict==='fallback'&&m.killAllDesc)){const el=byId(m.descId);if(el)el.innerHTML=m.desc;}
 fill(i,html);mergePattern(i,html||SOLVER_DASH);
 };
 tasks.forEach((task,i)=>{
@@ -2016,6 +2024,7 @@ const txt=pc>=10?pc.toFixed(0):pc>=1?pc.toFixed(1):pc>=0.01?pc.toFixed(2):'<0.01
 return` <span style="color:#6a6;font-size:9px;">p≈${txt}%</span>`;
 };
 const mercyLv=maxCharLv(options.chars);
+const levels=new Set(options.chars.map(c=>c.lv||99));
 const buckets={seed,envType,floorMR,pTypeStr,d1,d2,d4,monId,mapDeft,userDeft,canRound2,metal:encounterModel.metal,resultsByT};
 for(const encounter of encounters){
 const{total:T,monGroups:mg,probability}=encounter;
@@ -2033,12 +2042,22 @@ const order=bucket.nextOrder++,pTag=_pFmt(probability),fleeDesc=base+pTag;
 const known=atDtlTask.bat<0?false:probes?detailSpeed.peek(key):undefined;
 if(known===false){bucket.flee.push({order,desc:fleeDesc});continue;}
 const plan=known!=='fallback'&&solverBattleSummary(mg,monId,mercyLv,atDtlTask.bat===0,atDtlTask.metal);
+const row={monGroups:mg,fleeDesc,order};
 let label='';
 if(plan&&plan.planType!=='kill_all'){
-const name=!labels.length?L36:plan.planType==='mercy_first'?L39:plan.postAlive>0?L38:L37;
-label=`<span style="color:#0f0"> ${name}→×${plan.effMon}</span>`;
+const names=levels.size>1&&new Map();
+for(const lv of levels){
+const p=lv===mercyLv?plan:solverBattleSummary(mg,monId,lv,false,atDtlTask.metal);
+if(p.planType==='kill_all')continue;
+const name=!labels.length?L36:p.planType==='mercy_first'?L39:p.postAlive>0?L38:L37;
+label=`<span style="color:#0f0"> ${name}→×${p.effMon}</span>`;
+if(names)names.set(lv,label);
 }
-const row={monGroups:mg,fleeDesc,order};
+if(names&&new Set(names.values()).size>1){
+row.byCaster={base,pTag,names};
+label='';
+}
+}
 const pending=probes&&!known&&probes.add(atDtlTask,key,bucket,row,base,label,pTag,plan);
 solverEncounterLabel(row,base,label,pTag,pending?'pending':known===null?'metal-gate':known);
 bucket.mixes.push(row);
@@ -2081,8 +2100,8 @@ const debUpdATDetail=debounce(updATDetail,100);
 document.addEventListener('input',e=>{if(e.target.classList.contains('sv-stat'))debUpdATDetail();});
 function applyJobStats(charNum){
 const sel=byId('si_job'+charNum),job=sel&&sel.value!==''&&VOC_STATS[parseInt(sel.value,10)];
-if(!job)return;
-for(const f of SOLVER_INPUT_FIELDS){const el=byId('si_'+f.dom+charNum);if(el)el.value=job.s[f.preset];}
+if(!sel)return;
+if(job)for(const f of SOLVER_INPUT_FIELDS){const el=byId('si_'+f.dom+charNum);if(el)el.value=job.s[f.preset];}
 updATDetail();
 }
 const _solverResultCache=new Map();
