@@ -211,14 +211,14 @@ return RANKS[rStr]?rStr:rankNum!==undefined&&RANKS[rankNum]?rankNum:null;
 }
 const rankInfoList=ranks=>ranks.map(rank=>{const rStr=hex2(rank);return{rank,rStr,targetRankKey:resolveRankKey(rStr,rank)};});
 function checkBasicConds(searchEngine,conds){
-if(conds.prefix&&searchEngine._details[5]!=conds.prefix)return false;
-if(conds.suffix&&searchEngine._details[6]!=conds.suffix)return false;
+if(conds.prefix&&searchEngine.details[5]!=conds.prefix)return false;
+if(conds.suffix&&searchEngine.details[6]!=conds.suffix)return false;
 if(conds.locale&&searchEngine.MapLocale!=conds.locale)return false;
-if(conds.lv&&searchEngine._details[4]!=conds.lv)return false;
-if(conds.env&&searchEngine._details[3]!=conds.env)return false;
-if(conds.monster&&searchEngine._details[2]!=conds.monster)return false;
-if(conds.depth&&searchEngine._details[1]!=conds.depth)return false;
-if(conds.boss&&searchEngine._details[0]!=conds.boss)return false;
+if(conds.lv&&searchEngine.details[4]!=conds.lv)return false;
+if(conds.env&&searchEngine.details[3]!=conds.env)return false;
+if(conds.monster&&searchEngine.details[2]!=conds.monster)return false;
+if(conds.depth&&searchEngine.details[1]!=conds.depth)return false;
+if(conds.boss&&searchEngine.details[0]!=conds.boss)return false;
 return true;
 }
 function isCombinedElistMonsterSearch(conds){
@@ -227,7 +227,7 @@ return!!(conds&&conds.onlyMon)&&['2','3','4','PARTIAL_NONE'].includes(conds.elis
 function checkOnlyMonPossible(searchEngine,conds){
 if(!(conds&&conds.onlyMon))return true;
 const baseMR=searchEngine.monsterRank,maxFloorMR=floorMRAt(baseMR,searchEngine.floorCount-1);
-for(let fMR=baseMR;fMR<=maxFloorMR;fMR++)if(matchesOnlyMonFloor(searchEngine._details[3],fMR,conds.onlyMon))return true;
+for(let fMR=baseMR;fMR<=maxFloorMR;fMR++)if(matchesOnlyMonFloor(searchEngine.details[3],fMR,conds.onlyMon))return true;
 return false;
 }
 function allBqsD(bqs){
@@ -306,7 +306,7 @@ const isCombinedSearch=isCombinedElistMonsterSearch(conds);
 let hasAnyD=false;
 let elistMatched=!elist,onlyMatched=!conds.onlyMon;
 const specials=[];
-const envType=searchEngine._details[3],baseMR=searchEngine._details[2];
+const envType=searchEngine.details[3],baseMR=searchEngine.details[2];
 for(let f=0;f<searchEngine.floorCount;f++){
 const info=getFloorElistInfo(searchEngine,f);
 if(!info.state)continue;
@@ -522,11 +522,6 @@ if(val>970)return'⊕';
 return val;
 }
 const atPopIndex=n=>35+29*n;
-function advanceATRng(seed,steps){
-let rng=seed>>>0;
-for(let i=0;i<steps;i++)rng=lcg(rng);
-return rng;
-}
 function getATPair(seed,N){
 const s=advanceATRng(seed,N);
 return{atN:atFromRng(s),atN1:atFromRng(lcg(s))};
@@ -559,7 +554,7 @@ return boxStr.join(' ');
 }
 function ChestHtml(engine,conds){
 if(!conds.hasBoxCond)return"";
-const boxText=matchReqBoxes(engine._details2,conds.reqBox);
+const boxText=matchReqBoxes(engine.details2,conds.reqBox);
 return boxText===null?null:`<span class="chest-req">${boxText}</span>`;
 }
 const fmtStep=v=>(typeof v==='number'&&v%1===0)?''+v:v.toFixed(1);
@@ -718,7 +713,7 @@ function setupMapSearch(engine,job){
 job._onlyMonExpectedStr=buildOnlyMonExpectedStr(job.conds);
 if(job.processor==='multibug')return;
 engine.trackOverflow=job.conds.anomaly==='softlock'||job.conds.anomaly==='ghost';
-if(job.processor==='fastest')engine.force_16_floors=job.params.fastestMode==='maxtile';
+if(job.processor==='fastest')engine.force16Floors=job.params.fastestMode==='maxtile';
 }
 const CHEST_TIMER_OFFSET=5;
 function itemRankFits(eng,p,conds,offset){
@@ -1047,7 +1042,7 @@ const fastest=job.processor==='fastest';
 const searchOnlyWithD=params?params.searchOnlyWithD:job.searchOnlyWithD;
 engine.calculateDetail(true);
 if(!checkUltimateCondsMatch(engine,seed,targetRankKey,conds,searchFilterLoc))return null;
-if(fastest&&params.fastestMode==='map'&&!params.slowest&&engine._details[0]===12&&parseInt(conds.boss)!==12)return null;
+if(fastest&&params.fastestMode==='map'&&!params.slowest&&engine.details[0]===12&&parseInt(conds.boss)!==12)return null;
 if(!checkOnlyMonPossible(engine,conds))return null;
 if(fastest||needsMapGeneration(conds,searchOnlyWithD))engine.createDungeonDetail();
 const boxHtml=ChestHtml(engine,conds);
@@ -1077,18 +1072,18 @@ const cond_elist=conds.elist;
 const cond_only_mon=conds.onlyMon;
 const _onlyMonExpectedStr=job._onlyMonExpectedStr;
 const{requireFloorIncrease,requireBugFloorHit,searchOnlyWithD,effectiveElistCond,isCombinedSearch}=job.params;
-searchEngine.multibug_offset=0;
-searchEngine.force_16_floors=false;
+searchEngine.multibugOffset=0;
+searchEngine.force16Floors=false;
 searchEngine.calculateDetail(true);
 if(!checkUltimateCondsMatch(searchEngine,seed,targetRankKey,conds,job.searchFilterLoc))return null;
 const origFloors=searchEngine.floorCount,origBoss=dispBoss(searchEngine),origName=dispName(searchEngine);
-searchEngine.multibug_offset=1;
-searchEngine.calculateDetail();
+searchEngine.multibugOffset=1;
+searchEngine.calculateDetail(true);
 const bugFloors=searchEngine.floorCount,bugBoss=dispBoss(searchEngine),bugName=dispName(searchEngine);
 const isFloorIncreased=bugFloors>origFloors;
 if(requireFloorIncrease&&!isFloorIncreased)return null;
-searchEngine.multibug_offset=0;
-searchEngine.force_16_floors=true;
+searchEngine.multibugOffset=0;
+searchEngine.force16Floors=true;
 searchEngine.calculateDetail();
 try{
 let boxHtml="";
@@ -1102,7 +1097,7 @@ const boxText=matchReqBoxes(actualBoxCounts,conds.reqBox);
 if(boxText===null)return null;
 boxHtml=`<div class="mt4"><span class="chest-req compact">${boxText}</span></div>`;
 }
-const envType=searchEngine._details[3],baseMR=searchEngine._details[2];
+const envType=searchEngine.details[3],baseMR=searchEngine.details[2];
 let foundSpecialFloors=[];
 let specialHitCount=0;
 let hasAnyD=false;
@@ -1175,7 +1170,7 @@ const html=`${seedTagHtml(seed,15)}${rankTagHtml(rStr)}<br>
 <span style="color:#f8f;font-size:11px">[Bug] ${bugName} | B${bugFloors}F | ${bugBoss} ${bugIcon}</span>
 </div>${locHtml}${boxHtml}<div style="padding-top:2px;">${elistHtmlStr}</div>${fastHtml}`;
 return fastCost===undefined?{seed,rStr,html,hasD:hasAnyD}:{seed,rStr,html,hasD:hasAnyD,sortCost:fastCost};
-}finally{searchEngine.force_16_floors=false;}
+}finally{searchEngine.force16Floors=false;}
 },
 item:(searchEngine,seed,rStr,targetRankKey,job)=>{
 const conds=job.conds;

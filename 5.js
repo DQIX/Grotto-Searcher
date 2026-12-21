@@ -55,8 +55,8 @@ let infoHtml=`<tr><td>${C10}</td><td>${w} × ${h}</td></tr><tr><td>${C11}</td><t
 const{hex,state,dValue,kind,count}=floorElist[f];
 const stateHtml=state?` <span style="background:#f4c;color:#fff;padding:1px 5px;border-radius:3px;font-size:10px;margin-left:6px;white-space:nowrap;">${state}</span>`:'';
 infoHtml+=`<tr><td>ElistOfs</td><td style="font-family:monospace;color:#4c4;">${hex}${stateHtml}${makeDBadge(dValue)}</td></tr>`;
-const envType=mapData._details[3];
-const floorMR=floorMRAt(mapData._details[2],f);
+const envType=mapData.details[3];
+const floorMR=floorMRAt(mapData.details[2],f);
 const only=(ONLY_MONSTERS[envType]||[])[floorMR];
 let pills='',normalIndex=0;
 for(const entry of getSpawnList(envType,floorMR)){
@@ -672,10 +672,10 @@ itemOpts+='<option value="'+en+'">'+getDispItem(en)+'</option>';
 itemSelect.innerHTML=itemOpts;
 itemSelect.value=seen.has(currentVal)?currentVal:'ANY';
 }
-function updateEnvOptions(sel,langIndex){
+function updateEnvOptions(sel,langIndex=_L){
 if(!sel)return;
 sel.querySelectorAll('option').forEach((o,i)=>{
-if(ENV_OPTS[i])o.textContent=langIndex===undefined?ENV_OPTS[i]:ENV_OPTS[i][langIndex];
+if(ENV_NAMES[i+1])o.textContent=ENV_NAMES[i+1][langIndex];
 });
 }
 function refreshI18n(){
@@ -745,7 +745,7 @@ MAP_RANK.forEach(r=>{const h=hex2(r),d=r===0xDD;rankSelect.add(new Option(h,'0x'
 populateDropdownObj('cond_prefix',PREFIX_NAMES,1);
 populateDropdownObj('cond_suffix',SUFFIX_NAMES,1);
 populateDropdownObj('cond_locale',LOCALE_NAMES,1);
-populateDropdownObj('cond_env',ENV_NAMES,1);
+populateDropdownObj('cond_env',ENV_NAMES,2);
 populateDropdownObj('cond_boss',BOSS_NAMES,2);
 const boxRow=document.querySelector('.chest-count-row');
 for(let r=10;r>=1;r--)boxRow.insertAdjacentHTML('beforeend',`<label>${CHEST_RANK[r]} <input type="number" id="cond_box_${CHEST_RANK[r]}" min="0" max="40" class="cbox-in"></label>`);
@@ -1015,7 +1015,7 @@ const{state}=getFloorElistInfo(e,f);
 if(state)elist.push(`B${f+1}F: ${state}`);
 }
 if(outputOrder.length)locs=outputOrder.map(o=>[hex2(o.location),o.timer===QUEST015?'Quest':formatRanges([...seenLocations[o.location]])]);
-info.push(dispName(e).replace(/ ?Lv\.?\d+$/,''),e._details[4],dispBoss(e),e.monsterRank,e.floorCount,ENV_OPTS[e._details[3]-1]);
+info.push(dispName(e).replace(/ ?Lv\.?\d+$/,''),e.details[4],dispBoss(e),e.monsterRank,e.floorCount,ENV_NAMES[e.details[3]]);
 for(let r=10;r>=1;r--)info.push(box[r]);
 info.push(elist.join(' / '));
 }else info.length=header.length-4;
@@ -1030,7 +1030,8 @@ const items=document.querySelectorAll('#searchGrid .search-result-item');
 if(items.length===0){alert(A06);return;}
 const csv=convert===searchResultsCSV,seedRows=[];
 const rows=csv?[]:['RANK,SEED,'+T('Result','搜尋結果','検索結果')+'\n'];
-const envNames=!csv&&new Set(Object.values(ENV_NAMES).flat().map(n=>n.toLowerCase()));
+const envNames=!csv&&new Set();
+if(!csv)for(const n of Object.values(ENV_NAMES))envNames.add(n[0].toLowerCase()).add(n[2]);
 const keepLine=line=>!/Lv\.?\s*\d+/i.test(line)&&!envNames.has(line.toLowerCase());
 const tagLines=row=>{
 const c=row.cloneNode(true);

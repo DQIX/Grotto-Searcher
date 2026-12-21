@@ -1549,7 +1549,7 @@ N,atmin,atmax,deftMax,atThreshold:threshold,atMaxSteps:maxSteps});
 let headerExtra='';
 if(deftMax>=0)headerExtra+=` ｜ ${G18} ${deftMax}`;
 if(pType>0)headerExtra+=` ｜ ${patternName} (${probText})`;
-header=`${ENV_NAMES[envType][1]} Rank ${floorMR} ｜ ${md.jp} (${md.en}) ｜ POP=${N} (Zoom=${zoom}) ｜ AT: ${atmin}～${atmax} ${headerExtra}`;
+header=`${ENV_NAMES[envType][2]} Rank ${floorMR} ｜ ${md.jp} (${md.en}) ｜ POP=${N} (Zoom=${zoom}) ｜ AT: ${atmin}～${atmax} ${headerExtra}`;
 }else{
 const rStr=hex2(parseInt(uiVal('rank')));
 Object.assign(job,{threshold,maxSteps,POPIndex:N,targetRankKey:resolveRankKey(rStr)});
@@ -1757,7 +1757,7 @@ ov.style.display='flex';
 }
 function buildSolverBucketView(b,bucket,viewGen){
 const d2=bucket==='d2',label=bucket==='d1'?'1':d2?'2-3':'4-5';
-const title=[hex4(b.seed),ENV_OPTS[b.envType-1]+' '+b.floorMR,b.pTypeStr,H06+' '+siFormatAT(b[bucket]),L40+'x '+label].join(' | ');
+const title=[hex4(b.seed),ENV_NAMES[b.envType]+' '+b.floorMR,b.pTypeStr,H06+' '+siFormatAT(b[bucket]),L40+'x '+label].join(' | ');
 const view={html:buildSolverLegendHtml(),title,tasks:[],elementIds:[],meta:[],flee:new Map()};
 const none='<div style="color:#666;font-size:11px;margin-left:16px;">'+L45+'</div>';
 const header=(bat,label)=>'<div style="margin:6px 0 2px 0;">'+H06+' <span style="color:#fa0;font-weight:bold;font-size:14px;">'+siFormatAT(bat)+'</span> <span style="color:#888;font-size:10px;">'+label+'</span></div>';

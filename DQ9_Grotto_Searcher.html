@@ -2469,7 +2469,7 @@ ${[
   [7,'12345'],[8,'1'],[8,'2'],[8,'3'],[8,'4'],[8,'5']
 ].map(([group,terrain],i)=>{
   const [en,jp]=LOCALE_NAMES[i+1];
-  const env=Array.from(terrain,k=>ENV_OPTS[k-1]).join(T(',','・'));
+  const env=Array.from(terrain,k=>ENV_NAMES[k]).join(T(',','・'));
   return `<tr><td>${i+1}</td><td>${en}</td><td>${jp}</td><td>${group}</td><td>${env}</td></tr>`;
 }).join('\n')}</script>
 <script type="text/html" id="Loc_Table"><tr class="hdr">
@@ -3301,7 +3301,7 @@ selects.push(['dw_env_'+lang,4],['dw_mr_'+lang,8,12]);
 }
 for(const[id,selected,max]of selects){
 const select=byId(id);
-for(let i=1;i<=(max||ENV_OPTS.length);i++){
+for(let i=1;max?i<=max:ENV_NAMES[i];i++){
 select.add(new Option(max?i:'',i,i===selected,i===selected));
 }
 }

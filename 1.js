@@ -220,8 +220,7 @@ const OG={og1:T('Materials','素材/消耗品'),ogS:T('B9F Items','B9F物品','B
 const b3fThreeItems=["Mini medal","Sage's elixir","Iron nails","Hephaestus' flame"];
 const MAP_RANK=[0x02,0x38,0x3D,0x4C,0x51,0x65,0x79,0x8D,0xA1,0xB5,0xC9,0xDD];
 const CHEST_RANK={10:'S',9:'A',8:'B',7:'C',6:'D',5:'E',4:'F',3:'G',2:'H',1:'I'};
-const ENV_OPTS=[T('Caves','洞窟'),T('Ruins','遺跡'),T('Ice','冰','氷'),T('Water','水'),T('Fire','火山')];
-const ENV_NAMES=Object.fromEntries(ENV_OPTS.map((o,i)=>[i+1,[o[0],o[2]]]));
+const ENV_NAMES={1:T('Caves','洞窟'),2:T('Ruins','遺跡'),3:T('Ice','冰','氷'),4:T('Water','水'),5:T('Fire','火山')};
 const BOSS_NAMES={
 1:['Equinox','馬','黒竜丸'],2:['Nemean','爪','ハヌマーン'],3:['Shogum','髭','スライムジェネラル'],4:['Trauminator','機','Sキラーマシン'],
 5:['Elusid','教','イデアラゴン'],6:['Sir Sanguinus','血','ブラッドナイト'],7:['Atlas','巨','アトラス'],8:['Hammibal','猪','怪力軍曹イボイノス'],
@@ -303,6 +302,21 @@ function atFromRng(rng){return(rng>>>16)&0x7FFF;}
 function row4(t,rows,v,dft){for(let i=0;i<rows;i++){const b=i*4;if(v>=t[b]&&v<=t[b+1])return[t[b+2],t[b+3]];}return dft;}
 function rowsHit(t,rows,lo,hi,v){for(let k=lo;k<=hi;k++){const[a,b]=row4(t,rows,k,NO_ROW);if(v>=a&&v<=b)return true;}return false;}
 const NO_ROW=[1,0];
+const CHEST_SKIP=100;
+const rngJumps=[];
+for(let i=1,zero=0,one=1;i<=3*CHEST_SKIP;i++){
+zero=lcg(zero);
+one=lcg(one);
+if(i===2||i===4||i===6||i===12||i===13||i===2*CHEST_SKIP||i===3*CHEST_SKIP)
+rngJumps[i]=[one-zero,zero];
+}
+function advanceATRng(seed,steps){
+const jump=rngJumps[steps];
+if(jump)return(Math.imul(seed,jump[0])+jump[1])>>>0;
+let rng=seed>>>0;
+for(let i=0;i<steps;i++)rng=lcg(rng);
+return rng;
+}
 function selectChestItem(rank,roll){
 const start=TableO[rank-1],end=TableO[rank];
 let weight=0;
@@ -314,23 +328,29 @@ return null;
 }
 const STAIR_REJECT_SHAPE=new Uint8Array(256);
 for(const v of[46,58,139,142,163,171,174,184,186,226,232,234])STAIR_REJECT_SHAPE[v]=1;
-const FLOOR_CACHE_MAX=256;
+const FLOOR_CACHE_MAX=128;
 const floorSizeBucket=(index1)=>index1>12?3:index1>8?2:index1>4?1:0;
 const floorChestClass=(index1)=>index1<=2?0:index1===3?1:2;
+const walkable=(tile)=>tile!==1&&tile!==3;
+function floorMRAt(baseMR,f){return Math.min(12,baseMR+(f>>2));}
 class GrottoDetail{
 constructor(){
 this.di=[];
-for(let i=0;i<16;i++)this.di[i]=new Uint8Array(1336);
-this._details=new Uint8Array(20);
-this._details2=new Uint8Array(20);
-this._seed=0;
+this.floorData=new Uint8Array(16*1336);
+for(let i=0;i<16;i++)this.di[i]=this.floorData.subarray(i*1336,(i+1)*1336);
+this.floorNext=0;
+this.floorPool=[];
+this.floorCache=[];
+this.details=new Uint8Array(8);
+this.details2=new Uint8Array(10);
+this.seed=0;
 this.MapSeed=0;
 this.MapRank=0;
 this.MapLocale=0;
 this.isStairOverflow=new Array(16).fill(false);
 this.trackOverflow=false;
-this.multibug_offset=0;
-this.force_16_floors=false;
+this.multibugOffset=0;
+this.force16Floors=false;
 }
 _readI32(floor,offset){
 const d=this.di[floor];
@@ -344,21 +364,18 @@ d[offset+2]=(val>>>16)&0xFF;
 d[offset+3]=(val>>>24)&0xFF;
 }
 gRNG(){
-const s=(Math.imul(this._seed,1103515245)+12345)|0;
-this._seed=s;
-return(s>>>16)&0x7FFF;
+const s=lcg(this.seed)|0;
+this.seed=s;
+return atFromRng(s);
 }
 gRNGDiv(div){
 return this.gRNG()%div;
 }
 gRNGRange(v1,v2){
-if(v1===v2)return v1;
-const r=this.gRNG();
-const num=(v2|0)-(v1|0)+1;
-return num===0?v1:((v1+r%num)>>>0);
+return v1===v2?v1:this.seek3(v1,v2)>>>0;
 }
 getItemRank(value1,value2){
-const num=Math.fround(this.gRNG()-1);
+const num=this.gRNG()-1;
 return(Math.fround(((value2|0)-(value1|0)+1)*num/32767)>>>0)+value1;
 }
 seek1(table,tableSize){
@@ -394,7 +411,7 @@ if(num2<num3)return i3;
 return 0;
 }
 routineRandom(value){
-return(Math.fround(this.gRNG()-1)*value/32767)>>>0;
+return((this.gRNG()-1)*value/32767)>>>0;
 }
 routine1(floor,address,value1,value2){
 if(value2>0)this.di[floor].fill(value1&0xFF,address,address+value2);
@@ -413,11 +430,8 @@ for(let i=d[address];i<d[address+2]+1;i++)
 d[(num2<<4)+i+792]=3;
 this.setValue(floor,value2,d[address],num2,d[address+2],num2);
 this.setValue(floor,value1,d[address],num2+1,d[address+2],d[address+3]);
-d[value1+4]=0;d[value1+5]=0;
 d[address+3]=num2-1;
 d[address+4]=1;
-this._writeI32(floor,value2+4,address);
-this._writeI32(floor,value2+8,value1);
 d[value2+12]=1;
 return true;
 }
@@ -431,11 +445,8 @@ for(let i=d[address+1];i<d[address+3]+1;i++)
 d[(i<<4)+num2+792]=3;
 this.setValue(floor,value2,num2,d[address+1],num2,d[address+3]);
 this.setValue(floor,value1,num2+1,d[address+1],d[address+2],d[address+3]);
-d[value1+4]=0;d[value1+5]=0;
 d[address+2]=num2-1;
 d[address+5]=1;
-this._writeI32(floor,value2+4,address);
-this._writeI32(floor,value2+8,value1);
 d[value2+12]=2;
 return true;
 }
@@ -455,31 +466,27 @@ routineF(floor,address){
 const d=this.di[floor];
 if(d[21]>=15)return;
 const useA=d[address+5]!==0?true:d[address+4]!==0?false:(this.gRNG()&1)===0;
-const split=useA?this.routineA(floor,address,d[21]*12+24,(d[22]<<4)+216):this.routineE(floor,address,d[21]*12+24,(d[22]<<4)+216);
-if(split)this.routineB(floor,address);
+const value1=d[21]*12+24;
+const value2=(d[22]<<4)+216;
+const split=useA?this.routineA(floor,address,value1,value2):this.routineE(floor,address,value1,value2);
+if(!split)return;
+this._writeI32(floor,value2+4,address);
+this._writeI32(floor,value2+8,value1);
+this.routineB(floor,address);
 }
 routineC(floor,address1,address2){
 const d=this.di[floor];
-if(d[address1+2]+1-d[address1]<3||d[address1+3]+1-d[address1+1]<3)
-return false;
 const num1=d[address1],num2=d[address1+1],num3=d[address1+2],num4=d[address1+3];
-let random1,random2,random3,random4;
-if(this.gRNGRange(0,1)!==0){
-random1=this.gRNGRange(num1,num1+((num3-num1+1)/3|0));
-random2=this.gRNGRange(num2,num2+((num4-num2+1)/3|0));
-}else{
-random1=this.gRNGRange(num1+1,num1+((num3-num1+1)/3|0));
-random2=this.gRNGRange(num2+1,num2+((num4-num2+1)/3|0));
-}
-if(this.gRNGRange(0,1)!==0){
-random3=this.gRNGRange(num1+((num3-num1+1)/3|0)*2,num3);
-random4=this.gRNGRange(num2+((num4-num2+1)/3|0)*2,num4);
-}else{
-random3=this.gRNGRange(num1+((num3-num1+1)/3|0)*2,num3-1);
-random4=this.gRNGRange(num2+((num4-num2+1)/3|0)*2,num4-1);
-}
+const dx=(num3-num1+1)/3|0;
+const dy=(num4-num2+1)/3|0;
+if(dx<1||dy<1)return false;
+const near=1-(this.gRNG()&1);
+const random1=this.gRNGRange(num1+near,num1+dx);
+const random2=this.gRNGRange(num2+near,num2+dy);
+const far=1-(this.gRNG()&1);
+const random3=this.gRNGRange(num1+2*dx,num3-far);
+const random4=this.gRNGRange(num2+2*dy,num4-far);
 this.setValue(floor,address2,random1,random2,random3,random4);
-for(let i=4;i<20;i++)d[address2+i]=0;
 this._writeI32(floor,address1+8,address2);
 for(let y=random2;y<=random4;y++)
 for(let x=random1;x<=random3;x++)
@@ -490,203 +497,186 @@ return true;
 routineD(floor,address){
 const d=this.di[floor];
 const num1=d[address],num2=d[address+2];
-if(num1===0||d[address+1]===0)return false;
-if(num2===0||d[address+3]===0)return false;
-if(num2-num1+1<5){
-d[address+12]=this.gRNGRange(num1,num2);
-d[address+13]=d[address+1];
-d[address+16]=this.gRNGRange(d[address],d[address+2]);
-d[address+17]=d[address+3];
-d[(d[address+13]<<4)+792+d[address+12]]=8;
-d[(d[address+17]<<4)+792+d[address+16]]=8;
-}else{
-const num3=num1+((num2-num1+1)/2|0)-1;
-d[address+12]=this.gRNGRange(num1,num3);
-d[address+13]=d[address+1];
-d[address+14]=this.gRNGRange(num3+1,d[address+2]);
-d[address+15]=d[address+1];
-d[address+16]=this.gRNGRange(d[address],num3);
-d[address+17]=d[address+3];
-d[address+18]=this.gRNGRange(num3+1,d[address+2]);
-d[address+19]=d[address+3];
-d[(d[address+13]<<4)+792+d[address+12]]=8;
-d[(d[address+15]<<4)+792+d[address+14]]=8;
-d[(d[address+17]<<4)+792+d[address+16]]=8;
-d[(d[address+19]<<4)+792+d[address+18]]=8;
-}
-if(d[address+3]-d[address+1]+1<5){
-d[address+4]=d[address];
-d[address+5]=this.gRNGRange(d[address+1],d[address+3]);
-d[address+8]=d[address+2];
-d[address+9]=this.gRNGRange(d[address+1],d[address+3]);
-d[(d[address+5]<<4)+792+d[address+4]]=8;
-d[(d[address+9]<<4)+792+d[address+8]]=8;
-}else{
 const num4=d[address+1];
-const num5=num4+((d[address+3]+1-num4)/2|0)-1;
-d[address+4]=d[address];
-d[address+5]=this.gRNGRange(d[address+1],num5);
-d[address+6]=d[address];
-d[address+7]=this.gRNGRange(num5+1,d[address+3]);
-d[address+8]=d[address+2];
-d[address+9]=this.gRNGRange(d[address+1],num5);
-d[address+10]=d[address+2];
-d[address+11]=this.gRNGRange(num5+1,d[address+3]);
-d[(d[address+5]<<4)+792+d[address+4]]=8;
-d[(d[address+7]<<4)+792+d[address+6]]=8;
-d[(d[address+9]<<4)+792+d[address+8]]=8;
-d[(d[address+11]<<4)+792+d[address+10]]=8;
+const bottom=d[address+3];
+if(!num1||!num2||!num4||!bottom)return false;
+const width=num2-num1+1;
+const height=bottom-num4+1;
+const num3=width<5?num2:num1+(width>>1)-1;
+const num5=height<5?bottom:num4+(height>>1)-1;
+for(let i=0;i<2;i++){
+const y=i?bottom:num4;
+const pos=address+12+4*i;
+d[pos]=this.gRNGRange(num1,num3);
+d[pos+1]=y;
+d[792+(y<<4)+d[pos]]=8;
+if(num3===num2)continue;
+d[pos+2]=this.gRNGRange(num3+1,num2);
+d[pos+3]=y;
+d[792+(y<<4)+d[pos+2]]=8;
+}
+for(let i=0;i<2;i++){
+const x=i?num2:num1;
+const pos=address+4+4*i;
+d[pos]=x;
+d[pos+1]=this.gRNGRange(num4,num5);
+d[792+(d[pos+1]<<4)+x]=8;
+if(num5===bottom)continue;
+d[pos+2]=x;
+d[pos+3]=this.gRNGRange(num5+1,bottom);
+d[792+(d[pos+3]<<4)+x]=8;
 }
 return true;
 }
 generateFloorMap(floor,address){
 const d=this.di[floor];
 const index1=this._readI32(floor,address+8);
-const num1=((d[index1+2]-d[index1]+1)/2)|0;
-const num2=((d[index1+3]-d[index1+1]+1)/2)|0;
+const x1=d[index1];
+const x2=d[index1+2];
+const y1=d[index1+1];
+const y2=d[index1+3];
+const num1=((x2-x1+1)/2)|0;
+const num2=((y2-y1+1)/2)|0;
 let num3=0;
-if(d[1]===0&&this.gRNGRange(0,15)===0)
+if(d[1]===0&&(this.gRNG()&15)===0)
 num3=1;
 let num4,num5,num6,num7;
 if(num3===0){
-num4=d[address+3]-d[index1+3];
-num5=d[index1]-d[address];
-num6=d[address+2]-d[index1+2];
-num7=d[index1+1]-d[address+1];
+num4=d[address+3]-y2;
+num5=x1-d[address];
+num6=d[address+2]-x2;
+num7=y1-d[address+1];
 }else{
-num4=d[3]-d[index1+3]-1;
-num5=d[index1]-1;
-num6=d[2]-d[index1+2]-1;
-num7=d[index1+1]-1;
+num4=d[3]-y2-1;
+num5=x1-1;
+num6=d[2]-x2-1;
+num7=y1-1;
 d[1]=1;
 }
-for(let i3=d[index1];i3<=d[index1+2];i3++){
-const num8=d[i3+(d[index1+1]<<4)+792];
-if(num8===1||num8===3)continue;
-if(this.gRNGRange(0,1)===0){
+for(let i3=x1;i3<=x2;i3++){
+const num8=d[i3+(y1<<4)+792];
+if(!walkable(num8))continue;
+if((this.gRNG()&1)===0){
 if(num8!==8){
-const above=d[i3+((d[index1+1]-1)<<4)+792];
+const above=d[i3+((y1-1)<<4)+792];
 if(above===1||above===8)continue;
 const random1=this.gRNGRange(0,num2);
 const num9=i3-1;
 for(let i4=0;i4<random1&&
-d[i3+((d[index1+1]+i4)<<4)+792]!==8&&
-d[i3+((d[index1+1]+i4+1)<<4)+792]!==1&&(
-d[((d[index1+1]+i4)<<4)+i3+1+792]===1||
-d[((d[index1+1]+i4+1)<<4)+i3+1+792]!==1)&&(
-d[((d[index1+1]+i4)<<4)+num9+792]===1||
-d[num9+((d[index1+1]+i4+1)<<4)+792]!==1);
+d[i3+((y1+i4)<<4)+792]!==8&&
+d[i3+((y1+i4+1)<<4)+792]!==1&&(
+d[((y1+i4)<<4)+i3+1+792]===1||
+d[((y1+i4+1)<<4)+i3+1+792]!==1)&&(
+d[((y1+i4)<<4)+num9+792]===1||
+d[num9+((y1+i4+1)<<4)+792]!==1);
 i4++)
-d[i3+((d[index1+1]+i4)<<4)+792]=1;
+d[i3+((y1+i4)<<4)+792]=1;
 }
 }else{
 const random2=this.gRNGRange(0,num7);
 for(let i5=0;i5<random2;i5++){
-const idx=i3+((d[index1+1]-1-i5)<<4)+792;
+const idx=i3+((y1-1-i5)<<4)+792;
 if(d[idx]!==8)d[idx]=0;
 }
 }
 }
-for(let i7=d[index1];i7<=d[index1+2];i7++){
-const num10=d[i7+(d[index1+3]<<4)+792];
-if(num10===1||num10===3)continue;
-if(this.gRNGRange(0,1)!==0){
+for(let i7=x1;i7<=x2;i7++){
+const num10=d[i7+(y2<<4)+792];
+if(!walkable(num10))continue;
+if((this.gRNG()&1)!==0){
 const random=this.gRNGRange(0,num4);
 for(let i8=0;i8<random;i8++)
-if(d[i7+((d[index1+3]+i8+1)<<4)+792]!==8)
-d[i7+((d[index1+3]+i8+1)<<4)+792]=0;
+if(d[i7+((y2+i8+1)<<4)+792]!==8)
+d[i7+((y2+i8+1)<<4)+792]=0;
 }else{
 if(num10!==8){
-const below=d[i7+((d[index1+3]+1)<<4)+792];
+const below=d[i7+((y2+1)<<4)+792];
 if(below===1||below===8)continue;
 const random3=this.gRNGRange(0,num2);
 const num11=i7-1;
 for(let i9=0;i9<random3&&
-d[i7+((d[index1+3]-i9)<<4)+792]!==8&&
-d[i7+((d[index1+3]-i9-1)<<4)+792]!==1&&(
-d[((d[index1+3]-i9)<<4)+i7+1+792]===1||
-d[((d[index1+3]-i9-1)<<4)+i7+1+792]!==1)&&(
-d[num11+((d[index1+3]-i9)<<4)+792]===1||
-d[num11+((d[index1+3]-i9-1)<<4)+792]!==1);
+d[i7+((y2-i9)<<4)+792]!==8&&
+d[i7+((y2-i9-1)<<4)+792]!==1&&(
+d[((y2-i9)<<4)+i7+1+792]===1||
+d[((y2-i9-1)<<4)+i7+1+792]!==1)&&(
+d[num11+((y2-i9)<<4)+792]===1||
+d[num11+((y2-i9-1)<<4)+792]!==1);
 i9++)
-d[i7+((d[index1+3]-i9)<<4)+792]=1;
+d[i7+((y2-i9)<<4)+792]=1;
 }
 }
 }
-for(let i10=d[index1+1];i10<=d[index1+3];i10++){
-const num12=d[(i10<<4)+792+d[index1]];
-if(num12===1||num12===3)continue;
-if(this.gRNGRange(0,1)!==0){
+for(let i10=y1;i10<=y2;i10++){
+const num12=d[(i10<<4)+792+x1];
+if(!walkable(num12))continue;
+if((this.gRNG()&1)!==0){
 const random=this.gRNGRange(0,num5);
 for(let i11=0;i11<random;i11++)
-if(d[(i10<<4)+792+d[index1]-1-i11]!==8)
-d[(i10<<4)+792+d[index1]-1-i11]=0;
+if(d[(i10<<4)+792+x1-1-i11]!==8)
+d[(i10<<4)+792+x1-1-i11]=0;
 }else{
 if(num12!==8){
-const left=d[(i10<<4)+792+d[index1]-1];
+const left=d[(i10<<4)+792+x1-1];
 if(left===1||left===8)continue;
 const random4=this.gRNGRange(0,num1);
 const num13=i10-1;
 for(let i12=0;i12<random4&&
-d[i12+(i10<<4)+d[index1]+792]!==8&&
-d[i12+(i10<<4)+d[index1]+792+1]!==1&&(
-d[i12+((i10+1)<<4)+d[index1]+792]===1||
-d[i12+((i10+1)<<4)+d[index1]+792+1]!==1)&&(
-d[i12+(num13<<4)+d[index1]+792]===1||
-d[i12+(num13<<4)+d[index1]+792+1]!==1);
+d[i12+(i10<<4)+x1+792]!==8&&
+d[i12+(i10<<4)+x1+792+1]!==1&&(
+d[i12+((i10+1)<<4)+x1+792]===1||
+d[i12+((i10+1)<<4)+x1+792+1]!==1)&&(
+d[i12+(num13<<4)+x1+792]===1||
+d[i12+(num13<<4)+x1+792+1]!==1);
 i12++)
-d[i12+(i10<<4)+d[index1]+792]=1;
+d[i12+(i10<<4)+x1+792]=1;
 }
 }
 }
-for(let i13=d[index1+1];i13<=d[index1+3];i13++){
-const num14=d[(i13<<4)+792+d[index1+2]];
-if(num14===1||num14===3)continue;
-if(this.gRNGRange(0,1)!==0){
+for(let i13=y1;i13<=y2;i13++){
+const num14=d[(i13<<4)+792+x2];
+if(!walkable(num14))continue;
+if((this.gRNG()&1)!==0){
 const random=this.gRNGRange(0,num6);
 for(let i14=0;i14<random;i14++)
-if(d[i14+(i13<<4)+d[index1+2]+792+1]!==8)
-d[i14+(i13<<4)+d[index1+2]+792+1]=0;
+if(d[i14+(i13<<4)+x2+792+1]!==8)
+d[i14+(i13<<4)+x2+792+1]=0;
 }else{
 if(num14!==8){
-const right=d[d[index1+1]+(i13<<4)+792+1];
+const right=d[y1+(i13<<4)+792+1];
 if(right===1||right===8)continue;
 const random5=this.gRNGRange(0,num1);
 const num15=i13-1;
 for(let i15=0;i15<random5&&
-d[(i13<<4)+792+d[index1+2]-i15]!==8&&
-d[(i13<<4)+792+d[index1+2]-i15-1]!==1&&(
-d[((i13+1)<<4)+792+d[index1+2]-i15]===1||
-d[((i13+1)<<4)+792+d[index1+2]-i15-1]!==1)&&(
-d[(num15<<4)+792+d[index1+2]-i15]===1||
-d[(num15<<4)+792+d[index1+2]-i15-1]!==1);
+d[(i13<<4)+792+x2-i15]!==8&&
+d[(i13<<4)+792+x2-i15-1]!==1&&(
+d[((i13+1)<<4)+792+x2-i15]===1||
+d[((i13+1)<<4)+792+x2-i15-1]!==1)&&(
+d[(num15<<4)+792+x2-i15]===1||
+d[(num15<<4)+792+x2-i15-1]!==1);
 i15++)
-d[(i13<<4)+792+d[index1+2]-i15]=1;
+d[(i13<<4)+792+x2-i15]=1;
 }
 }
 }
 }
-routineI(floor,value1,value2,value3){
+routineI(floor,value1,value2,value3,down){
 const d=this.di[floor];
-const num1=d[value1+(value2<<4)+792];
-if(num1===1||num1===3)return 255;
-const num2=d[value1+((value2-1)<<4)+792];
-const num3=d[value1+((value2-1)<<4)+792-1];
-const num4=d[value1+((value2-1)<<4)+792+1];
-const num5=d[value1+(value2<<4)+792+1];
-const num6=d[value1+((value2+1)<<4)+792+1];
-const num7=d[value1+((value2+1)<<4)+792];
-const num8=d[value1+((value2+1)<<4)+792-1];
-const num9=d[value1+(value2<<4)+792-1];
+const idx=value1+(value2<<4)+792;
+const w7=!walkable(d[idx-16]);
+const w8=!walkable(d[idx+16]);
+if(down&&!w7&&!w8)return 0;
+const w9=!walkable(d[idx-1]);
+const w10=!walkable(d[idx+1]);
+if(down!==undefined&&(w7||w8)&&(w9||w10))return-1;
+if(down)return 0;
+const num1=d[idx];
+if(!walkable(num1))return 255;
 if(num1!==0&&num1!==2&&((num1+252)&255)>4)return value3;
-if(num3===1||num3===3)value3|=128;else value3&=127;
-if(num4===1||num4===3)value3|=32;else value3&=223;
-if(num6===1||num6===3)value3|=8;else value3&=247;
-if(num8===1||num8===3)value3|=2;else value3&=253;
-if(num2===1||num2===3)value3|=224;else value3&=191;
-if(num5===1||num5===3)value3|=56;else value3&=239;
-if(num7===1||num7===3)value3|=14;else value3&=251;
-if(num9===1||num9===3)value3|=131;else value3&=254;
+value3=(w7?224:0)|(w10?56:0)|(w8?14:0)|(w9?131:0);
+if(!(value3&128)&&!walkable(d[idx-17]))value3|=128;
+if(!(value3&32)&&!walkable(d[idx-15]))value3|=32;
+if(!(value3&8)&&!walkable(d[idx+17]))value3|=8;
+if(!(value3&2)&&!walkable(d[idx+15]))value3|=2;
 return value3;
 }
 routineG(floor,address){
@@ -698,7 +688,7 @@ const parentAddr=this._readI32(floor,address3+4);
 const address1=this._readI32(floor,parentAddr+8);
 const siblingAddr=this._readI32(floor,address3+8);
 const address2=this._readI32(floor,siblingAddr+8);
-const draw=(v1,v2)=>this.routineH(floor,address1,v1,address2,v2,address3,this.gRNGRange(0,7)===0?1:0);
+const draw=(v1,v2)=>this.routineH(floor,address1,v1,address2,v2,address3,(this.gRNG()&7)===0?1:0);
 if(split===1){draw(16,12);draw(18,12);draw(16,14);draw(18,14);}
 else{draw(8,4);draw(10,4);draw(8,6);draw(10,6);}
 return 1;
@@ -711,61 +701,35 @@ const num2=d[address1+value1+1];
 const num3=d[address2+value2];
 const num4=d[address2+value2+1];
 if(num1===0||num2===0||num3===0||num4===0)return false;
-const drawExt=(start,step,isHoriz,fixedCoord)=>{
-for(let i=start+step;i>=0&&i<16;i+=step){
-const idx=isHoriz?(i+(fixedCoord<<4)+792):((i<<4)+792+fixedCoord);
-const v=d[idx];
-if(v===1||v===3)continue;
-for(let j=start+step;j!==i;j+=step){
-const fillIdx=isHoriz?(j+(fixedCoord<<4)+792):((j<<4)+792+fixedCoord);
-d[fillIdx]=2;
-}
+const isHoriz=d[index1+12]===1;
+const fixedCoord=d[index1+(isHoriz?1:0)];
+const start=isHoriz?num1:num2;
+const end=isHoriz?num3:num4;
+const step=isHoriz?1:16;
+const base=792+(isHoriz?fixedCoord<<4:fixedCoord);
+const stride=isHoriz?16:1;
+const low=Math.min(start,end);
+const high=Math.max(start,end);
+for(let i=792+num1+(num2<<4)+stride;i<base+start*step;i+=stride)d[i]=2;
+for(let i=792+num3+(num4<<4)-stride;i>base+end*step;i-=stride)d[i]=2;
+for(let i=low;i<=high;i++)d[base+i*step]=2;
+if(value3===0)return true;
+const limit=base+16*step;
+const drawExt=(start,step)=>{
+for(let i=start+step;i>=base&&i<limit;i+=step){
+const v=d[i];
+if(!walkable(v))continue;
+for(let j=start+step;j!==i;j+=step)d[j]=2;
 break;
 }
 };
-if(d[address3+12]===1){
-for(let i=num2+1;i<d[index1+1]+1;i++)
-d[(i<<4)+792+num1]=2;
-for(let i=num4-1;i>d[index1+1];i--)
-d[(i<<4)+792+num3]=2;
-if(num1<num3)
-for(let i=num1;i<num3+1;i++)
-d[i+(d[index1+1]<<4)+792]=2;
-else if(num1>num3)
-for(let i=num3;i<num1+1;i++)
-d[i+(d[index1+1]<<4)+792]=2;
-if(value3===0)return true;
-if(num1<num3){
-drawExt(num3,1,true,d[index1+1]);
-drawExt(num1,-1,true,d[index1+1]);
-}else{
-drawExt(num1,1,true,d[index1+1]);
-drawExt(num3,-1,true,d[index1+1]);
-}
-}else if(d[address3+12]===2){
-for(let i=num1+1;i<d[index1]+1;i++)
-d[i+(num2<<4)+792]=2;
-for(let i=num3-1;i>d[index1];i--)
-d[i+(num4<<4)+792]=2;
-if(num2<num4)
-for(let i=num2;i<num4+1;i++)
-d[(i<<4)+792+d[index1]]=2;
-else if(num2>num4)
-for(let i=num4;i<num2+1;i++)
-d[(i<<4)+792+d[index1]]=2;
-if(value3===0)return true;
-if(num2<num4){
-drawExt(num4,1,false,d[index1]);
-drawExt(num2,-1,false,d[index1]);
-}else{
-drawExt(num2,1,false,d[index1]);
-drawExt(num4,-1,false,d[index1]);
-}
-}
+drawExt(base+high*step,step);
+drawExt(base+low*step,-step);
 return true;
 }
 routineJ(floor){
 const d=this.di[floor];
+let overflow=false;
 let num1=0,num2=0;
 let random1=0,random2=0;
 let random3,random4,random5;
@@ -775,25 +739,16 @@ const idx1=random3*20+472;
 random4=this.gRNGRange(d[idx1],d[idx1+2]);
 random5=this.gRNGRange(d[idx1+1],d[idx1+3]);
 if(num2<100){
-const n3=d[((random5-1)<<4)+random4+792];
-const n4=d[((random5+1)<<4)+random4+792];
-const n5=d[(random5<<4)+792+random4-1];
-const n6=d[(random5<<4)+792+random4+1];
-const w7=(n3===1||n3===3)?1:0;
-const w8=(n4===1||n4===3)?1:0;
-const w9=(n5===1||n5===3)?1:0;
-const w10=(n6===1||n6===3)?1:0;
-if((w7||w8)&&(w9||w10)){num2++;continue;}
-const ri=this.routineI(floor,random4,random5,0)&255;
-if(STAIR_REJECT_SHAPE[ri]===1){num2++;continue;}
+const ri=this.routineI(floor,random4,random5,0,false);
+if(ri<0||STAIR_REJECT_SHAPE[ri]){num2++;continue;}
 }
 d[random4+(random5<<4)+792]=4;
 d[4]=random4;d[5]=random5;
-if(num2>=100){num1=0;num2=0;if(this.trackOverflow)this.isStairOverflow[floor]=true;}
+if(num2>=100){num1=0;num2=0;overflow=true;}
 random1=random4;random2=random5;let num13=random3;
 do{
 const random6=this.gRNGRange(0,d[23]-1);
-if(random6===(random3&255)&&(num1&255)<25){
+if(random6===random3&&num1<25&&(d[23]>1||this.gRNGRange!==GrottoDetail.prototype.gRNGRange)){
 num1++;
 }else{
 const idx2=random6*20+472;
@@ -801,73 +756,69 @@ random1=this.gRNGRange(d[idx2],d[idx2+2]);
 num13=random6;
 random2=this.gRNGRange(d[idx2+1],d[idx2+3]);
 }
-}while((random3&255)===num13&&random1===(random4&0xFFFF)&&random2===(random5&0xFFFF));
-const n14=d[random1+((random2-1)<<4)+792];
-const n15=d[random1+((random2+1)<<4)+792];
-const n16=d[random1+(random2<<4)+792-1];
-const n17=d[random1+(random2<<4)+792+1];
-const w18=(n14===1||n14===3)?1:0;
-const w19=(n15===1||n15===3)?1:0;
-const w20=(n16===1||n16===3)?1:0;
-const w21=(n17===1||n17===3)?1:0;
-if((w18||w19)&&(w20||w21)){num2++;}
-else break;
+}while(random3===num13&&random1===random4&&random2===random5);
+if(this.routineI(floor,random1,random2,0,true)>=0)break;
+num2++;
 }
 d[random1+(random2<<4)+792]=5;
 d[6]=random1;d[7]=random2;
+return overflow;
 }
-routineK(floor){
+routineK(floor,cls){
 const d=this.di[floor];
 const random1=this.gRNGRange(1,3);
 d[8]=random1;
-let num1=0,num2=0;
+let num1=cls===1?CHEST_SKIP:0;
+let num2=0;
+if(num1&&this.gRNGRange===GrottoDetail.prototype.gRNGRange&&this.gRNG===GrottoDetail.prototype.gRNG){
+const offset=d[23]===1?2:3;
+this.seed=advanceATRng(this.seed,num1*offset)|0;
+num1=0;
+}
 do{
 const idx=this.gRNGRange(0,d[23]-1)*20+472;
 const random2=this.gRNGRange(d[idx],d[idx+2]);
 const random3=this.gRNGRange(d[idx+1],d[idx+3]);
-const num3=d[random2+((random3&255)<<4)+792];
-if(num1<100&&(d[0]===3||d[0]===1)){
-num1++;
-}else if(num3===6||num3===4||num3===5){
-num1++;
-}else{
-d[random2+((random3&255)<<4)+792]=6;
+const tile=random2+(random3<<4)+792;
+const num3=d[tile];
+if(num1){num1--;continue;}
+if(num3===6||num3===4||num3===5)continue;
+d[tile]=6;
 d[num2*2+13]=random2;
 d[num2*2+14]=random3;
 num2++;
-}
-}while(num2<(random1&255));
+}while(num2<random1);
 return 1;
 }
 calculateDetail(skipMapGen=false){
-for(let i=0;i<16;i++)this.di[i].fill(0);
-if(this._floorSlot)this._floorSlot.fill(null);
-this._details.fill(0);
-this._details2.fill(0);
+this.floorData.fill(0,0,this.details[1]*1336);
+if(this.floorSlot)this.floorSlot.fill(null);
+this.details2.fill(0);
 if(this.trackOverflow)this.isStairOverflow.fill(false);
-if(this.MapRank<2||this.MapRank>248)return;
-this._seed=this.MapSeed;
-if(this.multibug_offset===1){this._seed=lcg(this._seed);}
-for(let i=0;i<12;i++)this.gRNGDiv(100);
-this._details[3]=this.seek1(TableA,5);
-this._details[1]=this.seek2(TableB,this.MapRank,9);
-if(this.force_16_floors){this._details[1]=16;}
-this._details[2]=this.seek2(TableC,this.MapRank,8);
-this._details[0]=this.seek4(TableD,TableE,9);
-for(let i=0;i<12;i++)
-this._details[i+1+7]=this.seek3(TableF[i*4+1],TableF[i*4+2]);
-this._details[5]=this.seek2(TableH,this._details[2],5);
-this._details[6]=this.seek2(TableI,this._details[0],4);
-this._details[7]=this.seek2(TableG,this._details[1],8);
-const num1=Math.max(1,Math.min(99,(this._details[0]+this._details[1]+this._details[2]-4)*3+(this.gRNGDiv(11)-5)));
-this._details[4]=num1;
-this.MapLocale=LOCALE_INDEX[(this._details[7]-1)*5+this._details[3]-1];
-for(let i=1;i<this._details[1]+1;i++){
+if(this.MapRank<2||this.MapRank>248){this.details.fill(0);return;}
+this.seed=advanceATRng(this.MapSeed,this.multibugOffset===1?13:12);
+this.details[3]=this.seek1(TableA,5);
+if(this.force16Floors){
+this.seed=lcg(this.seed);
+this.details[1]=16;
+}else this.details[1]=this.seek2(TableB,this.MapRank,9);
+this.details[2]=this.seek2(TableC,this.MapRank,8);
+this.details[0]=this.seek4(TableD,TableE,9);
+this.seed=advanceATRng(this.seed,12);
+this.details[5]=this.seek2(TableH,this.details[2],5);
+this.details[6]=this.seek2(TableI,this.details[0],4);
+this.details[7]=this.seek2(TableG,this.details[1],8);
+const num1=Math.max(1,Math.min(99,(this.details[0]+this.details[1]+this.details[2]-4)*3+(this.gRNGDiv(11)-5)));
+this.details[4]=num1;
+this.MapLocale=LOCALE_INDEX[(this.details[7]-1)*5+this.details[3]-1];
+for(let i=1;i<this.details[1]+1;i++){
 let num9;
-if(i>12)num9=16;
-else if(i>8)num9=(this.MapSeed+i)%3+14;
-else if(i>4)num9=(this.MapSeed+i)%4+12;
-else num9=(this.MapSeed+i)%5+10;
+switch(floorSizeBucket(i)){
+case 3:num9=16;break;
+case 2:num9=(this.MapSeed+i)%3+14;break;
+case 1:num9=(this.MapSeed+i)%4+12;break;
+default:num9=(this.MapSeed+i)%5+10;
+}
 this.di[i-1][2]=num9;
 this.di[i-1][3]=num9;
 }
@@ -878,12 +829,10 @@ this.createDungeonDetail();
 generateFloorLayout(floor,index1){
 const d=this.di[floor];
 d[0]=index1;
-d[8]=0;
-this._seed=(this.MapSeed+index1)>>>0;
+this.seed=(this.MapSeed+index1)>>>0;
 this.routine1(floor,792,1,256);
-d[21]=1;d[22]=0;d[23]=0;d[1]=0;
+d[21]=1;
 this.setValue(floor,24,1,1,d[2]-2,d[3]-2);
-d[28]=0;d[29]=0;
 this.routineF(floor,24);
 for(let i2=0;i2<d[21];i2++)if(this.routineC(floor,i2*12+24,d[23]*20+472))d[23]++;
 for(let i3=0;i3<d[21];i3++)this.generateFloorMap(floor,i3*12+24);
@@ -892,61 +841,70 @@ for(let i5=0;i5<d[2];i5++){
 d[i5+792]=1;
 d[((d[3]-1)<<4)+i5+792]=1;
 }
-for(let i6=0;i6<d[3];i6++){
+for(let i6=1;i6<d[3]-1;i6++){
 d[(i6<<4)+792]=1;
 d[(i6<<4)+792+d[2]-1]=1;
 }
-const track=this.trackOverflow,before=this.isStairOverflow[floor];
-this.trackOverflow=true;this.isStairOverflow[floor]=false;
-this.routineJ(floor);
-const overflow=this.isStairOverflow[floor];
-this.trackOverflow=track;this.isStairOverflow[floor]=track?overflow:before;
-if(!this.floorPool){
-const buffer=new Uint8Array((FLOOR_CACHE_MAX+1)*1336);
-this.floorPool=[];
-for(let i=0;i<=FLOOR_CACHE_MAX;i++)this.floorPool.push(buffer.subarray(i*1336,(i+1)*1336));
-this.floorNext=0;
+const overflow=this.routineJ(floor);
+let layout=this.floorPool[this.floorNext];
+if(!layout){
+const buffer=new Uint8Array(3*1336);
+const bytes=buffer.subarray(0,1336);
+const placed=[bytes,buffer.subarray(1336,2672),buffer.subarray(2672)];
+layout=this.floorPool[this.floorNext]={bytes,placed,seed:0,overflow:false,derived:[null,null,null]};
 }
-const bytes=this.floorPool[this.floorNext++%this.floorPool.length];
-bytes.set(d);
-return{bytes,seed:this._seed,overflow,derived:[null,null,null]};
+layout.bytes.set(d);
+layout.seed=this.seed;
+layout.overflow=overflow;
+layout.derived.fill(null);
+return layout;
 }
 createDungeonDetail(){
-const cache=this._floorCache||(this._floorCache=new Map());
-const slots=this._floorSlot||(this._floorSlot=new Array(16).fill(null));
-for(let index1=1;index1<this._details[1]+1;index1++){
+const cache=this.floorCache;
+const slots=this.floorSlot||(this.floorSlot=new Array(16).fill(null));
+for(let index1=1;index1<this.details[1]+1;index1++){
 const floor=index1-1;
 const d=this.di[floor];
-const key=((this.MapSeed+index1)>>>0)*4+floorSizeBucket(index1);
-let layout=cache.get(key);
-if(layout){
-d.set(layout.bytes);
-d[0]=index1;
-this._seed=layout.seed;
-if(this.trackOverflow&&layout.overflow)this.isStairOverflow[floor]=true;
-}else{
-layout=this.generateFloorLayout(floor,index1);
-cache.set(key,layout);
-if(cache.size>FLOOR_CACHE_MAX)cache.delete(cache.keys().next().value);
-}
-if(d[0]<=2)d[8]=0;
-else this.routineK(floor);
+const key=((this.MapSeed+index1)>>>0)*8+d[2]-10;
+const pos=key%FLOOR_CACHE_MAX;
 const cls=floorChestClass(index1);
-slots[floor]=layout.derived[cls]||(layout.derived[cls]={});
+let layout;
+let slot;
+if(cache[pos]===key){
+layout=this.floorPool[pos];
+slot=layout.derived[cls];
+d.set(slot?layout.placed[cls]:layout.bytes);
+d[0]=index1;
+if(cls?!slot:index1===this.details[1])this.seed=layout.seed;
+}else{
+this.floorNext=pos;
+layout=this.generateFloorLayout(floor,index1);
+cache[pos]=key;
 }
-for(let i12=2;i12<this._details[1];i12++){
+if(this.trackOverflow&&layout.overflow)this.isStairOverflow[floor]=true;
+if(slot){slots[floor]=slot;continue;}
+if(cls){
+this.routineK(floor,cls);
+layout.placed[cls].set(d);
+}
+slots[floor]=layout.derived[cls]={};
+}
+for(let i12=2;i12<this.details[1];i12++){
 const d=this.di[i12];
-this._seed=(this.MapSeed+i12+1)>>>0;
-for(let i13=0;i13<d[8]<<1;i13++)this.gRNG();
-const num=this._details[2]+(i12/4|0);
+const i13=d[8]<<1;
+this.seed=(this.MapSeed+i12+1)>>>0;
+if(this.gRNG===GrottoDetail.prototype.gRNG)this.seed=advanceATRng(this.seed,i13);
+else for(let i=0;i<i13;i++)this.gRNG();
+const num=floorMRAt(this.details[2],i12);
+const start=(num-1)*4+1;
 for(let i14=0;i14<d[8];i14++){
-d[i14+9]=this.getItemRank(TableF[(num-1)*4+1],TableF[(num-1)*4+2]);
-this._details2[d[i14+9]-1]++;
+d[i14+9]=this.getItemRank(TableF[start],TableF[start+1]);
+this.details2[d[i14+9]-1]++;
 }
 }
 }
-get floorCount(){return this._details[1];}
-get monsterRank(){return this._details[2];}
+get floorCount(){return this.details[1];}
+get monsterRank(){return this.details[2];}
 getFloorWidth(f){return this.di[f][2];}
 getFloorHeight(f){return this.di[f][3];}
 getUpStair(f){return{x:this.di[f][4],y:this.di[f][5]};}
@@ -956,52 +914,45 @@ getBoxInfo(f,i){
 const d=this.di[f];
 return{rank:d[9+i],x:d[i*2+13],y:d[i*2+14]};
 }
-get mapTypeName(){return ENV_NAMES[this._details[3]]?ENV_NAMES[this._details[3]][0]:"Unknown";}
-get mapTypeNameJP(){return ENV_NAMES[this._details[3]]?ENV_NAMES[this._details[3]][1]:"不明";}
-get bossName(){return BOSS_NAMES[this._details[0]]?BOSS_NAMES[this._details[0]][0]:"Unknown";}
-get bossNameJP(){return BOSS_NAMES[this._details[0]]?BOSS_NAMES[this._details[0]][2]:"不明";}
+get mapTypeName(){return ENV_NAMES[this.details[3]]?ENV_NAMES[this.details[3]][0]:"Unknown";}
+get mapTypeNameJP(){return ENV_NAMES[this.details[3]]?ENV_NAMES[this.details[3]][2]:"不明";}
+get bossName(){return BOSS_NAMES[this.details[0]]?BOSS_NAMES[this.details[0]][0]:"Unknown";}
+get bossNameJP(){return BOSS_NAMES[this.details[0]]?BOSS_NAMES[this.details[0]][2]:"不明";}
 get mapName(){
 if(this.MapRank<2||this.MapRank>248)return"Unknown";
-const p=PREFIX_NAMES[this._details[5]][0];
-const s=SUFFIX_NAMES[this._details[6]][0];
+const p=PREFIX_NAMES[this.details[5]][0];
+const s=SUFFIX_NAMES[this.details[6]][0];
 const l=LOCALE_NAMES[this.MapLocale][0];
-return`${p} ${l} of ${s} Lv.${this._details[4]}`;
+return`${p} ${l} of ${s} Lv.${this.details[4]}`;
 }
 get mapNameJP(){
 if(this.MapRank<2||this.MapRank>248)return"Unknown";
-const p=PREFIX_NAMES[this._details[5]][1];
-const s=SUFFIX_NAMES[this._details[6]][1];
+const p=PREFIX_NAMES[this.details[5]][1];
+const s=SUFFIX_NAMES[this.details[6]][1];
 const l=LOCALE_NAMES[this.MapLocale][1];
-return`${p}${s}の${l}Lv${this._details[4]}`;
+return`${p}${s}の${l}Lv${this.details[4]}`;
 }
-getBoxItem(floor,boxIndex,second){
-this._seed=(this.di[floor][0]+this.MapSeed+second)>>>0;
-for(let i1=0;i1<this.di[floor][8];i1++){
-const num1=this.routineRandom(100);
-if(i1===boxIndex){
-const item=selectChestItem(this.di[floor][i1+9],num1);
-if(item!==null)return[item[0],item[1]];
-}
-}
-return[null,null];
-}
-getFloorItemNames(floor,second){
+getBoxItem(floor,boxIndex,second,names){
 const d=this.di[floor];
 const boxCount=d[8];
-this._seed=(d[0]+this.MapSeed+second)>>>0;
-const names=[];
+this.seed=(d[0]+this.MapSeed+second)>>>0;
 for(let i1=0;i1<boxCount;i1++){
+if(!names&&i1!==boxIndex){this.seed=lcg(this.seed)|0;continue;}
 const num1=this.routineRandom(100);
 const item=selectChestItem(d[i1+9],num1);
-names.push(item===null?null:item[0]);
+if(names)names.push(item===null?null:item[0]);
+else if(item!==null)return[item[0],item[1]];
 }
-return names;
+return names||[null,null];
+}
+getFloorItemNames(floor,second){
+return this.getBoxItem(floor,null,second,[]);
 }
 getMapBoxCounts(){
 let counts={},total=0;
 for(let i=0;i<10;i++){
-counts[i+1]=this._details2[i];
-total+=this._details2[i];
+counts[i+1]=this.details2[i];
+total+=this.details2[i];
 }
 return{counts,total};
 }
@@ -1290,8 +1241,6 @@ only[mr]=regular.reduce((hex,row)=>!hex||parseInt(row[0],16)<parseInt(hex,16)?ro
 }
 function matchesOnlyMonFloor(env,floorMR,name){return MONSTER_DB[ONLY_MONSTERS[env][floorMR]].en===name;}
 const elistLU=new Uint8Array(256);
-const walkable=(tile)=>tile!==1&&tile!==3;
-function floorMRAt(baseMR,f){return Math.min(12,baseMR+(f>>2));}
 function getSpawnList(envType,floorMR){return(SPAWN_DB[envType]&&SPAWN_DB[envType][floorMR])||[];}
 function getMonsterDisplayName(hx){
 const m=MONSTER_DB[hx];
@@ -1318,10 +1267,10 @@ while(i<W&&B_pool>0)B_pool-=elistLU[i++];
 return{A:9016,B,D:W-i};
 }
 function getFloorElistInfo(engine,f){
-const envType=engine._details[3];
-const floorMR=floorMRAt(engine._details[2],f);
+const envType=engine.details[3];
+const floorMR=floorMRAt(engine.details[2],f);
 const G=getSpawnList(envType,floorMR).g||0;
-const slot=engine._floorSlot&&engine._floorSlot[f];
+const slot=engine.floorSlot&&engine.floorSlot[f];
 const{A,B,D}=slot?(slot.elist||(slot.elist=elistTileStats(engine.di[f]))):elistTileStats(engine.di[f]);
 const isIce10_12=(envType===3&&floorMR>=10&&floorMR<=12);
 const isRuins3=(envType===2&&floorMR===3);
@@ -1417,7 +1366,7 @@ return qTail;
 }
 function getFloorAnomalies(engine,f,skipIsoScan=false){
 const di=engine.di[f];
-const slot=engine._floorSlot&&engine._floorSlot[f],known=slot&&slot.anomalies;
+const slot=engine.floorSlot&&engine.floorSlot[f],known=slot&&slot.anomalies;
 if(known&&(skipIsoScan||known.isolatedRegions))return{
 hasChamber:!skipIsoScan&&known.isolatedRegions.length>0,
 hasInaccessibleChest:known.hasInaccessibleChest,hasInaccessibleStair:known.hasInaccessibleStair,
@@ -1504,7 +1453,7 @@ const W=di[2],H=di[3];
 if(W<=0||H<=0)return null;
 if(sx===gx&&sy===gy)return 0;
 if(sx<0||sx>=W||sy<0||sy>=H||gx<0||gx>=W||gy<0||gy>=H)return null;
-const S=USP_STRIDE,dist=_uspDIST,walk=_uspWALK,slot=eng._floorSlot&&eng._floorSlot[f];
+const S=USP_STRIDE,dist=_uspDIST,walk=_uspWALK,slot=eng.floorSlot&&eng.floorSlot[f];
 const paths=slot&&(slot.paths||(slot.paths=new Map()));
 const tx=gx+1,ty=gy+1,goal=ty*S+tx,s=(sy+1)*S+sx+1;
 const key=paths&&(s>goal&&walkable(di[(sy<<4)+sx+792])&&walkable(di[(gy<<4)+gx+792])?goal*S*S+s:s*S*S+goal);
