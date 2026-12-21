@@ -3901,7 +3901,7 @@ const gold=solverMercyKnown(assignmentSearch,key);
 if(gold===false)return null;
 found=gold;
 if(!gold&&solverCandidateStructureOK(trial,{targets:killTargets})){
-if(solverMercyRouteCut(field,trial,assignmentSearch.chars))return null;
+if(solverMercyRouteCut(field,trial))return null;
 const result=searchSolverAssignments(assignmentSearch,trial,key,1,null,solverMercyChipPrefixOK,field);
 found=result.best||(result.resume?result:null);
 }
@@ -7362,7 +7362,7 @@ if(state.panel){
 const panel=state.panel;
 for(const form of getSkillEquipOpts(v.id,hexId,'screen',v)){
 forms[0]=form;
-const move=solverPermuteField(forms,panel,1,null,'rank').actors[0][panel.chars.length];
+const move=solverPermuteField(forms,panel,1,null,'rank').actors[0].joint;
 for(let m=1;m<=full;m++)row.step[m]|=move.step[m];
 if(move.ends){row.ends|=move.ends;row.r=Math.min(row.r,solverOrder.rank(form,hexId,panel.chars,false,true));}
 }
@@ -7796,7 +7796,7 @@ const source=p===start&&chosen>=0?cur[chosen]:p;
 if(actors&&field.shift>=0){
 const old=field.shift;
 if(p===old)continue;
-const q=p-(p>old),startMask=1<<field.full,slot=q<field.fixed?q-solverRoundStart(q):actors[old].length-1;
+const q=p-(p>old),startMask=1<<field.full,slot=q<field.fixed?q-solverRoundStart(q):'joint';
 const moves=actors[source];
 if(field.shifts&&field.fixed&&field.last){
 const base=solverRoundStart(old);
@@ -7804,10 +7804,10 @@ let reached=0;
 for(let i=0;i<SOLVER_ROUND_SIZE;i++){
 const at=base+i,lane=field.shifts[i];
 if(at===old||at>=combo.length-1)continue;
-const j=q+(q>=at),act=moves[j<field.fixed?j%SOLVER_ROUND_SIZE:moves.length-1];
+const j=q+(q>=at),act=j<field.fixed?moves[j%SOLVER_ROUND_SIZE]:moves.joint;
 let mask=q?lane[q-1]:startMask;
 if(mask&&q===at){
-const step=actors[old][q<field.fixed?i:actors[old].length-1];
+const step=q<field.fixed?actors[old][i]:actors[old].joint;
 mask=step&&solverStructureBounds(mask,q+1,step,!field.removed,lane);
 }
 mask=mask&&act?solverStructureBounds(mask,j+1,act,!field.removed,lane):0;
@@ -7821,7 +7821,7 @@ continue;
 let after=alive&~startMask;
 if(alive&startMask&&q!==old&&solverRoundStart(q)===solverRoundStart(old)&&actors[old][slot])
 after|=solverStructureStep(startMask,q+1,actors[old][slot],!field.removed);
-const moved=moves[q+1<field.fixed?q+1-solverRoundStart(q+1):moves.length-1];
+const moved=q+1<field.fixed?moves[q+1-solverRoundStart(q+1)]:moves.joint;
 if(q+2===combo.length){if(!moved||!(after&moved.ends))return;}
 else{
 alive=alive&startMask&&moves[slot]?moves[slot].step[field.full]&startMask:0;
@@ -7846,7 +7846,7 @@ if(!reachable)return;
 alive=reachable;
 continue;
 }
-let move=moves[fixed?p-base:chars.length];
+let move=fixed?moves[p-base]:moves.joint;
 if(!fixed&&field.slot){
 let low=0,high=chars.length-1;
 while(p-low>base&&field.path[p-low-1].priority===moves.priority)low++;
@@ -8145,13 +8145,13 @@ joint.ends|=move.ends;
 for(let m=1;m<=full;m++)joint.step[m]|=move.step[m];
 }
 moves.priority=_actionPri(v);
-if(joint)moves[chars.length]=joint;
+if(joint)moves.joint=joint;
 field.moves.set(key,moves);
 }
 field.actors[slot]=moves;
 if(plain)field.plain[slot]=plain.moves.get(key)||moves;
 if(solo&&v.at>0){
-const joint=moves[chars.length];
+const joint=moves.joint;
 if(joint.low===undefined){
 joint.low=Infinity;
 if(joint.edges)for(let mask=full;mask;mask=mask===1?0:1)for(const edge of joint.edges[mask])
@@ -8224,12 +8224,12 @@ const ordinary=assignmentSearch.byTension.get(1),plain=ordinary&&ordinary.get(nu
 if(typeof known==='number'&&(known&16))return false;
 return known&&known.best&&known.best.rating==='gold'&&known.best.battleProof&&solverMercyChipPrefixOK(known.best.battleProof.actionResults)?known.best:null;
 };
-solverMercyRouteCut=(field,trial,chars)=>{
+solverMercyRouteCut=(field,trial)=>{
 if(!field||!field.actors)return false;
 let alive=1<<field.full;
 for(let p=0;p<trial.length;p++){
 const moves=field.path[p]=field.moves.get(_solverVariantSegs.get(trial[p]).id);
-const move=moves[p<field.fixed?p-solverRoundStart(p):chars.length];
+const move=p<field.fixed?moves[p-solverRoundStart(p)]:moves.joint;
 if(!move){alive=0;break;}
 alive=p+1===trial.length&&!field.last?alive&move.ends:solverStructureStep(alive,p+1,move,!field.removed,field);
 if(!alive)break;
