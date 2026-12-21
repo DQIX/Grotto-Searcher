@@ -17,6 +17,7 @@ floorGrid.moveTo(0,p);
 floorGrid.lineTo(16*TILE_SIZE,p);
 }
 let mapData=null;
+let urlSeedHex=null;
 let activeFloor=0;
 const floorViews=new Map();
 const floorElist=[];
@@ -196,11 +197,11 @@ total.textContent='';
 byId('map_floors').innerHTML='';
 return;
 }
-const seedHex=hex4(mapData.MapSeed);
+const seedHex=mapData.seedHex;
 const rStr=hex2(mapData.MapRank);
-const locData=calcLocations(mapData.MapSeed,rStr);
+const locData=/^0*[0-9A-F]{4}$/.test(seedHex)?calcLocations(mapData.MapSeed,rStr):null;
 let locHtmlString;
-if(locData.outputOrder.length>0){
+if(locData&&locData.outputOrder.length>0){
 const locStrings=locData.outputOrder.map(item=>{
 if(item.timer===QUEST015)return`<span style="color:#F88;">${hex2(item.location)} (Quest)</span>`;
 const bqs=Array.from(locData.seenLocations[item.location]);
@@ -231,7 +232,7 @@ const col=(l,c,ta,h)=>`<span style="display:inline-block;vertical-align:top;bord
 <strong style="display:block;${c}font-family:monospace;font-size:12px;margin-top:2px;${ta}">${h}</strong></span>`;
 let html=`<div class="info-bar">
 <span>Rank: <strong>${rStr}</strong></span>
-<span>Seed: <strong>${seedHex}</strong></span>
+<span style="word-break:break-all">Seed: <strong>${seedHex}</strong></span>
 ${nm(C01,mapData.mapName,mapData.mapNameJP)}
 ${nm(C02,mapData.mapTypeName,mapData.mapTypeNameJP)}
 <span>${C03}: <strong>${mapData.monsterRank}</strong></span>
@@ -260,17 +261,23 @@ switchFloor(activeFloor);
 }
 function calculate(){
 const seedStr=uiVal('seed').trim();
-if(!/^[0-9a-fA-F]{1,4}$/.test(seedStr)){
+if(seedStr!==urlSeedHex&&!/^[0-9a-fA-F]{1,4}$/.test(seedStr)){
 mapData=null;
 renderResult(C17);
 return;
 }
-const seed=parseInt(seedStr,16),rank=parseInt(uiVal('rank'));
-if(mapData&&mapData.floorCount>0&&mapData.MapSeed===seed&&mapData.MapRank===rank){
+const seedHex=seedStr.toUpperCase().padStart(4,'0');
+const rank=parseInt(uiVal('rank'));
+if(mapData&&mapData.floorCount>0&&mapData.seedHex===seedHex&&mapData.MapRank===rank){
 switchFloor(0);
 return;
 }
+byId('seed').style.minWidth=seedHex.length>4?Math.min(18,seedHex.length+2)+'ch':'';
+const period=0xF00000000;
+let seed=0;
+for(const digit of seedHex)seed=(seed*16+parseInt(digit,16))%period;
 const nextMap=new GrottoDetail();
+nextMap.seedHex=seedHex;
 nextMap.MapSeed=seed;
 nextMap.MapRank=rank;
 nextMap.calculateDetail();
@@ -803,11 +810,12 @@ initFreeSearchUI();
 initATDetailUI();
 switchUILang(DISPLAY_LANG);
 const urlId=new URLSearchParams(window.location.search).get('id');
-if(urlId&&/^[0-9A-Fa-f]{6}$/.test(urlId)){
+if(urlId&&/^[0-9A-Fa-f]{6,}$/.test(urlId)){
 const rank=parseInt(urlId.slice(0,2),16);
 if(MAP_RANK.includes(rank)){
 rankSelect.value='0x'+hex2(rank);
-seedInput.value=urlId.slice(2).toUpperCase();
+urlSeedHex=urlId.slice(2).toUpperCase();
+seedInput.value=urlSeedHex;
 }
 }
 calculate();

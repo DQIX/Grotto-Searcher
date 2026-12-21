@@ -302,6 +302,13 @@ function atFromRng(rng){return(rng>>>16)&0x7FFF;}
 function row4(t,rows,v,dft){for(let i=0;i<rows;i++){const b=i*4;if(v>=t[b]&&v<=t[b+1])return[t[b+2],t[b+3]];}return dft;}
 function rowsHit(t,rows,lo,hi,v){for(let k=lo;k<=hi;k++){const[a,b]=row4(t,rows,k,NO_ROW);if(v>=a&&v<=b)return true;}return false;}
 const NO_ROW=[1,0];
+function advanceATRng(seed,steps){
+const jump=rngJumps[steps];
+if(jump)return(Math.imul(seed,jump[0])+jump[1])>>>0;
+let rng=seed>>>0;
+for(let i=0;i<steps;i++)rng=lcg(rng);
+return rng;
+}
 const CHEST_SKIP=100;
 const rngJumps=[];
 for(let i=1,zero=0,one=1;i<=3*CHEST_SKIP;i++){
@@ -309,13 +316,6 @@ zero=lcg(zero);
 one=lcg(one);
 if(i===2||i===4||i===6||i===12||i===13||i===2*CHEST_SKIP||i===3*CHEST_SKIP)
 rngJumps[i]=[one-zero,zero];
-}
-function advanceATRng(seed,steps){
-const jump=rngJumps[steps];
-if(jump)return(Math.imul(seed,jump[0])+jump[1])>>>0;
-let rng=seed>>>0;
-for(let i=0;i<steps;i++)rng=lcg(rng);
-return rng;
 }
 function selectChestItem(rank,roll){
 const start=TableO[rank-1],end=TableO[rank];
@@ -368,12 +368,8 @@ const s=lcg(this.seed)|0;
 this.seed=s;
 return atFromRng(s);
 }
-gRNGDiv(div){
-return this.gRNG()%div;
-}
-gRNGRange(v1,v2){
-return v1===v2?v1:this.seek3(v1,v2)>>>0;
-}
+gRNGDiv(div){return this.gRNG()%div;}
+gRNGRange(v1,v2){return v1===v2?v1:this.seek3(v1,v2)>>>0;}
 getItemRank(value1,value2){
 const num=this.gRNG()-1;
 return(Math.fround(((value2|0)-(value1|0)+1)*num/32767)>>>0)+value1;
@@ -1298,7 +1294,7 @@ default:state=EL_0+EL_NC;break;
 }
 }
 if(state!==null)state=String(state);
-return{hex:ElistOfs.toString(16).toUpperCase(),state,dValue:D};
+return{hex:ElistOfs.toString(16).toUpperCase(),state,dValue:D,floorMR};
 }
 let elistClassLang=-1,elistClassCache=null;
 function classifyElistState(st){

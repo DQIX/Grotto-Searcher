@@ -235,7 +235,8 @@ for(const bq of bqs)if(bq<BQ_D_MIN)return false;
 return true;
 }
 function checkLocationBQ(seed,conds,searchFilterLoc,targetRankKey){
-const{location,baseQ,valid}=getLocationBQFilters(conds);
+const filters=conds.locFilters||getLocationBQFilters(conds);
+const{location,baseQ,valid}=filters;
 if(!valid)return false;
 const bqCount=conds.bqCount||"";
 if(location===null&&baseQ===null&&!searchFilterLoc&&!bqCount)return true;
@@ -248,16 +249,19 @@ if(noLoc&&searchFilterLoc)return false;
 if(bqCount==="0p"){if(!locData.emptyTimers)return false;}
 else if(noLoc)return false;
 if(location!==null||baseQ!==null){
-let found=false;
-for(const o of locData.outputOrder)if(matchesLocationBQ(locData,o.location,location,baseQ)){found=true;break;}
-if(!found)return false;
+const order=locData.outputOrder;
+let i=0;
+while(i<order.length&&!matchesLocationBQ(locData,order[i].location,location,baseQ))i++;
+if(i===order.length)return false;
+filters.data=locData;
+filters.firstMatch=i;
 }
 const sets=locData.seenLocations;
 switch(bqCount){
 case"1":{
-const all=new Set();
-for(const loc in sets)for(const bq of sets[loc])all.add(bq);
-return all.size===1;
+const first=locData.outputOrder[0].minBq;
+for(const loc in sets)if(sets[loc].size!==1||!sets[loc].has(first))return false;
+return true;
 }
 case"D":for(const loc in sets)if(!allBqsD(sets[loc]))return false;return true;
 case"Dp":for(const loc in sets)if(allBqsD(sets[loc]))return true;return false;
@@ -281,7 +285,7 @@ if(names.length===targetCount)break;
 }
 return names.length?`<br><span style="display:inline-block;color:#aaa;font-size:11px;">${names.join(' + ')}</span>`:'';
 }
-function evalElistFloorHit(searchEngine,f,info,elistCond){
+function evalElistFloorHit(searchEngine,f,info,elistCond,onlyMon,isCombinedSearch,onlyMonExpectedStr){
 const{kind,count}=classifyElistState(info.state);
 const targetCount=kind==='reduced'?count:0;
 const isElistHit=targetCount>0&&elistCond===String(targetCount)
@@ -289,14 +293,19 @@ const isElistHit=targetCount>0&&elistCond===String(targetCount)
 ||elistCond==='ONLY'&&kind==='only'
 ||elistCond==='NONE'&&kind==='none'
 ||elistCond==='SIZE_15'&&searchEngine.di[f][2]===15;
-return{targetCount,isElistHit};
+info.floor=f+1;
+info.targetCount=targetCount;
+info.isElistHit=isElistHit;
+info.onlyHit=isCombinedSearch?isElistHit&&matchesOnlyMonFloor(searchEngine.details[3],info.floorMR,onlyMon)
+:onlyMon&&info.state.includes(onlyMonExpectedStr);
+return info;
 }
-function noteElistHit(result,info,text,f,done){
+function noteElistHit(result,info,envType){
+const{floor,floorMR,targetCount,isElistHit}=info;
+const monBadge=targetCount&&isElistHit?getElistMonsterBadge(envType,floorMR,targetCount):'';
+result.specialHitDetails.push(`B${floor}F: ${info.state}${makeDBadge(info.dValue)}${monBadge}`);
+if(result.jumpToFloor===-1)result.jumpToFloor=floor-1;
 if(info.dValue>0)result.hasMatchedD=true;
-if(done)return false;
-if(result.specialHitDetails[result.specialHitDetails.length-1]!==text)result.specialHitDetails.push(text);
-if(result.jumpToFloor===-1)result.jumpToFloor=f;
-return true;
 }
 function checkElistAndD(searchEngine,conds,searchOnlyWithD,_onlyMonExpectedStr){
 const result={match:true,specialHitDetails:[],jumpToFloor:-1,hasMatchedD:false};
@@ -305,36 +314,23 @@ if(!(elist||conds.onlyMon||searchOnlyWithD))return result;
 const isCombinedSearch=isCombinedElistMonsterSearch(conds);
 let hasAnyD=false;
 let elistMatched=!elist,onlyMatched=!conds.onlyMon;
-const specials=[];
-const envType=searchEngine.details[3],baseMR=searchEngine.details[2];
+const specials=multi?[]:null;
+const envType=searchEngine.details[3];
 for(let f=0;f<searchEngine.floorCount;f++){
 const info=getFloorElistInfo(searchEngine,f);
 if(!info.state)continue;
 if(info.dValue>0)hasAnyD=true;
-const{targetCount,isElistHit}=evalElistFloorHit(searchEngine,f,info,elist);
-const floorMR=floorMRAt(baseMR,f);
-const onlyHit=!isCombinedSearch&&conds.onlyMon&&info.state.includes(_onlyMonExpectedStr);
-if(!multi&&!isElistHit&&!onlyHit)continue;
-if(isCombinedSearch&&!matchesOnlyMonFloor(envType,floorMR,conds.onlyMon))continue;
-const monBadge=targetCount&&isElistHit?getElistMonsterBadge(envType,floorMR,targetCount):'';
-const text=`B${f+1}F: ${info.state}${makeDBadge(info.dValue)}${monBadge}`;
-if(multi)specials.push({f,dValue:info.dValue,text});
-if(isCombinedSearch){
-if(noteElistHit(result,info,text,f,elistMatched))elistMatched=onlyMatched=true;
-}else{
-if(elist&&!multi&&isElistHit&&noteElistHit(result,info,text,f,elistMatched))elistMatched=true;
-if(onlyHit&&noteElistHit(result,info,text,f,onlyMatched))onlyMatched=true;
-}
+const{isElistHit,onlyHit}=evalElistFloorHit(searchEngine,f,info,elist,conds.onlyMon,isCombinedSearch,_onlyMonExpectedStr);
+if(isCombinedSearch?!onlyHit:!multi&&!isElistHit&&!onlyHit)continue;
+if(multi)specials.push(info);
+if(isElistHit&&!elistMatched||onlyHit&&!onlyMatched)noteElistHit(result,info,envType);
+else if(!multi&&info.dValue>0)result.hasMatchedD=true;
+if(isElistHit)elistMatched=true;
+if(onlyHit)onlyMatched=true;
 }
 if(multi){
 elistMatched=specials.length>=2;
-if(elistMatched){
-for(const s of specials){
-if(!result.specialHitDetails.includes(s.text))result.specialHitDetails.push(s.text);
-if(s.dValue>0)result.hasMatchedD=true;
-}
-if(result.jumpToFloor===-1)result.jumpToFloor=specials[0].f;
-}
+if(elistMatched)for(const s of specials)if(s.floor-1!==result.jumpToFloor)noteElistHit(result,s,envType);
 }
 if((searchOnlyWithD&&!hasAnyD)||!elistMatched||!onlyMatched)result.match=false;
 else if(searchOnlyWithD&&(elist||conds.onlyMon)&&!multi&&!result.hasMatchedD)result.match=false;
@@ -510,8 +506,7 @@ function calcDeftness(at){
 const raw=Math.ceil(at/32768*100-2)*20;
 return raw<=0?0:raw>999?1000:raw;
 }
-function formatDeftness(at){
-const deft=calcDeftness(at);
+function formatDeftness(at,deft=calcDeftness(at)){
 const color=deft>=1000?'#f44':deft<=1?'#888':'#39C5BB';
 const label=deft>=1000?'1000':deft<=0?'1':deft.toString();
 return{deft,color,label};
@@ -532,10 +527,17 @@ function thiefATThreshold(inverseRate,level){if(!(inverseRate>0)||!(level>0))ret
 function passesATThreshold(at,threshold){return at<=threshold;}
 function LocaHtmlFromData(locData,conds){
 if(!locData||locData.outputOrder.length===0)return"";
-const{location,baseQ,valid}=getLocationBQFilters(conds);
+const{location,baseQ,valid,data,firstMatch}=conds&&conds.locFilters||getLocationBQFilters(conds);
 if(!valid)return"";
 const matchedLocs=[];
-for(const o of locData.outputOrder)if(matchesLocationBQ(locData,o.location,location,baseQ))matchedLocs.push(hex2(o.location));
+const start=data===locData?firstMatch:-1;
+for(let i=Math.max(0,start);i<locData.outputOrder.length;i++){
+const loc=locData.outputOrder[i].location;
+if(i===start||location===null&&baseQ===null||matchesLocationBQ(locData,loc,location,baseQ)){
+matchedLocs.push(hex2(loc));
+if(location!==null)break;
+}
+}
 return matchedLocs.length>0
 ?`<span class="loc-tag">${matchedLocs.join(' / ')}</span>`:"";
 }
@@ -580,19 +582,22 @@ function formatBattleAtDiffs(context,start){
 const{d1,d2,d4}=battleATBudgets(context,start);
 return`${siFormatAT(d1)} / ${siFormatAT(d2)} / ${siFormatAT(d4)}`;
 }
-function buildBattleAtDiffsHtml(foundOffsets,N,deft,userDeft){
-const context=battleATContext(N,deft,userDeft);
+function buildBattleAtDiffsHtml(foundOffsets,context){
 const lines=foundOffsets.map(o=>
 `<span class="at-dynamic-battle" data-target="${o.start}" style="font-size:11px;text-shadow:0 0 2px rgba(255,170,0,0.5);">${formatBattleAtDiffs(context,o.start)}</span>`
 ).join(`<br><span style="color:transparent;font-size:11px;">${H06} </span>`);
 return`<span style="color:#fa0;margin-left:12px;font-size:11px;">${H06} ${lines}</span>`;
 }
-function buildAtInfoCardHtml(seed,N,atN,atN1,diffsHtml){
-const{color:deftColor,label:deftLabel}=formatDeftness(atN1);
-return`<div class="at-m-card" data-seed="${seed}" style="margin-top:4px;padding:5px 8px;background:#0a1a1a;border:1px solid #055;border-radius:3px;">
+function buildAtInfoCardHtml(seed,N,atinfo,job){
+const{atN,atN1,deft,offsets,frame}=atinfo;
+const diffsHtml=offsets?buildBattleAtDiffsHtml(offsets,frame):'';
+const patHtml=offsets?buildAtPatternBoxHtml(job.patternName,job.probText,buildAtOffsetsHtml(offsets)):'';
+const{color:deftColor,label:deftLabel}=formatDeftness(atN1,deft);
+const card=`<div class="at-m-card" data-seed="${seed}" style="margin-top:4px;padding:5px 8px;background:#0a1a1a;border:1px solid #055;border-radius:3px;">
 <span style="color:#4c4;font-size:11px;"><span class="at-m-atn-label">AT[${N}]: </span><span class="at-m-atval">${atN}</span></span>
 <strong class="at-dynamic-mon" data-at="${atN}" style="color:#f8f;margin-left:8px;font-size:11px;text-shadow:0 0 2px rgba(255,136,255,0.5);"></strong>
 <br><span class="at-m-deft" style="color:${deftColor};display:inline-block;margin-top:4px;font-size:11px;">${G18} ${deftLabel}</span>${diffsHtml}</div>`;
+return job.kind==='atPattern'?patHtml+'\n'+card:card+patHtml;
 }
 function buildAtPatternBoxHtml(patternName,probText,offsetsHtml){return`<div style="margin-top:4px;padding:4px 8px;background:#111;border:1px solid #333;border-radius:4px;"><span style="color:#fa0;font-size:11px;font-weight:bold;">${patternName} (${probText})</span><br>${offsetsHtml}</div>`;}
 const SI_PATTERN_INDICES=Object.fromEntries(AT_O.map(([k,,p])=>[k,p]));
@@ -609,7 +614,7 @@ for(let m=0;m<gSize;m++)visit(m,bk);
 }
 function dropRarities(hexes){
 const mds=hexes.map(hx=>MONSTER_DB[hx]);
-return{rare:mds.map(md=>md?md.d[3]:256),norm:mds.map(md=>md?md.d[1]:128)};
+return{rare:mds.map(md=>md?md.d[3]:DEFAULT_RARE_RATE),norm:mds.map(md=>md?md.d[1]:DEFAULT_NORMAL_RATE)};
 }
 function buildDropSlots(gSize,rRarity,nRarity,tLevels){
 const rate=(rates,i)=>Array.isArray(rates)?(rates[i]!==undefined?rates[i]:rates[0]):rates;
@@ -620,21 +625,26 @@ slots.push({gIdx:m,bk,rareThreshold:threshold(rRarity,m,bk),normalThreshold:thre
 });
 return slots;
 }
-function simulateDropSlots(startRng,slots,recordSeq){
+function simulateDropSlots(startRng,slots,recordSeq,filter){
 let rng=startRng>>>0,rngCount=0;
 const seq=[],rareHits=[],normHits=[];
+const draws=filter?filter.draws:recordSeq?[]:null;
 const nextAT=()=>{rng=lcg(rng);rngCount++;return atFromRng(rng);};
-for(const slot of slots){
-const first=rngCount+1,{gIdx,bk}=slot;
+for(let i=0;i<slots.length;i++){
+const first=rngCount+1,slot=slots[i];
 const draw=rollDropSlot(nextAT,slot.rareThreshold,slot.normalThreshold);
+if(!i&&filter&&filter.requireFirst&&!(filter.normal?draw.normalHit:draw.rareHit))return null;
 if(draw.rareHit)rareHits.push(first);
 if(draw.normalHit)normHits.push(first+1);
-if(recordSeq){
+if(draws)draws[i]=draw;
+}
+if(filter&&!siMatchesPattern(filter.normal?normHits:rareHits,filter.patterns))return null;
+if(recordSeq)for(let i=0;i<slots.length;i++){
+const{gIdx,bk}=slots[i],draw=draws[i];
 const row=(isR,val,red)=>({val,red,gIdx,isR,bk,
 type:bk?`Book${bk} Group${gIdx+1} (${isR?'R':'N'})`:`Group${gIdx+1} Drop (${isR?'R':'N'})`});
 seq.push(row(true,draw.rareVal,draw.rareHit));
 if(draw.normalVal!==null)seq.push(row(false,draw.normalVal,draw.normalHit));
-}
 }
 return{seq,rareHits,normHits};
 }
@@ -673,12 +683,12 @@ return out.join(', ');
 }
 function scanSeedForAtPattern(seed,maxSteps,threshold,pType,minStart){
 const valsBuffer=new Int32Array(10),rows=AT_PATTERN_TABLES[pType]||[],foundByStart=new Map();
-const noLowerBound=maxSteps<=50,effMinStart=noLowerBound?1:minStart;
-let rng=seed,historyBits=0,validCount=0;
-for(let step=1;step<=maxSteps;step++){
+const skip=maxSteps<=50?0:37;
+const effMinStart=skip?minStart:1;
+let rng=advanceATRng(seed,skip),historyBits=0,validCount=0;
+for(let step=skip+1;step<=maxSteps;step++){
 rng=lcg(rng);
 const val=atFromRng(rng);
-if(!noLowerBound&&step<38)continue;
 historyBits=((historyBits<<1)|(passesATThreshold(val,threshold)?1:0))&1023;
 valsBuffer[step%10]=val;
 validCount++;
@@ -696,11 +706,13 @@ function scanDropPatternStarts(seed,key,slots,firstStart,lastStart,limit){
 const patterns=SI_PATTERN_INDICES[key];
 if(!patterns||firstStart>lastStart||limit<1)return[];
 const normal=AT_O[AT_PAT[key]-1][3],out=[];
+const filter={normal,patterns,draws:[],requireFirst:true};
+for(const p of patterns)if(p[0]!==(normal?2:1))filter.requireFirst=false;
 let rng=advanceATRng(seed,firstStart-1);
 for(let start=firstStart;start<=lastStart;start++){
-const sim=simulateDropSlots(rng,slots,false);
-if(siMatchesPattern(normal?sim.normHits:sim.rareHits,patterns)){
-out.push({start,simulation:simulateDropSlots(rng,slots,true)});
+const sim=simulateDropSlots(rng,slots,true,filter);
+if(sim){
+out.push({start,simulation:sim});
 if(out.length>=limit)break;
 }
 rng=lcg(rng);
@@ -710,6 +722,8 @@ return out;
 TableR.forEach(pair=>{i18nDict['I_'+pair[0]]=T(pair[0],pair[1]);});
 Object.assign(i18nDict,{"I_Millionaire":T("Millionaire","大富豪"),"I_S weapon":T("S weapon","S武器")});
 function setupMapSearch(engine,job){
+job.conds={...job.conds,locFilters:getLocationBQFilters(job.conds)};
+if(job.processor==='item')return;
 job._onlyMonExpectedStr=buildOnlyMonExpectedStr(job.conds);
 if(job.processor==='multibug')return;
 engine.trackOverflow=job.conds.anomaly==='softlock'||job.conds.anomaly==='ghost';
@@ -772,14 +786,13 @@ if(astarBoxes.length>p.reqCount)res.isX3=true;
 }
 return res;
 }
-function scanWpFirstTwo(eng,p,fIdx,uniSec,wpSet,soloColor,hits,soloIdx,partyIdx){
-const soloNames=eng.getFloorItemNames(fIdx,uniSec==null?1:uniSec);
-const partyNames=uniSec==null?eng.getFloorItemNames(fIdx,2):soloNames;
+function scanWpFirstTwo(eng,p,fIdx,uniSec,wpSet,soloColor,hits,soloIdx,partyIdx,partyNames){
+const soloNames=uniSec==null?eng.getFloorItemNames(fIdx,1):partyNames;
 let found=false;
 const limit=Math.min(2,soloNames.length);
 for(let b=0;b<limit;b++){
 const s=soloNames[b],pp=partyNames[b];
-const sHit=wpSet.has(s),pHit=wpSet.has(pp);
+const sHit=wpSet.has(s),pHit=pp===s?sHit:wpSet.has(pp);
 if(!sHit&&!pHit)continue;
 const t=uniSec!=null?`${uniSec+CHEST_TIMER_OFFSET}s`:(sHit&&pHit)?STR_BOTH:(pHit?STR_PARTY:STR_SOLO);
 const color=uniSec!=null?getQuickloadMark(p).mkColor:t===STR_PARTY?"#ffd700":soloColor;
@@ -809,10 +822,10 @@ const d=eng.di[fIdx],tgt=[{g:fIdx,gx:d[17],gy:d[18]}];
 const costs=getWpChestCases(wpPartyIdx,wpSoloIdx).map(bx=>calcCrossFloorChestRouteCost(eng,wpFloor,bx,tgt));
 setRouteCosts(o,costs);
 }
-function checkTKThirdChest(eng,floor,checkSec,laterSec,targets,laterTargets){
+function checkTKThirdChest(eng,floor,checkSec,laterSec,targets,laterTargets,partyNames){
 let valid=false,item="",rank="";
 if(eng.floorCount>floor&&eng.getBoxCount(floor)>=3){
-item=eng.getBoxItem(floor,2,checkSec)[0];
+item=partyNames?partyNames[2]:eng.getBoxItem(floor,2,checkSec)[0];
 rank=CHEST_RANK[eng.getBoxInfo(floor,2).rank]||'?';
 valid=targets.includes(item)&&!laterTargets.includes(eng.getBoxItem(floor,2,laterSec)[0]);
 }
@@ -910,16 +923,15 @@ jfire:(eng,p)=>{
 const uniSec=p.qlSec;
 const checkSec=uniSec==null?2:uniSec;
 const SOMA="Sainted soma",ELIXIR="Sage's elixir";
-const scanWp=(wpFloor,thirdFloors,chooseShortest)=>{
-if(wpFloor>=eng.floorCount)return null;
-const wpBoxCount=eng.getBoxCount(wpFloor);
+const b9=eng.getFloorItemNames(8,checkSec);
+const b10=p.wantAstar&&eng.floorCount>9&&eng.getFloorItemNames(9,checkSec);
+const scanWp=(wpFloor,partyNames,chooseShortest)=>{
 const wpHits=[],wpSoloIdx=[],wpPartyIdx=[];
-const wpMet=scanWpFirstTwo(eng,p,wpFloor,uniSec,JFIRE_WP_SET,"#f9d",wpHits,wpSoloIdx,wpPartyIdx);
-if(!wpMet||(wpBoxCount>=3&&eng.getBoxItem(wpFloor,2,checkSec)[0]===SOMA))return null;
+if(partyNames[2]===SOMA||!scanWpFirstTwo(eng,p,wpFloor,uniSec,JFIRE_WP_SET,"#f9d",wpHits,wpSoloIdx,wpPartyIdx,partyNames))return null;
 let best=null;
-for(const fIdx of thirdFloors){
-if(fIdx>=eng.floorCount||eng.getBoxCount(fIdx)<3||eng.getBoxInfo(fIdx,2).rank!==10)continue;
-const pItem=eng.getBoxItem(fIdx,2,checkSec)[0];
+for(let fIdx=8;fIdx<=wpFloor+1&&fIdx<eng.floorCount;fIdx++){
+if(eng.getBoxCount(fIdx)<3||eng.getBoxInfo(fIdx,2).rank!==10)continue;
+const pItem=fIdx===8?b9[2]:fIdx===9&&b10?b10[2]:eng.getBoxItem(fIdx,2,checkSec)[0];
 if(pItem!==SOMA&&pItem!==ELIXIR)continue;
 const target={det:`B${fIdx+1}F S3: ${getDispItem(pItem)}`};
 if(p.wantAstar)setWpTargetAstar(eng,target,wpFloor,fIdx,wpPartyIdx,wpSoloIdx);
@@ -934,9 +946,9 @@ if(best.astarText!==undefined)res.astarText=best.astarText;
 }
 return res;
 };
-const main=scanWp(8,[8,9],false);
-if(!p.wantAstar)return main;
-const extra=scanWp(9,[8,9,10],true);
+const main=scanWp(8,b9,false);
+if(!b10)return main;
+const extra=scanWp(9,b10,true);
 if(extra)extra.isJfireB10=true;
 return main||extra?[main,extra].filter(Boolean):null;
 },
@@ -944,9 +956,11 @@ tk:(eng,p)=>{
 const wpSet=p.wpSet||(p.wpSet=new Set(p.wpTargets)),wpHits=[],wpSoloIdx=[],wpPartyIdx=[];
 const uniSec=p.qlSec;
 const shift=uniSec==null?0:uniSec-2;
-const checkWp=(fIdx)=>fIdx<eng.floorCount&&scanWpFirstTwo(eng,p,fIdx,uniSec,wpSet,"#f9b",wpHits,wpSoloIdx,wpPartyIdx);
+const checkWp=(fIdx,names)=>scanWpFirstTwo(eng,p,fIdx,uniSec,wpSet,"#f9b",wpHits,wpSoloIdx,wpPartyIdx,names);
+const names3=eng.getFloorItemNames(2,2+shift);
+const wp3=checkWp(2,names3);
 if(p.isMonsterBox){
-if(!checkWp(2)||eng.getBoxCount(2)<3)return null;
+if(!wp3||names3.length<3)return null;
 const b3Rank=CHEST_RANK[eng.getBoxInfo(2,2).rank]||'?';
 for(let s=p.minSec+shift;s<=p.maxSec+shift;s++){
 if(eng.getBoxItem(2,2,s)[0]!==p.targetItem)continue;
@@ -957,13 +971,14 @@ return res;
 }
 return null;
 }
-const wpFloor=checkWp(2)?2:checkWp(3)?3:-1;
+const names4=!wp3&&eng.floorCount>3&&eng.getFloorItemNames(3,2+shift);
+const wpFloor=wp3?2:names4&&checkWp(3,names4)?3:-1;
 if(wpFloor===-1)return null;
 const strict=p.strictMatTargets,targetsFor=fl=>p.isMillionaire&&wpFloor!==fl?p.broadMatTargets:strict;
 const checkSec=(p.isMillionaire?2:8)+shift;
 const labelText=p.isMillionaire?"":`(${checkSec+CHEST_TIMER_OFFSET}s)`;
-const b3=checkTKThirdChest(eng,2,checkSec,20+shift,targetsFor(2),strict);
-const b4=checkTKThirdChest(eng,3,checkSec,20+shift,targetsFor(3),strict);
+const b3=checkTKThirdChest(eng,2,checkSec,20+shift,targetsFor(2),strict,p.isMillionaire&&names3);
+const b4=checkTKThirdChest(eng,3,checkSec,20+shift,targetsFor(3),strict,p.isMillionaire&&names4);
 if(!b3.valid&&!b4.valid)return null;
 const c2Met=b3.valid&&b4.valid;
 const det=(name,c)=>`${name} ${c.rank}3 ${labelText}: ${getDispItem(c.item)}`;
@@ -1003,18 +1018,20 @@ const a=getFloorAnomalies(eng,f);
 let mx=0;for(const s of a.isolatedRegions)if(s>mx)mx=s;
 return mx>=3?mx:null;
 }
-function countFloorGhostStairs(eng,f){
-const c=scanGhostStairs(eng.di[f]);
+function countFloorGhostStairs(eng,f,gs){
+const c=scanGhostStairs(eng.di[f],gs);
 return c>0?c:null;
 }
 function collectMetricPerFloor(eng,metricFn,includeChestVariants,edgeSeed){
 const out=[],fc=eng.floorCount;
+const gs=metricFn===countFloorGhostStairs?[]:null;
 for(const f of listMetricSampleFloors(eng,includeChestVariants,edgeSeed)){
 if(f>=fc)continue;
 const di=eng.di[f];const W=di[2],H=di[3];
 if(W<=0||H<=0||W!==H||!MAXTILE_DIMS.includes(W))continue;
-const val=metricFn(eng,f);
-if(val!==null&&val!==undefined)out.push({f,val,dim:W+'x'+H});
+if(gs)gs.length=0;
+const val=metricFn(eng,f,gs);
+if(val!=null)out.push({f,val,dim:W+'x'+H,at:gs?ghostLineHtml(f,gs.join(', ')):''});
 }
 return out;
 }
@@ -1067,10 +1084,8 @@ const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match})
 return{seed,rStr,html,hasD:elistResult.hasMatchedD,jumpFloor};
 },
 multibug:(searchEngine,seed,rStr,targetRankKey,job)=>{
-const conds=job.conds;
-const cond_elist=conds.elist;
-const cond_only_mon=conds.onlyMon;
-const _onlyMonExpectedStr=job._onlyMonExpectedStr;
+const{conds,_onlyMonExpectedStr}=job;
+const{elist:cond_elist,onlyMon:cond_only_mon}=conds;
 const{requireFloorIncrease,requireBugFloorHit,searchOnlyWithD,effectiveElistCond,isCombinedSearch}=job.params;
 searchEngine.multibugOffset=0;
 searchEngine.force16Floors=false;
@@ -1081,7 +1096,7 @@ searchEngine.multibugOffset=1;
 searchEngine.calculateDetail(true);
 const bugFloors=searchEngine.floorCount,bugBoss=dispBoss(searchEngine),bugName=dispName(searchEngine);
 const isFloorIncreased=bugFloors>origFloors;
-if(requireFloorIncrease&&!isFloorIncreased)return null;
+if((requireFloorIncrease||requireBugFloorHit)&&!isFloorIncreased)return null;
 searchEngine.multibugOffset=0;
 searchEngine.force16Floors=true;
 searchEngine.calculateDetail();
@@ -1097,45 +1112,28 @@ const boxText=matchReqBoxes(actualBoxCounts,conds.reqBox);
 if(boxText===null)return null;
 boxHtml=`<div class="mt4"><span class="chest-req compact">${boxText}</span></div>`;
 }
-const envType=searchEngine.details[3],baseMR=searchEngine.details[2];
-let foundSpecialFloors=[];
+const envType=searchEngine.details[3];
+const foundSpecialFloors=[];
+const firstFloor=requireBugFloorHit?Math.max(4,origFloors):4;
+const endFloor=requireBugFloorHit?bugFloors:16;
 let specialHitCount=0;
 let hasAnyD=false;
-for(let f=4;f<16;f++){
+for(let f=firstFloor;f<endFloor;f++){
 const elistInfo=getFloorElistInfo(searchEngine,f);
-if(elistInfo.dValue>0)hasAnyD=true;
-let isElistHit=false,isOnlyHit=false;
+if(elistInfo.dValue>0&&(!requireBugFloorHit||elistInfo.state||searchOnlyWithD))hasAnyD=true;
+if(!elistInfo.state&&!(searchOnlyWithD&&elistInfo.dValue>0))continue;
 if(elistInfo.state){
-let floorHit=null;
-if(!effectiveElistCond||effectiveElistCond==='MULTI_SPECIAL')isElistHit=true;
-else{
-floorHit=evalElistFloorHit(searchEngine,f,elistInfo,effectiveElistCond);
-isElistHit=floorHit.isElistHit;
+evalElistFloorHit(searchEngine,f,elistInfo,effectiveElistCond,cond_only_mon,isCombinedSearch,_onlyMonExpectedStr);
+if(!effectiveElistCond||effectiveElistCond==='MULTI_SPECIAL')elistInfo.isElistHit=true;
+elistInfo.isSpecialMatch=isCombinedSearch?elistInfo.onlyHit:elistInfo.isElistHit&&(!cond_only_mon||elistInfo.onlyHit);
+if(requireBugFloorHit?elistInfo.state!==EL_NORMAL:elistInfo.isSpecialMatch)specialHitCount++;
+}else{
+elistInfo.floor=f+1;
+elistInfo.state=EL_NORMAL;
 }
-if(isCombinedSearch){
-isOnlyHit=isElistHit&&!!floorHit&&matchesOnlyMonFloor(envType,floorMRAt(baseMR,f),cond_only_mon);
-}else isOnlyHit=!cond_only_mon||elistInfo.state.includes(_onlyMonExpectedStr);
+foundSpecialFloors.push(elistInfo);
 }
-const isSpecialMatch=isElistHit&&isOnlyHit;
-if(isSpecialMatch)specialHitCount++;
-if(elistInfo.state||(searchOnlyWithD&&elistInfo.dValue>0)){
-foundSpecialFloors.push({
-floor:f+1,
-isElistHit,
-hex:elistInfo.hex,
-state:elistInfo.state||EL_NORMAL,
-dValue:elistInfo.dValue,
-floorMR:floorMRAt(baseMR,f),
-isSpecialMatch
-});
-}
-}
-if(requireBugFloorHit){
-foundSpecialFloors=foundSpecialFloors.filter(info=>info.floor>origFloors&&info.floor<=bugFloors);
-hasAnyD=foundSpecialFloors.some(info=>info.dValue>0);
-specialHitCount=foundSpecialFloors.filter(info=>info.state!==EL_NORMAL).length;
-if(foundSpecialFloors.length===0)return null;
-}
+if(requireBugFloorHit&&!foundSpecialFloors.length)return null;
 const wantsSpecial=effectiveElistCond||cond_only_mon;
 if(searchOnlyWithD&&!hasAnyD)return null;
 if(searchOnlyWithD&&wantsSpecial&&effectiveElistCond!=='MULTI_SPECIAL'&&!foundSpecialFloors.some(info=>info.dValue>0&&info.isSpecialMatch))return null;
@@ -1146,8 +1144,7 @@ const elistHtmlStr=foundSpecialFloors.map(info=>{
 const stateColor=info.state===EL_NORMAL?"#888"
 :info.floor<=lowFloors?"#4f4":info.floor<=origFloors?"#00a2e8":info.floor<=bugFloors?"#fa0":"#f7f";
 let line=`<span class="at-offset">B${info.floor}F: [${info.hex}] <strong style="color:${stateColor};">${info.state}</strong>${makeDBadge(info.dValue)}</span>`;
-const cls=classifyElistState(info.state);
-const surviveCount=cls.kind==='reduced'?cls.count:0;
+const surviveCount=info.targetCount;
 if(surviveCount>0&&(cond_elist===surviveCount.toString()||isCombinedSearch||(cond_elist==='SIZE_15'&&info.isElistHit))){
 line+=getElistMonsterBadge(envType,info.floorMR,surviveCount);
 }
@@ -1221,8 +1218,7 @@ const showDim=_metric==='maxiso'||_metric==='maxghost';
 const rows=collectMetricPerFloor(searchEngine,metricFn,_metric!=='maxghost',_edgeSeed);
 const results=rows.map(r=>{
 const valHtml=_metric==='maxwalk'?fmtStep(r.val):r.val;
-let at='';
-if(_metric==='maxghost'){const gs=[];scanGhostStairs(searchEngine.di[r.f],gs);at=`<br>${ghostLineHtml(r.f,gs.join(', '))}`;}
+const at=r.at?'<br>'+r.at:'';
 const cardHtml=`${seedTagHtml(seed)}<br>`
 +`<span style="color:#ffc90e;font-weight:bold;font-size:13px">${valHtml}</span> `
 +`<span style="color:#9ab;font-size:11px">B${r.f+1}F</span>`
@@ -1258,7 +1254,7 @@ let processed=0,hitCount=0;
 const searchEngine=new GrottoDetail();
 const proc=SEED_PROCESSORS[job.processor];
 if(!proc)throw new Error('unknown processor: '+job.processor);
-if(job.processor!=='item')setupMapSearch(searchEngine,job);
+setupMapSearch(searchEngine,job);
 const yieldStride=searchYieldStride(job.processor!=='ultimate'
 ||needsMapGeneration(job.conds,job.params&&job.params.searchOnlyWithD));
 const allRanks=job.allRanks||job.ranks;
@@ -1309,9 +1305,8 @@ for(const list of byRank)if(list.length>0)io.batch(list);
 return hitCount;
 }
 let batch=[];
-for(const rank of job.ranks){
+for(const{rank,rStr,targetRankKey}of rankInfoList(job.ranks)){
 if(io.cancelled())break;
-const rStr=hex2(rank),targetRankKey=resolveRankKey(rStr,rank);
 for(let seed=job.startSeed;seed<=job.endSeed;seed++){
 if(io.cancelled())break;
 if(seed%yieldStride===0){
@@ -1326,31 +1321,28 @@ if(batch.length>0)io.batch(batch);
 return hitCount;
 }
 async function coreRunATMonsterJob(job,io){
+const searchEngine=new GrottoDetail();
+setupMapSearch(searchEngine,job);
 const conds=job.conds;
 const{N,atmin,atmax,deftMax,pType,atThreshold,atMaxSteps,searchOnlyWithD}=job;
 const userDeft=job.userDeft==null?DEFAULT_USER_DEFT:job.userDeft;
 const atMchSeeds=new Map();
+let scanned=0;
 for(let seed=job.startSeed;seed<=job.endSeed;seed++){
 if((seed&8191)===0){if(io.cancelled())return 0;await io.yield();}
 const pair=getATPair(seed,N);
 if(pair.atN<atmin||pair.atN>atmax)continue;
-if(deftMax>=0&&calcDeftness(pair.atN1)>deftMax)continue;
+if(deftMax>=0||pType>0)pair.deft=calcDeftness(pair.atN1);
+if(deftMax>=0&&pair.deft>deftMax)continue;
+if(pType>0){
+if((++scanned&255)===0){if(io.cancelled())return 0;await io.yield();}
+pair.frame=battleATContext(N,pair.deft,userDeft);
+pair.offsets=scanSeedForAtPattern(seed,atMaxSteps,atThreshold,pType,pair.frame.firstUnused[0]).foundOffsets;
+if(!pair.offsets.length)continue;
+}
 atMchSeeds.set(seed,pair);
 }
-const atPtnOffsets=new Map();
-if(pType>0){
-let scanned=0;
-for(const[seed,pair]of atMchSeeds){
-if((++scanned&255)===0){if(io.cancelled())return 0;await io.yield();}
-const frame=battleATContext(N,calcDeftness(pair.atN1),userDeft);
-const{foundOffsets}=scanSeedForAtPattern(seed,atMaxSteps,atThreshold,pType,frame.firstUnused[0]);
-if(foundOffsets.length>0)atPtnOffsets.set(seed,foundOffsets);
-else atMchSeeds.delete(seed);
-}
-}
 const yieldStride=searchYieldStride(needsMapGeneration(conds,searchOnlyWithD));
-const searchEngine=new GrottoDetail();
-setupMapSearch(searchEngine,job);
 const rankInfo=rankInfoList(job.ranks);
 const totalCombos=atMchSeeds.size*rankInfo.length;
 let processed=0,hitCount=0,batch=[],tailSeed=-1,tail='';
@@ -1370,13 +1362,7 @@ const{elistResult,anomResult}=match;
 hitCount++;
 if(tailSeed!==seed){
 tailSeed=seed;
-const offsets=atPtnOffsets.get(seed);
-let diffsHtml='',patHtml='';
-if(offsets){
-patHtml=buildAtPatternBoxHtml(job.patternName,job.probText,buildAtOffsetsHtml(offsets));
-diffsHtml=buildBattleAtDiffsHtml(offsets,N,calcDeftness(atinfo.atN1),userDeft);
-}
-tail=buildAtInfoCardHtml(seed,N,atinfo.atN,atinfo.atN1,diffsHtml)+patHtml;
+tail=buildAtInfoCardHtml(seed,N,atinfo,job);
 }
 const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match,tail});
 batch.push({seed,rStr,html,hasD:elistResult.hasMatchedD,jumpFloor:matchJumpFloor(elistResult,anomResult),pop:atinfo.atN});
@@ -1397,15 +1383,14 @@ if(batch.length>0){io.batch(batch);batch=[];}
 await io.yield();
 }
 processed++;
-const{atN,atN1}=getATPair(seed,N),deft=calcDeftness(atN1);
-const{foundOffsets}=scanSeedForAtPattern(seed,job.maxSteps,job.threshold,job.pType,battleATContext(N,deft,userDeft).firstUnused[0]);
-if(foundOffsets.length===0)continue;
+const pair=getATPair(seed,N);
+pair.deft=calcDeftness(pair.atN1);
+pair.frame=battleATContext(N,pair.deft,userDeft);
+pair.offsets=scanSeedForAtPattern(seed,job.maxSteps,job.threshold,job.pType,pair.frame.firstUnused[0]).foundOffsets;
+if(!pair.offsets.length)continue;
 hitCount++;
-const html=`${seedTagHtml(seed,13)}<br>
-${buildAtPatternBoxHtml(job.patternName,job.probText,buildAtOffsetsHtml(foundOffsets))}
-${buildAtInfoCardHtml(seed,N,atN,atN1,buildBattleAtDiffsHtml(foundOffsets,N,deft,userDeft))}
-`;
-batch.push({seed,rStr:null,html,pop:atN});
+const html=`${seedTagHtml(seed,13)}<br>\n${buildAtInfoCardHtml(seed,N,pair,job)}\n`;
+batch.push({seed,rStr:null,html,pop:pair.atN});
 }
 if(batch.length>0)io.batch(batch);
 return hitCount;
