@@ -17,7 +17,6 @@ floorGrid.moveTo(0,p);
 floorGrid.lineTo(16*TILE_SIZE,p);
 }
 let mapData=null;
-let urlSeedHex=null;
 let activeFloor=0;
 const floorViews=new Map();
 const floorElist=[];
@@ -232,7 +231,7 @@ const col=(l,c,ta,h)=>`<span style="display:inline-block;vertical-align:top;bord
 <strong style="display:block;${c}font-family:monospace;font-size:12px;margin-top:2px;${ta}">${h}</strong></span>`;
 let html=`<div class="info-bar">
 <span>Rank: <strong>${rStr}</strong></span>
-<span style="word-break:break-all">Seed: <strong>${seedHex}</strong></span>
+<span style="word-break:break-all">Seed: <strong id="map_seed_hex"></strong></span>
 ${nm(C01,mapData.mapName,mapData.mapNameJP)}
 ${nm(C02,mapData.mapTypeName,mapData.mapTypeNameJP)}
 <span>${C03}: <strong>${mapData.monsterRank}</strong></span>
@@ -244,6 +243,7 @@ ${col(C07,'','text-align:left;',rnHtml)}
 ${col('A*','','text-align:left;',wHtml)}
 </div>`;
 el.innerHTML=html;
+byId('map_seed_hex').textContent=seedHex;
 byId('map_box_counts').innerHTML=boxString;
 total.textContent=`📦 ${totalBoxes}`;
 html='<div class="floor-tabs">';
@@ -261,7 +261,7 @@ switchFloor(activeFloor);
 }
 function calculate(){
 const seedStr=uiVal('seed').trim();
-if(seedStr!==urlSeedHex&&!/^[0-9a-fA-F]{1,4}$/.test(seedStr)){
+if(!/^[0-9a-fA-F]{1,4}$/.test(seedStr)||parseInt(seedStr,16)>0x7FFF){
 mapData=null;
 renderResult(C17);
 return;
@@ -810,12 +810,11 @@ initFreeSearchUI();
 initATDetailUI();
 switchUILang(DISPLAY_LANG);
 const urlId=new URLSearchParams(window.location.search).get('id');
-if(urlId&&/^[0-9A-Fa-f]{6,}$/.test(urlId)){
+if(urlId&&/^[0-9A-Fa-f]{2}[0-7][0-9A-Fa-f]{3}$/.test(urlId)){
 const rank=parseInt(urlId.slice(0,2),16);
 if(MAP_RANK.includes(rank)){
 rankSelect.value='0x'+hex2(rank);
-urlSeedHex=urlId.slice(2).toUpperCase();
-seedInput.value=urlSeedHex;
+seedInput.value=urlId.slice(2).toUpperCase();
 }
 }
 calculate();

@@ -296,8 +296,7 @@ const isElistHit=targetCount>0&&elistCond===String(targetCount)
 info.floor=f+1;
 info.targetCount=targetCount;
 info.isElistHit=isElistHit;
-info.onlyHit=isCombinedSearch?isElistHit&&matchesOnlyMonFloor(searchEngine.details[3],info.floorMR,onlyMon)
-:onlyMon&&info.state.includes(onlyMonExpectedStr);
+info.onlyHit=isCombinedSearch?isElistHit&&matchesOnlyMonFloor(searchEngine.details[3],info.floorMR,onlyMon):onlyMon&&info.state.includes(onlyMonExpectedStr);
 return info;
 }
 function noteElistHit(result,info,envType){
