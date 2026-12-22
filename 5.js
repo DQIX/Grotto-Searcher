@@ -695,6 +695,7 @@ if(el.tagName==='OPTION'&&b3fThreeItems.includes(el.value))text+=' (3)';
 el.textContent=text;
 }
 });
+document.querySelectorAll('[data-i18n-title]').forEach(el=>{el.title=i18nDict[el.dataset.i18nTitle];});
 for(const[id,label]of Object.entries(OG)){const el=byId(id);if(el)el.label=label;}
 const sl=byId('at_lblSteps');if(sl)sl.textContent=H05;
 for(let i=1;i<=3;i++)updateFSItems(i,true);
@@ -829,7 +830,8 @@ const target=document.elementFromPoint(e.clientX,e.clientY);
 if(!isModalDragging&&target&&allModalIds.includes(target.id)){target.style.display='none';}
 isModalDragging=false;
 });
-function addHelpBtn(text,title,css,parent=document.querySelector('#unified_search_panel h4')){
+function addHelpBtn(text,title,css){
+const parent=document.querySelector('#unified_search_panel h4');
 if(!parent)return null;
 const b=document.createElement('button');
 b.textContent=text;
@@ -844,7 +846,8 @@ function startCPUBenchmark(){
 if(isSearching){requestSearchCancel();return;}
 const t0=performance.now();
 isSearching=true;searchCancel=false;
-const restore=setStopButton(byId('cpuBenchBtn'),'🛑'),{progressSpan}=initSearchResultArea();
+const restore=setStopButton(button),{progressSpan}=initSearchResultArea();
+button.textContent='🛑';
 let hits=0;
 runSearchJob({
 kind:'scan',
@@ -1080,7 +1083,7 @@ flushSeedRows();
 const text=item.innerText.trim();
 if(!text)continue;
 const[first,...lines]=text.split('\n',csv?1:undefined);
-const seed=first.match(/^[0-9A-F]{4}/i),rank=first.match(/\(Rank\s*([0-9A-F]{2})\)/i);
+const seed=first.match(/^[0-9A-F]{4,}/i),rank=first.match(/\(Rank\s*([0-9A-F]{2})\)/i);
 rows.push(formatRow(item,rank?rank[1].toUpperCase():'--',seed?seed[0].toUpperCase():'',!csv&&lines.map(s=>s.trim()).filter(Boolean)));
 }
 flushSeedRows();

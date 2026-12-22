@@ -10,7 +10,7 @@ const A03=T('Sorry! Quickload search is not available for chest monsters.','非�
 const A05=T('Sorry! Searching for this item is currently unavailable.','非常抱歉！這個物品的搜尋功能暫未開通。','このアイテムの検索機能は現在未実装です。');
 const A06=T('No output! Please perform a search first.','目前沒有搜尋結果可以匯出！請先執行一次搜索。','出力する結果がありません！先に検索を実行してください。');
 const A07=T('❌ Output error!\n\nReason:','❌ 匯出失敗！\n\n錯誤原因：','❌ 出力に失敗しました！\n\n原因：');
-const A08=T('No valid maps in this Seed range when filtering by location.','在勾選「排除無位置地圖」的情況下，您輸入的 Seed 範圍內沒有合法地圖！','場所候補フィルター有効時、この Seed 範囲に該当する地図はありません！');
+const A08=T('No valid maps in this Seed range when filtering by location.','在開啟「L」（排除無位置地圖）的情況下，您輸入的 Seed 範圍內沒有合法地圖！','場所候補フィルター有効時、この Seed 範囲に該当する地図はありません！');
 const A09=T('Invalid Location. Valid range: 01–96 (hex), digits 0–9 and A–F only.','無效的位置値。有效範圍：01–96（十六進制），僅限 0–9 及 A–F。','無効な場所コードです。有効な入力範囲：01–96（16進数）、0–9 および A–F のみ。');
 const A10=T('Invalid Seed. Valid range: 0000–7FFF (hex), digits 0–9 and A–F only.','無效的 Seed 値。有效範圍：0000–7FFF（十六進制），僅限 0–9 及 A–F。','無効な Seed です。有効な入力範囲：0000–7FFF（16進数）、0–9 および A–F のみ。');
 const A11=T('"Only Monster" cannot be paired with ONLY (1-enemy) / No-enemy / 15x15 / Multi-special together.','「指定 ONLY 怪物」不可與 ONLY(任何怪)／敵無／15x15／複數特殊層 一起選擇。','「オンリーモンスター」は オンリー／敵無／15x15／複数の特殊フロア と併用できません。')
@@ -174,6 +174,9 @@ const TKB4_6=T('Slowest Map (Detail)','最長地圖 (詳細版)','最長地図 (
 const TKB4_7=T('Max Floor Tiles','最大樓層格子數','マス目最大 (フロア)');
 const TKB4_8=T('Min Floor Tiles','最小樓層格子數','マス目最小 (フロア)');
 const TKB4_9=T('Max Floor Walk Dist','最大樓層行走距離','マス目最長 (1階分の走行距離)');
+const TKB4_12=T('Max Flag0 Tiles (Floor)','單層最大 Flag0 數','Flag0 最大マス数 (フロア)');
+const TKB4_13=T('Max ElistOfs (Floor)','單層最大 ElistOfs','ElistOfs 最大 (フロア)');
+const TKB4_14=T('Min ElistOfs (Floor)','單層最小 ElistOfs','ElistOfs 最小 (フロア)');
 const TKB4_10=T('Max Chamber Area (Floor)','單層最大イケない通路面積','イケない通路 最大面積 (フロア)');
 const TKB4_11=T('Max Ghost Stairs (Floor)','單層最多幽靈樓梯','ゴースト階段 最多 (フロア)');
 const EL_M=T('Multi-Special-Floor','複數特殊層','複数の特殊フロア');
@@ -212,7 +215,7 @@ G16,G18,G19,G20,G21,G22,G23,G24,G25,GBQ,
 H00,H01,H02,H03,H04,H07,H08,H09,
 K01,K02,K03,
 TKB1_1,TKB1_2,TKB1_3,TKB2_1,TKB2_2,TKB2_3,TKB3_0,TKB3_1,TKB3_2,
-TKB4_1,TKB4_2,TKB4_3,TKB4_4,TKB4_5,TKB4_6,TKB4_7,TKB4_8,TKB4_9,TKB4_10,TKB4_11,
+TKB4_1,TKB4_2,TKB4_3,TKB4_4,TKB4_5,TKB4_6,TKB4_7,TKB4_8,TKB4_9,TKB4_10,TKB4_11,TKB4_12,TKB4_13,TKB4_14,
 EL_M,EL_P,EL_4,EL_3,EL_2,EL_1,EL_0,
 L01,L02,L03,L04,L48,C17,C18,
 };
@@ -495,7 +498,7 @@ const d=this.di[floor];
 const num1=d[address],num2=d[address+2];
 const num4=d[address+1];
 const bottom=d[address+3];
-if(!num1||!num2||!num4||!bottom)return false;
+if(!num1||!num2||!num4||!bottom)return;
 const width=num2-num1+1;
 const height=bottom-num4+1;
 const num3=width<5?num2:num1+(width>>1)-1;
@@ -522,7 +525,6 @@ d[pos+2]=x;
 d[pos+3]=this.gRNGRange(num5+1,bottom);
 d[792+(d[pos+3]<<4)+x]=8;
 }
-return true;
 }
 generateFloorMap(floor,address){
 const d=this.di[floor];
@@ -679,7 +681,7 @@ routineG(floor,address){
 const d=this.di[floor];
 const address3=address;
 const split=d[address3+12];
-if(split!==1&&split!==2)return 1;
+if(split!==1&&split!==2)return;
 const parentAddr=this._readI32(floor,address3+4);
 const address1=this._readI32(floor,parentAddr+8);
 const siblingAddr=this._readI32(floor,address3+8);
@@ -687,7 +689,6 @@ const address2=this._readI32(floor,siblingAddr+8);
 const draw=(v1,v2)=>this.routineH(floor,address1,v1,address2,v2,address3,(this.gRNG()&7)===0?1:0);
 if(split===1){draw(16,12);draw(18,12);draw(16,14);draw(18,14);}
 else{draw(8,4);draw(10,4);draw(8,6);draw(10,6);}
-return 1;
 }
 routineH(floor,address1,value1,address2,value2,address3,value3){
 const d=this.di[floor];
@@ -696,7 +697,7 @@ const num1=d[address1+value1];
 const num2=d[address1+value1+1];
 const num3=d[address2+value2];
 const num4=d[address2+value2+1];
-if(num1===0||num2===0||num3===0||num4===0)return false;
+if(num1===0||num2===0||num3===0||num4===0)return;
 const isHoriz=d[index1+12]===1;
 const fixedCoord=d[index1+(isHoriz?1:0)];
 const start=isHoriz?num1:num2;
@@ -709,7 +710,7 @@ const high=Math.max(start,end);
 for(let i=792+num1+(num2<<4)+stride;i<base+start*step;i+=stride)d[i]=2;
 for(let i=792+num3+(num4<<4)-stride;i>base+end*step;i-=stride)d[i]=2;
 for(let i=low;i<=high;i++)d[base+i*step]=2;
-if(value3===0)return true;
+if(value3===0)return;
 const limit=base+16*step;
 const drawExt=(start,step)=>{
 for(let i=start+step;i>=base&&i<limit;i+=step){
@@ -721,7 +722,6 @@ break;
 };
 drawExt(base+high*step,step);
 drawExt(base+low*step,-step);
-return true;
 }
 routineJ(floor){
 const d=this.di[floor];
@@ -740,11 +740,11 @@ if(ri<0||STAIR_REJECT_SHAPE[ri]){num2++;continue;}
 }
 d[random4+(random5<<4)+792]=4;
 d[4]=random4;d[5]=random5;
-if(num2>=100){num1=0;num2=0;overflow=true;}
+if(num2>=100){overflow=true;}num2=0;
 random1=random4;random2=random5;let num13=random3;
 do{
 const random6=this.gRNGRange(0,d[23]-1);
-if(random6===random3&&num1<25&&(d[23]>1||this.gRNGRange!==GrottoDetail.prototype.gRNGRange)){
+if(random6===random3&&num1<25){
 num1++;
 }else{
 const idx2=random6*20+472;
@@ -764,12 +764,10 @@ routineK(floor,cls){
 const d=this.di[floor];
 const random1=this.gRNGRange(1,3);
 d[8]=random1;
-let num1=cls===1?CHEST_SKIP:0;
 let num2=0;
-if(num1&&this.gRNGRange===GrottoDetail.prototype.gRNGRange&&this.gRNG===GrottoDetail.prototype.gRNG){
+if(cls===1){
 const offset=d[23]===1?2:3;
-this.seed=advanceATRng(this.seed,num1*offset)|0;
-num1=0;
+this.seed=advanceATRng(this.seed,CHEST_SKIP*offset)|0;
 }
 do{
 const idx=this.gRNGRange(0,d[23]-1)*20+472;
@@ -777,14 +775,12 @@ const random2=this.gRNGRange(d[idx],d[idx+2]);
 const random3=this.gRNGRange(d[idx+1],d[idx+3]);
 const tile=random2+(random3<<4)+792;
 const num3=d[tile];
-if(num1){num1--;continue;}
 if(num3===6||num3===4||num3===5)continue;
 d[tile]=6;
 d[num2*2+13]=random2;
 d[num2*2+14]=random3;
 num2++;
 }while(num2<random1);
-return 1;
 }
 calculateDetail(skipMapGen=false){
 this.floorData.fill(0,0,this.details[1]*1336);
@@ -811,9 +807,9 @@ for(let i=1;i<this.details[1]+1;i++){
 let num9;
 switch(floorSizeBucket(i)){
 case 3:num9=16;break;
-case 2:num9=(this.MapSeed+i)%3+14;break;
-case 1:num9=(this.MapSeed+i)%4+12;break;
-default:num9=(this.MapSeed+i)%5+10;
+case 2:num9=((this.MapSeed+i)>>>0)%3+14;break;
+case 1:num9=((this.MapSeed+i)>>>0)%4+12;break;
+default:num9=((this.MapSeed+i)>>>0)%5+10;
 }
 this.di[i-1][2]=num9;
 this.di[i-1][3]=num9;
@@ -855,18 +851,16 @@ layout.overflow=overflow;
 layout.derived.fill(null);
 return layout;
 }
-createDungeonDetail(){
-const cache=this.floorCache;
+createFloor(floor){
+const index1=floor+1;
 const slots=this.floorSlot||(this.floorSlot=new Array(16).fill(null));
-for(let index1=1;index1<this.details[1]+1;index1++){
-const floor=index1-1;
 const d=this.di[floor];
 const key=((this.MapSeed+index1)>>>0)*8+d[2]-10;
 const pos=key%FLOOR_CACHE_MAX;
 const cls=floorChestClass(index1);
 let layout;
 let slot;
-if(cache[pos]===key){
+if(this.floorCache[pos]===key){
 layout=this.floorPool[pos];
 slot=layout.derived[cls];
 d.set(slot?layout.placed[cls]:layout.bytes);
@@ -875,34 +869,34 @@ if(cls?!slot:index1===this.details[1])this.seed=layout.seed;
 }else{
 this.floorNext=pos;
 layout=this.generateFloorLayout(floor,index1);
-cache[pos]=key;
+this.floorCache[pos]=key;
 }
 if(this.trackOverflow&&layout.overflow)this.isStairOverflow[floor]=true;
-if(slot){slots[floor]=slot;continue;}
+if(slot){slots[floor]=slot;return;}
 if(cls){
 this.routineK(floor,cls);
 layout.placed[cls].set(d);
 }
 slots[floor]=layout.derived[cls]={};
 }
-for(let i12=2;i12<this.details[1];i12++){
-const d=this.di[i12];
-const i13=d[8]<<1;
-this.seed=(this.MapSeed+i12+1)>>>0;
-if(this.gRNG===GrottoDetail.prototype.gRNG)this.seed=advanceATRng(this.seed,i13);
-else for(let i=0;i<i13;i++)this.gRNG();
-const num=floorMRAt(this.details[2],i12);
-const start=(num-1)*4+1;
-for(let i14=0;i14<d[8];i14++){
-d[i14+9]=this.getItemRank(TableF[start],TableF[start+1]);
-this.details2[d[i14+9]-1]++;
+rollChestRanks(floor){
+const d=this.di[floor];
+const skip=d[8]<<1;
+this.seed=(this.MapSeed+floor+1)>>>0;
+this.seed=advanceATRng(this.seed,skip);
+const start=(floorMRAt(this.details[2],floor)-1)*4+1;
+for(let i=0;i<d[8];i++){
+d[i+9]=this.getItemRank(TableF[start],TableF[start+1]);
+this.details2[d[i+9]-1]++;
 }
 }
+createDungeonDetail(){
+for(let f=0;f<this.details[1];f++)this.createFloor(f);
+for(let f=2;f<this.details[1];f++)this.rollChestRanks(f);
 }
 get floorCount(){return this.details[1];}
 get monsterRank(){return this.details[2];}
 getFloorWidth(f){return this.di[f][2];}
-getFloorHeight(f){return this.di[f][3];}
 getUpStair(f){return{x:this.di[f][4],y:this.di[f][5]};}
 getDownStair(f){return{x:this.di[f][6],y:this.di[f][7]};}
 getBoxCount(f){return this.di[f][8];}
@@ -1408,6 +1402,18 @@ if(skipIsoScan)cached.visited=_anom_visited.slice();
 else{cached.isolatedRegions=isolatedRegions.slice();delete cached.visited;}
 }
 return{hasChamber,hasInaccessibleChest,hasInaccessibleStair,isolatedRegions,totalChests:boxes};
+}
+function hasChestInChamber(engine,f){
+const di=engine.di[f];
+const width=di[2],height=di[3];
+const upIdx=(di[5]<<4)|di[4];
+for(let b=0;b<di[8];b++){
+_anom_visited.fill(0,0,height<<4);
+const size=runBFS(di[b*2+13],di[b*2+14],width,height,di,walkable);
+if(_anom_visited[upIdx])continue;
+for(let i=0;i<size;i++)if(isIsoWalkable(di[_anom_queue[i]+792]))return true;
+}
+return false;
 }
 const USP_STRIDE=18;
 const _uspDIST=new Float64Array(USP_STRIDE*USP_STRIDE);

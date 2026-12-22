@@ -107,7 +107,12 @@ button.go:active{transform:scale(0.95)}
 .fs-ctl{height:24px}
 .checkbox-field{gap:4px 10px}
 .cb-pair,.dwf,.chest-count-row>label{display:inline-flex;align-items:center}
-.checkbox-field label{color:#ffd700;font-size:12px;cursor:pointer;}
+.checkbox-field label{position:relative;width:26px;height:26px;border:1px solid #4a4a8a;border-radius:50%;background:#224;color:#888;font-size:10px;font-weight:bold;cursor:pointer}
+.checkbox-field input{position:absolute;top:0;left:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.checkbox-field b{display:flex;justify-content:center;align-items:center;height:100%;border-radius:50%}
+.checkbox-field input:checked+b{background:#0ff;color:#000}
+#searchOnlyWithD:checked+b{background:#fa0}
+.checkbox-field input:focus-visible+b{outline:2px solid #fff}
 .search-grid{margin-top:16px;max-height:400px;overflow-y:auto;padding-right:5px;}
 .chest-count-row>label{margin:0 2px 3px 0;gap:2px;font-size:11px}
 .mon-pill{display:inline-block;white-space:nowrap;font-size:11px;padding:1px 5px;border-radius:3px;margin:1px 2px}

@@ -499,9 +499,10 @@
 <!--@FastestOptions_Table-->
 </table>
 <div class="h1box3">
-<strong class=cf88>上述 5 個「單層極値」搜尋的掃描範圍</strong><br>　放置寶箱以前，每層佈局只由 <code class=cf8f>MapSeed + 層號</code> 與該層尺寸決定，而尺寸公式按 B1~B4 / B5~B8 / B9~B12 / B13~B16 分成四段。因此在同一段內，<code class=cf8f>Seed S 的 B(n+k)F</code> 與 <code class=cf8f>Seed S+k 的 B(n)F</code> 具有相同的基礎佈局。<br>
-所有模式先掃每段的第一層 (<strong>B1F / B5F / B9F / B13F</strong>)；會讀取最終可走格、因寶箱覆牆而可能改變結果的「最大／最小樓層格子數、最大樓層行走距離、最大イケない通路面積」，另外補掃 <strong>B3F / B4F</strong>。幽靈樓梯在放箱前已定案，且寶箱會避開樓梯 tile，因此「最多幽靈樓梯」不補掃 B3F／B4F。<br>
-最後把<strong>本次實際搜尋上限 Seed</strong> 的其餘 12 層全部補掃，以涵蓋平移後超出搜尋範圍、沒有對應代表 Seed 的邊界佈局：一般全域搜尋補 <strong>FFFF</strong>；任何 Location／BQ／「排除無位置地圖」選項把範圍封到 7FFF 時補 <strong>7FFF</strong>；手動設定其他 Seed Max 時則補該上限 Seed。
+<strong class=cf88>上述「單層極値」搜尋沒填條件時的掃描範圍（單層最大／最小 ElistOfs 除外）</strong><br>　放置寶箱以前，每層佈局只由 <code class=cf8f>MapSeed + 層號</code> 與該層尺寸決定，而尺寸公式按 B1~B4 / B5~B8 / B9~B12 / B13~B16 分成四段。因此在同一段內，<code class=cf8f>Seed S 的 B(n+k)F</code> 與 <code class=cf8f>Seed S+k 的 B(n)F</code> 具有相同的基礎佈局。<br>
+所有模式先掃每段的第一層 (<strong>B1F / B5F / B9F / B13F</strong>)；會讀取最終可走格、因寶箱覆牆而可能改變結果的「最大／最小樓層格子數、最大樓層行走距離、最大 Flag0 數、最大イケない通路面積」，另外補掃 <strong>B3F / B4F</strong>。幽靈樓梯在放箱前已定案，且寶箱會避開樓梯 tile，因此「最多幽靈樓梯」不補掃 B3F／B4F。<br>
+「單層最大／最小 ElistOfs」不用這種取代表樓層的做法：ElistOfs 除了佈局，還包含由 <code class=cf8f>地形 × FloorMR</code> 決定的 28F + G，即使佈局相同，Rank 或 Seed 不同，數値也可能不同，所以每個 Seed、每個要搜尋的 Rank，地圖實際有的每一層都會比較。有填條件時，8 項都這樣逐層比較。<br>
+最後把<strong>本次實際搜尋上限 Seed</strong> 的其餘 12 層全部補掃，以涵蓋平移後超出搜尋範圍、沒有對應代表 Seed 的邊界佈局：一般全域搜尋補 <strong>FFFF</strong>；手動設定其他 Seed Max 時則補該上限 Seed。
 </div>
 <h4 class=h1h4>本工具的侷限</h4>
 <p class=k21>　實務上，除了 入口 到 BOSS 之間的距離要短之外，還要考慮 某層樓最快的走法 要不要避敵，如果有較多樓層要避敵，那麼這地圖再快也沒用。但由於機能所限，本搜尋功能 無法預測 要不要避敵。
@@ -800,10 +801,11 @@
 <!--@FastestOptions_Table-->
 </table>
 <div class="h1box3">
-<strong class=cf88>Scan coverage of the 5 "single-floor extreme" searches</strong><br>
+<strong class=cf88>Scan coverage of the "single-floor extreme" searches without conditions (except Max/Min ElistOfs)</strong><br>
 Before chest placement, a floor's base terrain is determined solely by <code class=cf8f>MapSeed + floor number</code> and that floor's size; the size formula is split into four bands: B1~B4 / B5~B8 / B9~B12 / B13~B16. Within one band, <code class=cf8f>Seed S's B(n+k)F</code> and <code class=cf8f>Seed S+k's B(n)F</code> therefore share the same base terrain.<br>
-All five searches scan the first floor of each band (<strong>B1F / B5F / B9F / B13F</strong>). Max/min floor tiles, max walk distance and max Chamber area read the final walkable tiles and can therefore be changed by a chest overwriting a wall, so they also scan <strong>B3F / B4F</strong>. Ghost stairs are already finalised before chests are placed, and chest placement skips stair tiles, so max ghost stairs does not scan B3F / B4F.<br>
-Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</strong> are scanned to cover layouts whose shifted representative Seed lies beyond the search range: <strong>FFFF</strong> for a normal full search, <strong>7FFF</strong> when Location/BQ/"Exclude maps without Location" caps the range, or the chosen Seed Max for any other custom range.
+These searches scan the first floor of each band (<strong>B1F / B5F / B9F / B13F</strong>). Max/min floor tiles, max walk distance, max Flag0 tiles and max Chamber area read the final walkable tiles and can therefore be changed by a chest overwriting a wall, so they also scan <strong>B3F / B4F</strong>. Ghost stairs are already finalised before chests are placed, and chest placement skips stair tiles, so max ghost stairs does not scan B3F / B4F.<br>
+Max/Min ElistOfs does not use representative floors. Besides the layout, ElistOfs contains 28F + G, which depends on <code class=cf8f>Type × FloorMR</code>, so the same layout can have a different value on another Rank or Seed. Every floor that actually exists is compared for every Seed and every searched Rank. With conditions, all 8 options compare floor by floor in this way.<br>
+Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</strong> are scanned to cover layouts whose shifted representative Seed lies beyond the search range: <strong>FFFF</strong> for a normal full search, or the chosen Seed Max for a custom range.
 </div>
 <h4 class=h1h4>Limitations of this tool</h4>
 <p class=k21>　In practice, besides a short entrance-to-boss distance, you also have to consider whether the fastest route on a floor forces you to dodge enemies — if too many floors require dodging, even the "fastest" map is useless. Due to engine limitations, this search cannot predict whether dodging will be needed.
@@ -1103,10 +1105,11 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <!--@FastestOptions_Table-->
 </table>
 <div class="h1box3">
-<strong class=cf88>上記 5 つの「1 フロアの極端な値」の検索の走査範囲</strong><br>
+<strong class=cf88>上記の「1 フロアの極端な値」の検索の、条件なしの場合の走査範囲（ElistOfs 最大／最小を除く）</strong><br>
 宝箱配置前のフロア構造は <code class=cf8f>MapSeed ＋ フロア番号</code> と そのフロアのサイズ だけで決まり、サイズの式は B1~B4／B5~B8／B9~B12／B13~B16 の 4 段に分かれている。したがって同じ段の中では、<code class=cf8f>Seed S の B(n+k)F</code> と <code class=cf8f>Seed S+k の B(n)F</code> は同じ構造を持つ。<br>
-5 項目とも各段の先頭フロア (<strong>B1F / B5F / B9F / B13F</strong>) を走査する。宝箱が壁を上書きし得る場合は <strong>B3F / B4F</strong> も追加して走査する。ゴースト階段は宝箱配置の前に確定しており、宝箱は階段のマスを避けるため、「ゴースト階段最多」を検索する場合は B3F／B4F を追加走査しない。<br>
-最後に、平行移動後の代表 Seed が検索範囲外へ出る境界地形を補うため、<strong>実際の検索上限 Seed</strong> の残り 12 フロアを全て走査する。通常の全域検索では <strong>FFFF</strong>、場所／BQ／「場所なし地図を除外」で上限が制限された場合は <strong>7FFF</strong>、それ以外の Seed Max を手動指定した場合はその上限 Seed を使用する。
+これらの検索は各段の先頭フロア (<strong>B1F / B5F / B9F / B13F</strong>) を走査する。宝箱が壁を上書きし得る場合は <strong>B3F / B4F</strong> も追加して走査する。ゴースト階段は宝箱配置の前に確定しており、宝箱は階段のマスを避けるため、「ゴースト階段最多」を検索する場合は B3F／B4F を追加走査しない。<br>
+「ElistOfs 最大／最小」では代表フロアによる省略をしない。ElistOfs には構造のほかに <code class=cf8f>地形 × FloorMR</code> で決まる 28F + G が含まれ、構造が同じでも Rank や Seed が違えば値が変わり得るため、検索対象の Seed と Rank ごとに、地図に実在する全てのフロアを比べる。条件ありの場合は、8 項目すべてがこの方法で比べる。<br>
+最後に、平行移動後の代表 Seed が検索範囲外へ出る境界地形を補うため、<strong>実際の検索上限 Seed</strong> の残り 12 フロアを全て走査する。通常の全域検索では <strong>FFFF</strong>、Seed Max を手動指定した場合はその上限 Seed を使用する。
 </div>
 <details class="h1det">
 <summary>📖 本ツールの限界</summary>
@@ -2203,8 +2206,8 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div class="search-panel-header" style="border-bottom: 1px dashed #4a4a8a;padding-bottom: 12px;margin-bottom: 16px;">
 <h3 style="color:#ffd700;margin: 0;font-size:16px;" data-i18n="G01"></h3>
 <div class="checkbox-field" style="background: #1a1a3a;padding: 6px 12px;border-radius: 4px;border: 1px solid #335;">
-<span class="cb-pair"><input type="checkbox" id="searchAllRanks" checked><label for="searchAllRanks" data-i18n="F01"></label></span>
-<span class="cb-pair"><input type="checkbox" id="searchOnlyWithD"><label for="searchOnlyWithD" data-i18n="F03"></label></span>
+<label data-i18n-title="F01"><input type="checkbox" id="searchAllRanks" checked><b>ALL</b></label>
+<label data-i18n-title="F03"><input type="checkbox" id="searchOnlyWithD"><b>D</b></label>
 <button id="btnExport" class="go" style="background:linear-gradient(135deg, #282, #050);padding: 4px 10px;color:#fff;font-size:12px;" onclick="exportSearchResults()" data-i18n="H08"></button>
 </div>
 </div>
@@ -3108,9 +3111,9 @@ bl|${T('Egg On','おうえん')}|cwc|<b>0</b>|cgc|-|cgc|-|cc|${T('Use when extra
   '※例如輸入「樓層深度 12」，則搜尋 入口～B13F 上樓梯 距離之和 最短的前 50 名',
   '※例えば「深さ12」を入力すると、B13F 上り階段まで マス目最短の上位 50 件を検索する'
 )}<br><span class=c888>${T(
-  '(for convenience: with "Search all Ranks" ticked, only Rank DD is searched when the floor number is ≤14 and none of Name / Lv / SMR / Boss / Location &amp; BQ / Chests is specified, and all Ranks are searched when it is 15~16; with "Search all Ranks" unticked, the currently selected Rank is searched)',
-  '(為方便，勾選「搜尋全部 Rank」、樓層數 ≤14、且未指定 地圖名稱／Lv／怪物等級／BOSS／位置與 BQ／寶箱 其中任何一項時，只搜 Rank DD；樓層數 15～16 時搜全部 Rank，取消勾選「搜尋全部 Rank」時搜尋當前 Rank)',
-  '(便宜上、「全 Rank を検索」にチェックが入っている場合、フロア番号 ≤14 かつ 地図名／Lv／敵ランク／BOSS／場所 &amp; Base値／宝箱 のいずれも指定していない場合は Rank DD のみ、15～16 なら全 Rank を検索する。チェックを外す場合は現在の Rank を検索する)'
+  '(for convenience: with "ALL" (search all Ranks) on, only Rank DD is searched when the floor number is ≤14 and none of Name / Lv / SMR / Boss / Location &amp; BQ / Chests is specified, and all Ranks are searched when it is 15~16; with "ALL" off, the currently selected Rank is searched)',
+  '(為方便，「ALL」（搜尋全部 Rank）開啟、樓層數 ≤14、且未指定 地圖名稱／Lv／怪物等級／BOSS／位置與 BQ／寶箱 其中任何一項時，只搜 Rank DD；樓層數 15～16 時搜全部 Rank，關閉「ALL」時搜尋當前 Rank)',
+  '(便宜上、「ALL」（全 Rank を検索）がオンの場合、フロア番号 ≤14 かつ 地図名／Lv／敵ランク／BOSS／場所 &amp; Base値／宝箱 のいずれも指定していない場合は Rank DD のみ、15～16 なら全 Rank を検索する。「ALL」がオフの場合は現在の Rank を検索する)'
 )}</span></td>
 </tr>
 <tr>
@@ -3131,9 +3134,25 @@ bl|${T('Egg On','おうえん')}|cwc|<b>0</b>|cgc|-|cgc|-|cc|${T('Use when extra
 <tr>
 <td class="bug">${T('Max Floor Tiles<br>Min Floor Tiles<br>Max Floor Walk Dist','最大樓層格子數<br>最小樓層格子數<br>最大樓層行走距離','マス目最大 (フロア)<br>マス目最小 (フロア)<br>マス目最長 <br>(1階分の走行距離)')}</td>
 <td class="bugd">${T(
-  'The following 5 options <strong>need no conditions at all</strong>. They always search <strong>Rank DD</strong> with 16 floors forced, and look for the extreme value of a <strong>single floor</strong> rather than a whole map.<br>This group finds the floor with the most / fewest white tiles, or the longest up-to-down staircase distance. Results are grouped by <strong>floor area class</strong> (16x16, 15x15 … 10x10), top 10 per group (ties included).',
-  '以下 5 項<strong>不需要任何條件</strong>，固定只搜 <strong>Rank DD</strong> 並強制 16 層，找的是「<strong>某一層樓</strong>」的極値而不是整張地圖。<br>本組找出 單層 白方格最多 / 最少 / 上下樓梯距離最長 的樓層，結果按<strong>樓層面積分類</strong>（16x16、15x15 … 10x10）分組，每組取前 10 (同分全納)。',
-  'ここからの 5 項目は常に <strong>Rank DD</strong>・16 フロア強制で検索し、地図全体でなく「<strong>1 フロア</strong>」の極端な値を探す。<br>本グループは 1 フロアの白マスが最多／最少、あるいは上り～下り階段の距離が最長のフロアを探す。結果は<strong>フロアサイズ</strong> (16x16、15x15 … 10x10) ごとにグループを分け、各グループの上位 10 件 (同点は全て含む) を表示する。'
+  'The following 8 options work with or without conditions and look for the extreme value of a <strong>single floor</strong> rather than a whole map.<br><strong>Without conditions</strong>, all but the two ElistOfs options search only <strong>Rank DD</strong> with 16 floors forced.<br><strong>With conditions</strong> ("L", "D", or "ALL" switched off to search the current Rank also count), only floors that exist on matching maps are compared. Sp.Floor, ONLY Monster and "D" must hold on the listed floor itself; every other condition, chests included, is checked on the whole map. For Multi-Special-Floor, the map must have 2 or more special floors and only those floors are compared.<br>This group finds the floor with the most / fewest white tiles, or the longest up-to-down staircase distance. Results are grouped by <strong>floor area class</strong> (16x16, 15x15 … 10x10), top 10 per group (ties included).',
+  '以下 8 項可直接搜尋，也可填條件篩選，找的是「<strong>某一層樓</strong>」的極値而不是整張地圖。<br><strong>沒填條件</strong>時，除了 ElistOfs 兩項，都固定只搜 <strong>Rank DD</strong> 並強制 16 層。<br><strong>有填條件</strong>時（「L」、「D」和關閉「ALL」只搜當前 Rank 也算），只比較符合的地圖實際有的樓層。特殊樓層、指定 ONLY 怪物、「D」必須在列出的那一層成立，其他條件 (包含寶箱數) 看整張地圖。複數特殊層 則是地圖要有 2 個或以上的特殊樓層，並且只比較那些樓層。<br>本組找出 單層 白方格最多 / 最少 / 上下樓梯距離最長 的樓層，結果按<strong>樓層面積分類</strong>（16x16、15x15 … 10x10）分組，每組取前 10 (同分全納)。',
+  'ここからの 8 項目は条件なしでも、条件で絞り込んでも検索でき、地図全体でなく「<strong>1 フロア</strong>」の極端な値を探す。<br><strong>条件なし</strong>の場合、ElistOfs の 2 項目以外は <strong>Rank DD</strong>・16 フロア強制で検索する。<br><strong>条件あり</strong>の場合（「L」「D」や、「ALL」をオフにして現在の Rank だけを検索する場合も含む）は、条件に合う地図に実在するフロアだけを比べる。特殊フロア・オンリーモンスター・「D」は表示されるフロア自体が満たす必要があり、その他の条件（宝箱の数を含む）は地図全体で判定する。複数の特殊フロア を指定した場合は、特殊フロアが 2 つ以上ある地図の、その特殊フロアだけを比べる。<br>本グループは 1 フロアの白マスが最多／最少、あるいは上り～下り階段の距離が最長のフロアを探す。結果は<strong>フロアサイズ</strong> (16x16、15x15 … 10x10) ごとにグループを分け、各グループの上位 10 件 (同点は全て含む) を表示する。'
+)}</td>
+</tr>
+<tr>
+<td class="bug">${T('Max Flag0 Tiles<br>(Floor)','單層最大 Flag0 數','Flag0 最大マス数<br>(フロア)')}</td>
+<td class="bugd">${T(
+  'Finds the floor with the most Flag0 tiles. Floors without Flag0 tiles are not listed.<br>Results are grouped by <strong>floor area class</strong>, top 10 per group (ties included).',
+  '找出 單層 Flag0 方格最多的樓層，沒有 Flag0 方格的樓層不列出。<br>結果按<strong>樓層面積分類</strong>分組，每組取前 10 (同分全納)。',
+  '1 フロア内の Flag0 マスが最も多いフロアを探す。Flag0 マスのないフロアは表示しない。<br>結果は<strong>フロアサイズ</strong>ごとにグループを分け、各グループの上位 10 件 (同点は全て含む) を表示する。'
+)}</td>
+</tr>
+<tr>
+<td class="bug">${T('Max ElistOfs<br>Min ElistOfs<br>(Floor)','單層最大 ElistOfs<br>單層最小 ElistOfs','ElistOfs 最大<br>ElistOfs 最小<br>(フロア)')}</td>
+<td class="bugd">${T(
+  'Finds the floor with the largest / smallest ElistOfs, shown in hexadecimal as in the map details.<br>ElistOfs changes with the Rank, so every floor that exists on each map is compared: all Ranks when "ALL" (Search all Ranks) is on, or the current Rank when it is off. Floors with the same layout are listed once, with the largest (smallest) value; if values are equal, the shallowest floor and the lowest Rank are listed.<br>Results are grouped by <strong>floor area class</strong>, top 10 per group (ties included).',
+  '找出 單層 ElistOfs 最大 / 最小 的樓層，以十六進位顯示，和地圖資訊的 ElistOfs 相同。<br>ElistOfs 會隨 Rank 而變，所以會比較每張地圖實際有的每一層：「ALL」（掃描所有 Rank）開啟時比較全部 Rank，關閉時只搜當前 Rank。佈局相同的樓層只列一個，取數値最大 (最小) 的；數値也相同時，列樓層最淺、Rank 最低的。<br>結果按<strong>樓層面積分類</strong>分組，每組取前 10 (同分全納)。',
+  '1 フロアの ElistOfs が最も大きい／小さいフロアを探す。値は地図情報の ElistOfs と同じ 16 進数で表示する。<br>ElistOfs は Rank によって変わるため、各地図に実在する全てのフロアを比べる。「ALL」（全てのRankを検索）がオンなら全 Rank、オフなら現在の Rank だけを検索する。構造が同じフロアは、値が最も大きい（小さい）ものを 1 つだけ表示し、値も同じ場合は最も浅いフロア、最も低い Rank を表示する。<br>結果は<strong>フロアサイズ</strong>ごとにグループを分け、各グループの上位 10 件 (同点は全て含む) を表示する。'
 )}</td>
 </tr>
 <tr>
@@ -3226,9 +3245,9 @@ bl|${T('Egg On','おうえん')}|cwc|<b>0</b>|cgc|-|cgc|-|cc|${T('Use when extra
   ' 的地圖 Seed。可選填 ④靈巧值上限、⑤魯拉、⑥最大步數、⑦掉寶率、⑧掉寶 Pattern 作為附加篩選條件。',
   '地図の Seed を検索する。④きようさの上限、⑤ルーラ、⑥最大ステップ数、⑦ドロップ率、⑧ドロップパターンでさらに絞り込める。'
 )}<br><strong>${T('Note','注')}</strong>${T(
-  '　To avoid listing the same Seed at many different Ranks, M ignores “Search all Ranks” unless you specify a BQ.',
-  '：為減少相同 Seed 不同 Rank 的搜尋結果霸佔版面，本搜尋功能被設定為 不讓「掃描所有 Rank」方框生效，指定 BQ 時除外。',
-  '　同じ Seed で Rank だけが違う結果が並ぶのを防ぐため、Base 値（BQ）を指定した場合を除き、「全てのRankを検索」のチェックは無効になる。'
+  '　To avoid listing the same Seed at many different Ranks, M ignores “ALL” unless you specify a BQ.',
+  '：為減少相同 Seed 不同 Rank 的搜尋結果霸佔版面，本搜尋功能被設定為 不讓「ALL」（掃描所有 Rank）生效，指定 BQ 時除外。',
+  '　同じ Seed で Rank だけが違う結果が並ぶのを防ぐため、Base 値（BQ）を指定した場合を除き、「ALL」（全てのRankを検索）は無効になる。'
 )}</td>
 </tr>
 <tr>
