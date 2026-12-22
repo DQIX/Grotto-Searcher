@@ -70,7 +70,7 @@
 <option value="4.6">4.6</option>
 <option value="4.7">4.7</option>
 </select>
-<div class="mrt-timer-display" id="mrt_timerDisp"><span id="mrt_timerText">000.00</span></div>
+<div class="mrt-timer-display"><span id="mrt_timerText">000.00</span></div>
 <button class="mrt-ctrl start" id="mrt_btnStart" onclick="mrtToggleTimer()">▶</button>
 <button class="mrt-ctrl reset" onclick="mrtResetTimer()">⟲</button>
 </div>
@@ -3289,12 +3289,12 @@ const stats=SOLVER_INPUT_FIELDS.map(({dom,preset})=>
 `<input type="number" id="si_${dom}${i}" value="${VOC_STATS[job].s[preset]}" class="sv-stat">`
 ).join('\n          ');
 panel.insertAdjacentHTML('beforeend',`<div class="sv-row"><select id="si_job${i}" onchange="applyJobStats(${i})" class="sv-job"><option value="">--</option>${options}</select>
-          <input type="number" id="si_atk${i}" value="" class="sv-stat" min="0" max="999" step="1" placeholder="Auto">
+          <input type="number" id="si_atk${i}" class="sv-stat">
           ${stats}
         </div>`);
 books.insertAdjacentHTML('beforeend',`<select id="si_t${i}" onchange="debUpdATDetail()"></select>\n`);
 });
-const selects=[['si_env',2],['at_env',5],['at_mr',9,12]];
+const selects=[['si_env',2],['si_mr',2,12],['at_env',5],['at_mr',9,12]];
 for(const[lang,env,main,support,pattern,level]of[
 ['TW','地形','主怪','跟班','Pattern','角色Lv'],
 ['EN','Type','Main','Support ','Pattern','Character Lv'],

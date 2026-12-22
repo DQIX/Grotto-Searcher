@@ -299,10 +299,6 @@ calculate();
 if(mapData&&Number.isInteger(jumpFloor)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
 const siSeed=byId('si_seed');
 if(siSeed)siSeed.value=seedHex;
-const mR=byId('mrt_inRank');
-const mS=byId('mrt_inSeed');
-if(mR&&rStr)mR.value=rStr;
-if(mS)mS.value=seedHex;
 const resultEl=byId('result');
 try{resultEl.scrollIntoView('scrollBehavior'in document.documentElement.style?{behavior:'smooth'}:true);}
 catch(err){resultEl.scrollIntoView(true);}
@@ -443,7 +439,7 @@ const MRT_PRESETS={
 };
 let mrtEngine=null,mrtChests=[],mrtVisChests=[],mrtFilter='ALL',mrtHiddenChests=new Set(),mrtRankWidths={};
 let mrtLang=DISPLAY_LANG==='EN'?'en':'jp',mrtRunning=false,mrtRAF=null,mrtOrigin=0,mrtRealSec=0,mrtElapsedMs=0;
-let mrtInputTimer=null,mrtTimerText,mrtTimerDisp,mrtBtnStart;
+let mrtInputTimer=null,mrtTimerText,mrtBtnStart;
 function mrtMeasureRankWidths(){
 const canvas=document.createElement('canvas');
 const ctx=canvas.getContext('2d');
@@ -507,6 +503,7 @@ const savedScroll=keepScroll?area.scrollLeft:0;
 area.scrollLeft=0;area.scrollTop=0;
 const custom=MRT_PRESETS[mrtFilter];
 mrtVisChests=[];
+if(!mrtEngine){area.innerHTML='<p style="color:#f44;padding:20px">Invalid Seed</p>';return;}
 let gridCols='42px',hdr='<div class="mrt-vhdr-time">sec</div>';
 for(const cd of mrtChests){
 if(mrtHiddenChests.has(cd.key))continue;
@@ -526,32 +523,31 @@ if(savedScroll)area.scrollLeft=savedScroll;
 mrtRenderRows();
 }
 function mrtUpdateStopwatch(ms){
-const isPrep=ms<0;
-const absMs=Math.abs(ms);
-const s=Math.floor(absMs/1000);
-const cs=Math.floor((absMs%1000)/10);
-mrtTimerText.textContent=(isPrep?'-':'')+String(s).padStart(isPrep?2:3,'0')+'.'+String(cs).padStart(2,'0');
-mrtTimerDisp.style.color=isPrep?'#f88':'#0f0';
+const s=Math.floor(ms/1000);
+const cs=Math.floor(ms%1000/10);
+mrtTimerText.textContent=String(s).padStart(3,'0')+'.'+String(cs).padStart(2,'0');
+return s;
 }
 function mrtTimerLoop(){
-if(!mrtRunning)return;
-mrtElapsedMs=Date.now()-mrtOrigin;
-const ns=Math.floor(mrtElapsedMs/1000);
-mrtUpdateStopwatch(mrtElapsedMs);
+mrtElapsedMs=performance.now()-mrtOrigin;
+const ns=mrtUpdateStopwatch(mrtElapsedMs);
 if(ns!==mrtRealSec){mrtRealSec=ns;mrtRenderRows();}
-mrtRAF=requestAnimationFrame(mrtTimerLoop);
+if(mrtRunning)mrtRAF=requestAnimationFrame(mrtTimerLoop);
 }
-function mrtPauseTimer(){
+function mrtPauseTimer(reset=false){
 if(mrtRAF!==null)cancelAnimationFrame(mrtRAF);
 mrtRAF=null;
+if(mrtRunning){
 mrtRunning=false;
+if(!reset)mrtTimerLoop();
+}
 mrtBtnStart.textContent='\u25B6';mrtBtnStart.classList.remove('running');
 }
 function mrtToggleTimer(){
 if(mrtRunning){
 mrtPauseTimer();
 }else{
-mrtOrigin=Date.now()-mrtElapsedMs;
+mrtOrigin=performance.now()-mrtElapsedMs;
 mrtRunning=true;
 mrtBtnStart.textContent='\u23F8';
 mrtBtnStart.classList.add('running');
@@ -559,10 +555,10 @@ mrtTimerLoop();
 }
 }
 function mrtResetTimer(render=true){
-mrtPauseTimer();
+mrtPauseTimer(true);
 const s=parseFloat(uiVal('mrt_timerStart'))||0;
-mrtRealSec=s;mrtElapsedMs=s*1000;
-mrtUpdateStopwatch(mrtElapsedMs);
+mrtElapsedMs=s*1000;
+mrtRealSec=mrtUpdateStopwatch(mrtElapsedMs);
 if(render)mrtRenderRows();
 }
 function mrtSetFilter(f){
@@ -582,15 +578,18 @@ mrtInputChange(key);
 function mrtInputChange(preset){
 mrtCancelInput();
 if(!preset)byId('mrt_presets').value='';
-const seed=validateHex('mrt_inSeed');
-if(seed===undefined||Number.isNaN(seed))return false;
+const seed=uiVal('mrt_inSeed').trim();
 mrtResetTimer(false);
-if(seed>0x7FFF){byId('mrt_mainArea').innerHTML='<p style="color:#f44;padding:20px">Invalid Seed</p>';return;}
+mrtChests=[];
+if(!/^[0-9A-Fa-f]{1,4}$/.test(seed)||parseInt(seed,16)>0x7FFF){
+mrtEngine=null;
+mrtSetFilter('ALL');
+return;
+}
 mrtEngine=new GrottoDetail();
-mrtEngine.MapSeed=seed;
+mrtEngine.MapSeed=parseInt(seed,16);
 mrtEngine.MapRank=parseInt(uiVal('mrt_inRank'),16);
 mrtEngine.calculateDetail();
-mrtChests=[];
 for(let f=0;f<mrtEngine.floorCount;f++){
 const d=mrtEngine.di[f];
 for(let b=0;b<d[8];b++){
@@ -634,16 +633,14 @@ mrtPopulateCustomHL();
 const modal=byId('marathonModal');
 modal.classList.add('open');
 byId('mrt_inRank').value=uiVal('rank').replace('0x','');
-const seed=uiVal('seed');
-if(seed)byId('mrt_inSeed').value=seed;
-if(mrtInputChange()===false)mrtRenderRows();
+byId('mrt_inSeed').value=uiVal('seed');
+mrtInputChange();
 mrtResizeMain();
 }
 function mrtClose(){mrtCancelInput();mrtResetTimer(false);byId('marathonModal').classList.remove('open');}
 window.addEventListener('resize',()=>{const modal=byId('marathonModal');if(modal&&modal.classList.contains('open'))mrtResizeMain();});
 onUiReady(()=>{
 mrtTimerText=byId('mrt_timerText');
-mrtTimerDisp=byId('mrt_timerDisp');
 mrtBtnStart=byId('mrt_btnStart');
 byId('mrt_mainArea').addEventListener('click',e=>{
 const cell=e.target.closest('[data-ck]');
@@ -662,7 +659,7 @@ const r=parseInt(rankSelect.value,10);
 let itemOpts=`<option value="ANY">---</option>`;
 const seen=new Set();
 const inRank=v=>r===0||getChestRanksForItems(expandItemGroup(v)).includes(r);
-[["Sainted soma"],["Ethereal stone"],["Millionaire",T('Millionaire','大富豪')],["Attribeauty"],
+[["Sainted soma"],["Ethereal stone"],["Millionaire"],["Attribeauty"],
 ["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon",T('S Weapon','S武器')]].forEach(([v,label])=>{
 if(!inRank(v))return;
 itemOpts+=`<option value="${v}">${label||getDispItem(v)}</option>`;

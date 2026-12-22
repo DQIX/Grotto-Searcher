@@ -190,7 +190,6 @@ const EL_NP=T(" (No Pandora's Box)"," (Pandora's Box 消失)"," (パンドラボ
 const EL_NM=T(" (No Mimic)"," (Mimic 消失)"," (ミミック消失)");
 const EL_NC=T(" (No Cannibox)"," (Cannibox 消失)"," (ひとくいばこ消失)");
 const EL_ONLY=T(' only','オンリー');
-const EL_NORMAL=T('Normal','一般','通常');
 const AT_O=[
 ['R2',T('2 Rare','連續 2 個稀有','レア×2'),[[1,2]]],
 ['R2_3',T('2 Rare (N/N+3)','連續 2 個稀有 (N/N+3)','レア×2 (チカラめし)'),[[1,4]]],
@@ -299,7 +298,12 @@ const TableR=[
 ["Bad axe","グレートアックス"],["Groundbreaker","大地くだき"],["Meteorang","メテオエッジ"],["Angel's bow","天使の弓"],
 ["Mimic","ミミック"],["Cannibox","ひとくいばこ"]
 ];
-function debounce(fn,ms){let timer;return function(...args){clearTimeout(timer);timer=setTimeout(()=>fn.apply(this,args),ms);};}
+function debounce(fn,ms){
+return function schedule(...args){
+clearTimeout(schedule.timer);
+schedule.timer=setTimeout(()=>fn.apply(this,args),ms);
+};
+}
 function lcg(seed){return(Math.imul(seed,1103515245)+12345)>>>0;}
 function atFromRng(rng){return(rng>>>16)&0x7FFF;}
 function row4(t,rows,v,dft){for(let i=0;i<rows;i++){const b=i*4;if(v>=t[b]&&v<=t[b+1])return[t[b+2],t[b+3]];}return dft;}
@@ -419,34 +423,22 @@ setValue(floor,address,v1,v2,v3,v4){
 const d=this.di[floor];
 d[address]=v1;d[address+1]=v2;d[address+2]=v3;d[address+3]=v4;
 }
-routineA(floor,address,value1,value2){
+routineA(floor,address,value1,value2,v){
 const d=this.di[floor];
-const num1=d[address+3]+1-d[address+1];
-if(num1<7||d[address+4]!==0)return false;
-const random=this.gRNGRange(0,num1-7);
-const num2=d[address+1]+random+3;
-for(let i=d[address];i<d[address+2]+1;i++)
-d[(num2<<4)+i+792]=3;
-this.setValue(floor,value2,d[address],num2,d[address+2],num2);
-this.setValue(floor,value1,d[address],num2+1,d[address+2],d[address+3]);
-d[address+3]=num2-1;
-d[address+4]=1;
-d[value2+12]=1;
-return true;
+const low=address+1-v;
+const num1=d[low+2]+1-d[low];
+if(num1<7||d[address+4+v]!==0)return false;
+const num2=d[low]+this.gRNGRange(0,num1-7)+3;
+for(let i=d[address+v];i<=d[address+2+v];i++)
+d[v?(i<<4)+num2+792:(num2<<4)+i+792]=3;
+for(let i=0;i<4;i++){
+const cut=(i&1)!==v;
+d[value2+i]=cut?num2:d[address+i];
+d[value1+i]=cut&&i<2?num2+1:d[address+i];
 }
-routineE(floor,address,value1,value2){
-const d=this.di[floor];
-const num1=d[address+2]+1-d[address];
-if(num1<7||d[address+5]!==0)return false;
-const random=this.gRNGRange(0,num1-7);
-const num2=d[address]+random+3;
-for(let i=d[address+1];i<d[address+3]+1;i++)
-d[(i<<4)+num2+792]=3;
-this.setValue(floor,value2,num2,d[address+1],num2,d[address+3]);
-this.setValue(floor,value1,num2+1,d[address+1],d[address+2],d[address+3]);
-d[address+2]=num2-1;
-d[address+5]=1;
-d[value2+12]=2;
+d[low+2]=num2-1;
+d[address+4+v]=1;
+d[value2+12]=1+v;
 return true;
 }
 routineB(floor,address){
@@ -464,11 +456,10 @@ this.routineF(floor,address);
 routineF(floor,address){
 const d=this.di[floor];
 if(d[21]>=15)return;
-const useA=d[address+5]!==0?true:d[address+4]!==0?false:(this.gRNG()&1)===0;
+const v=d[address+5]!==0?0:d[address+4]!==0?1:this.gRNG()&1;
 const value1=d[21]*12+24;
 const value2=(d[22]<<4)+216;
-const split=useA?this.routineA(floor,address,value1,value2):this.routineE(floor,address,value1,value2);
-if(!split)return;
+if(!this.routineA(floor,address,value1,value2,v))return;
 this._writeI32(floor,value2+4,address);
 this._writeI32(floor,value2+8,value1);
 this.routineB(floor,address);
@@ -478,7 +469,6 @@ const d=this.di[floor];
 const num1=d[address1],num2=d[address1+1],num3=d[address1+2],num4=d[address1+3];
 const dx=(num3-num1+1)/3|0;
 const dy=(num4-num2+1)/3|0;
-if(dx<1||dy<1)return false;
 const near=1-(this.gRNG()&1);
 const random1=this.gRNGRange(num1+near,num1+dx);
 const random2=this.gRNGRange(num2+near,num2+dy);
@@ -491,7 +481,6 @@ for(let y=random2;y<=random4;y++)
 for(let x=random1;x<=random3;x++)
 d[x+(y<<4)+792]=0;
 this.routineD(floor,address2);
-return true;
 }
 routineD(floor,address){
 const d=this.di[floor];
@@ -503,27 +492,17 @@ const width=num2-num1+1;
 const height=bottom-num4+1;
 const num3=width<5?num2:num1+(width>>1)-1;
 const num5=height<5?bottom:num4+(height>>1)-1;
-for(let i=0;i<2;i++){
-const y=i?bottom:num4;
-const pos=address+12+4*i;
-d[pos]=this.gRNGRange(num1,num3);
-d[pos+1]=y;
-d[792+(y<<4)+d[pos]]=8;
-if(num3===num2)continue;
-d[pos+2]=this.gRNGRange(num3+1,num2);
-d[pos+3]=y;
-d[792+(y<<4)+d[pos+2]]=8;
+for(let i=0;i<4;i++){
+const v=i>>1;
+const pos=address+(v?4*i-4:4*i+12);
+const fixed=v?d[address+(i&1)*2]:d[address+1+(i&1)*2];
+const mid=v?num5:num3,end=v?bottom:num2;
+for(let k=0,low=v?num4:num1,high=mid;k<4&&low<=end;k+=2,low=mid+1,high=end){
+const at=this.gRNGRange(low,high);
+d[pos+k+v]=at;
+d[pos+k+1-v]=fixed;
+d[v?(at<<4)+fixed+792:(fixed<<4)+at+792]=8;
 }
-for(let i=0;i<2;i++){
-const x=i?num2:num1;
-const pos=address+4+4*i;
-d[pos]=x;
-d[pos+1]=this.gRNGRange(num4,num5);
-d[792+(d[pos+1]<<4)+x]=8;
-if(num5===bottom)continue;
-d[pos+2]=x;
-d[pos+3]=this.gRNGRange(num5+1,bottom);
-d[792+(d[pos+3]<<4)+x]=8;
 }
 }
 generateFloorMap(floor,address){
@@ -551,113 +530,38 @@ num6=d[2]-x2-1;
 num7=y1-1;
 d[1]=1;
 }
-for(let i3=x1;i3<=x2;i3++){
-const num8=d[i3+(y1<<4)+792];
-if(!walkable(num8))continue;
-if((this.gRNG()&1)===0){
-if(num8!==8){
-const above=d[i3+((y1-1)<<4)+792];
-if(above===1||above===8)continue;
-const random1=this.gRNGRange(0,num2);
-const num9=i3-1;
-for(let i4=0;i4<random1&&
-d[i3+((y1+i4)<<4)+792]!==8&&
-d[i3+((y1+i4+1)<<4)+792]!==1&&(
-d[((y1+i4)<<4)+i3+1+792]===1||
-d[((y1+i4+1)<<4)+i3+1+792]!==1)&&(
-d[((y1+i4)<<4)+num9+792]===1||
-d[num9+((y1+i4+1)<<4)+792]!==1);
-i4++)
-d[i3+((y1+i4)<<4)+792]=1;
-}
-}else{
-const random2=this.gRNGRange(0,num7);
-for(let i5=0;i5<random2;i5++){
-const idx=i3+((y1-1-i5)<<4)+792;
-if(d[idx]!==8)d[idx]=0;
-}
-}
-}
-for(let i7=x1;i7<=x2;i7++){
-const num10=d[i7+(y2<<4)+792];
-if(!walkable(num10))continue;
+for(let e=0;e<4;e++){
+const side=e>1;
+const step=side?16:1;
+const out=e===0?-16:e===1?16:e===2?-1:1;
+const depth=side?num1:num2;
+const reach=e===0?num7:e===1?num4:e===2?num5:num6;
+const last=side?y2:x2;
+let cell=792+(e===3?x2:x1)+((e===1?y2:y1)<<4);
+for(let i=side?y1:x1;i<=last;i++,cell+=step){
+const tile=d[cell];
+if(!walkable(tile))continue;
 if((this.gRNG()&1)!==0){
-const random=this.gRNGRange(0,num4);
-for(let i8=0;i8<random;i8++)
-if(d[i7+((y2+i8+1)<<4)+792]!==8)
-d[i7+((y2+i8+1)<<4)+792]=0;
-}else{
-if(num10!==8){
-const below=d[i7+((y2+1)<<4)+792];
-if(below===1||below===8)continue;
-const random3=this.gRNGRange(0,num2);
-const num11=i7-1;
-for(let i9=0;i9<random3&&
-d[i7+((y2-i9)<<4)+792]!==8&&
-d[i7+((y2-i9-1)<<4)+792]!==1&&(
-d[((y2-i9)<<4)+i7+1+792]===1||
-d[((y2-i9-1)<<4)+i7+1+792]!==1)&&(
-d[num11+((y2-i9)<<4)+792]===1||
-d[num11+((y2-i9-1)<<4)+792]!==1);
-i9++)
-d[i7+((y2-i9)<<4)+792]=1;
-}
-}
-}
-for(let i10=y1;i10<=y2;i10++){
-const num12=d[(i10<<4)+792+x1];
-if(!walkable(num12))continue;
-if((this.gRNG()&1)!==0){
-const random=this.gRNGRange(0,num5);
-for(let i11=0;i11<random;i11++)
-if(d[(i10<<4)+792+x1-1-i11]!==8)
-d[(i10<<4)+792+x1-1-i11]=0;
-}else{
-if(num12!==8){
-const left=d[(i10<<4)+792+x1-1];
-if(left===1||left===8)continue;
-const random4=this.gRNGRange(0,num1);
-const num13=i10-1;
-for(let i12=0;i12<random4&&
-d[i12+(i10<<4)+x1+792]!==8&&
-d[i12+(i10<<4)+x1+792+1]!==1&&(
-d[i12+((i10+1)<<4)+x1+792]===1||
-d[i12+((i10+1)<<4)+x1+792+1]!==1)&&(
-d[i12+(num13<<4)+x1+792]===1||
-d[i12+(num13<<4)+x1+792+1]!==1);
-i12++)
-d[i12+(i10<<4)+x1+792]=1;
-}
-}
-}
-for(let i13=y1;i13<=y2;i13++){
-const num14=d[(i13<<4)+792+x2];
-if(!walkable(num14))continue;
-if((this.gRNG()&1)!==0){
-const random=this.gRNGRange(0,num6);
-for(let i14=0;i14<random;i14++)
-if(d[i14+(i13<<4)+x2+792+1]!==8)
-d[i14+(i13<<4)+x2+792+1]=0;
-}else{
-if(num14!==8){
-const right=d[y1+(i13<<4)+792+1];
-if(right===1||right===8)continue;
-const random5=this.gRNGRange(0,num1);
-const num15=i13-1;
-for(let i15=0;i15<random5&&
-d[(i13<<4)+792+x2-i15]!==8&&
-d[(i13<<4)+792+x2-i15-1]!==1&&(
-d[((i13+1)<<4)+792+x2-i15]===1||
-d[((i13+1)<<4)+792+x2-i15-1]!==1)&&(
-d[(num15<<4)+792+x2-i15]===1||
-d[(num15<<4)+792+x2-i15-1]!==1);
-i15++)
-d[(i13<<4)+792+x2-i15]=1;
+const random=this.gRNGRange(0,reach);
+for(let j=1;j<=random;j++)if(d[cell+out*j]!==8)d[cell+out*j]=0;
+}else if(tile!==8){
+const next=d[e===3?y1+(i<<4)+793:cell+out];
+if(next===1||next===8)continue;
+const random=this.gRNGRange(0,depth);
+for(let j=0,p=cell;j<random&&
+d[p]!==8&&
+d[p-out]!==1&&(
+d[p+step]===1||
+d[p+step-out]!==1)&&(
+d[p-step]===1||
+d[p-step-out]!==1);
+j++,p-=out)
+d[p]=1;
 }
 }
 }
 }
-routineI(floor,value1,value2,value3,down){
+routineI(floor,value1,value2,down){
 const d=this.di[floor];
 const idx=value1+(value2<<4)+792;
 const w7=!walkable(d[idx-16]);
@@ -665,12 +569,12 @@ const w8=!walkable(d[idx+16]);
 if(down&&!w7&&!w8)return 0;
 const w9=!walkable(d[idx-1]);
 const w10=!walkable(d[idx+1]);
-if(down!==undefined&&(w7||w8)&&(w9||w10))return-1;
+if((w7||w8)&&(w9||w10))return-1;
 if(down)return 0;
 const num1=d[idx];
 if(!walkable(num1))return 255;
-if(num1!==0&&num1!==2&&((num1+252)&255)>4)return value3;
-value3=(w7?224:0)|(w10?56:0)|(w8?14:0)|(w9?131:0);
+if(num1!==0&&num1!==2&&((num1+252)&255)>4)return 0;
+let value3=(w7?224:0)|(w10?56:0)|(w8?14:0)|(w9?131:0);
 if(!(value3&128)&&!walkable(d[idx-17]))value3|=128;
 if(!(value3&32)&&!walkable(d[idx-15]))value3|=32;
 if(!(value3&8)&&!walkable(d[idx+17]))value3|=8;
@@ -735,7 +639,7 @@ const idx1=random3*20+472;
 random4=this.gRNGRange(d[idx1],d[idx1+2]);
 random5=this.gRNGRange(d[idx1+1],d[idx1+3]);
 if(num2<100){
-const ri=this.routineI(floor,random4,random5,0,false);
+const ri=this.routineI(floor,random4,random5,false);
 if(ri<0||STAIR_REJECT_SHAPE[ri]){num2++;continue;}
 }
 d[random4+(random5<<4)+792]=4;
@@ -753,7 +657,7 @@ num13=random6;
 random2=this.gRNGRange(d[idx2+1],d[idx2+3]);
 }
 }while(random3===num13&&random1===random4&&random2===random5);
-if(this.routineI(floor,random1,random2,0,true)>=0)break;
+if(this.routineI(floor,random1,random2,true)>=0)break;
 num2++;
 }
 d[random1+(random2<<4)+792]=5;
@@ -765,10 +669,7 @@ const d=this.di[floor];
 const random1=this.gRNGRange(1,3);
 d[8]=random1;
 let num2=0;
-if(cls===1){
-const offset=d[23]===1?2:3;
-this.seed=advanceATRng(this.seed,CHEST_SKIP*offset)|0;
-}
+if(cls===1)this.seed=advanceATRng(this.seed,CHEST_SKIP*3)|0;
 do{
 const idx=this.gRNGRange(0,d[23]-1)*20+472;
 const random2=this.gRNGRange(d[idx],d[idx+2]);
@@ -826,7 +727,7 @@ this.routine1(floor,792,1,256);
 d[21]=1;
 this.setValue(floor,24,1,1,d[2]-2,d[3]-2);
 this.routineF(floor,24);
-for(let i2=0;i2<d[21];i2++)if(this.routineC(floor,i2*12+24,d[23]*20+472))d[23]++;
+for(;d[23]<d[21];d[23]++)this.routineC(floor,d[23]*12+24,d[23]*20+472);
 for(let i3=0;i3<d[21];i3++)this.generateFloorMap(floor,i3*12+24);
 for(let i4=0;i4<d[22];i4++)this.routineG(floor,(i4<<4)+216);
 for(let i5=0;i5<d[2];i5++){
@@ -1367,19 +1268,16 @@ const height=di[3];
 const upX=di[4],upY=di[5];
 const downX=di[6],downY=di[7];
 const boxes=di[8];
-if(known)_anom_visited.set(known.visited);
-else{
 _anom_visited.fill(0,0,height<<4);
 runBFS(upX,upY,width,height,di,walkable);
-}
-let hasInaccessibleChest=known?known.hasInaccessibleChest:false;
-if(!known)for(let b=0;b<boxes;b++){
+let hasInaccessibleChest=false;
+for(let b=0;b<boxes;b++){
 if(!_anom_visited[(di[b*2+14]<<4)|di[b*2+13]]){
 hasInaccessibleChest=true;
 break;
 }
 }
-const hasInaccessibleStair=known?known.hasInaccessibleStair:!_anom_visited[(downY<<4)|downX];
+const hasInaccessibleStair=!_anom_visited[(downY<<4)|downX];
 const isolatedRegions=[];
 if(!skipIsoScan){
 for(let y=0;y<height;y++){
@@ -1396,11 +1294,7 @@ isolatedRegions.push(regionSize);
 }
 }
 const hasChamber=isolatedRegions.length>0;
-if(slot){
-const cached=known||(slot.anomalies={hasInaccessibleChest,hasInaccessibleStair,totalChests:boxes});
-if(skipIsoScan)cached.visited=_anom_visited.slice();
-else{cached.isolatedRegions=isolatedRegions.slice();delete cached.visited;}
-}
+if(slot)slot.anomalies={hasInaccessibleChest,hasInaccessibleStair,totalChests:boxes,isolatedRegions:skipIsoScan?null:isolatedRegions.slice()};
 return{hasChamber,hasInaccessibleChest,hasInaccessibleStair,isolatedRegions,totalChests:boxes};
 }
 function hasChestInChamber(engine,f){
@@ -1452,9 +1346,7 @@ return nd;
 function calcPointWalkCost(eng,f,sx,sy,gx,gy){
 const di=eng.di[f];
 const W=di[2],H=di[3];
-if(W<=0||H<=0)return null;
 if(sx===gx&&sy===gy)return 0;
-if(sx<0||sx>=W||sy<0||sy>=H||gx<0||gx>=W||gy<0||gy>=H)return null;
 const S=USP_STRIDE,dist=_uspDIST,walk=_uspWALK,slot=eng.floorSlot&&eng.floorSlot[f];
 const paths=slot&&(slot.paths||(slot.paths=new Map()));
 const tx=gx+1,ty=gy+1,goal=ty*S+tx,s=(sy+1)*S+sx+1;
@@ -1497,32 +1389,7 @@ sum+=c;
 }
 return sum;
 }
-const listVisitOrders=(n)=>n===2?[[0,1],[1,0]]:[Array.from({length:n},(_,i)=>i)];
-function calcSameFloorChestChainCost(eng,floor,boxes){
-const sum=calcWalkCostUpToFloor(eng,floor);
-if(sum===null)return null;
-const d=eng.di[floor];
-const n=boxes.length;
-const px=[d[4]],py=[d[5]];
-for(const b of boxes){px.push(d[b*2+13]);py.push(d[b*2+14]);}
-const dist=[];
-for(let i=0;i<=n;i++){
-dist[i]=[];
-for(let j=1;j<=n;j++)dist[i][j]=(i===j)?0:calcPointWalkCost(eng,floor,px[i],py[i],px[j],py[j]);
-}
-let best=null;
-const walk=(rest,cur,cost)=>{
-if(best!==null&&cost>=best)return;
-if(rest.length===0){best=cost;return;}
-for(let k=0;k<rest.length;k++){
-const leg=dist[cur][rest[k]];
-if(leg===null)continue;
-walk(rest.slice(0,k).concat(rest.slice(k+1)),rest[k],cost+leg);
-}
-};
-walk(boxes.map((_,i)=>i+1),0,0);
-return best===null?null:sum+best;
-}
+const VISIT_ORDERS=[[[]],[[0]],[[0,1],[1,0]],[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]];
 function calcCrossFloorLegCost(eng,f,x,y,g,gx,gy){
 if(f===g)return calcPointWalkCost(eng,f,x,y,gx,gy);
 const df=eng.di[f],dg=eng.di[g];
@@ -1536,26 +1403,23 @@ function calcCrossFloorChestRouteCost(eng,wpFloor,wpIdx,targets){
 const prefix=calcWalkCostUpToFloor(eng,wpFloor);
 if(prefix===null)return null;
 const d=eng.di[wpFloor];
-const wpPts=wpIdx.map(b=>[d[b*2+13],d[b*2+14]]);
-const targetOrders=listVisitOrders(targets.length);
-const orders=listVisitOrders(wpPts.length);
 let bestWp=null,bestTotal=null;
-for(const ord of orders){
+for(const ord of VISIT_ORDERS[wpIdx.length]){
 let cx=d[4],cy=d[5],wpCost=0,ok=true;
 for(const oi of ord){
-const c=calcPointWalkCost(eng,wpFloor,cx,cy,wpPts[oi][0],wpPts[oi][1]);
+const b=wpIdx[oi]*2+13,c=calcPointWalkCost(eng,wpFloor,cx,cy,d[b],d[b+1]);
 if(c===null){ok=false;break;}
-wpCost+=c;cx=wpPts[oi][0];cy=wpPts[oi][1];
+wpCost+=c;cx=d[b];cy=d[b+1];
 }
 if(!ok)continue;
 let segBest=null;
-for(const tOrd of targetOrders){
+for(const tOrd of VISIT_ORDERS[targets.length]){
 let f=wpFloor,x=cx,y=cy,seg=0,tOk=true;
 for(const ti of tOrd){
-const t=targets[ti];
-const c=calcCrossFloorLegCost(eng,f,x,y,t.g,t.gx,t.gy);
+const g=targets[ti],gx=eng.di[g][17],gy=eng.di[g][18];
+const c=calcCrossFloorLegCost(eng,f,x,y,g,gx,gy);
 if(c===null){tOk=false;break;}
-seg+=c;f=t.g;x=t.gx;y=t.gy;
+seg+=c;f=g;x=gx;y=gy;
 }
 if(tOk&&(segBest===null||seg<segBest))segBest=seg;
 }
@@ -1565,3 +1429,5 @@ if(bestWp===null||wpCost<bestWp||(wpCost===bestWp&&total<bestTotal)){bestWp=wpCo
 }
 return bestTotal===null?null:prefix+bestTotal;
 }
+const BQ_MIN=2,BQ_MAX=248;
+function hex2(n){return n.toString(16).toUpperCase().padStart(2,'0');}

@@ -6,14 +6,11 @@ let _dq9Active=null;
 let searchCancel=false;
 let screeningPool=null;
 let poolHooks=null;
-const DQ9_CHUNK_SIZES={scan:1024,atMonster:2048,atPattern:2048};
-const DQ9_CHUNK_MIN={scan:64,atMonster:128,atPattern:128};
 const DQ9_CHUNKS_PER_WORKER=12;
 function pickChunkSize(kind,totalUnits,workerCount){
-const hi=DQ9_CHUNK_SIZES[kind]||1024;
-const lo=Math.min(DQ9_CHUNK_MIN[kind]||64,hi);
+const hi=kind==='scan'?1024:2048;
 const want=Math.ceil(totalUnits/Math.max(1,workerCount*DQ9_CHUNKS_PER_WORKER));
-return Math.max(lo,Math.min(hi,want));
+return Math.max(hi/16,Math.min(hi,want));
 }
 function getWorkerCount(){
 try{const n=parseInt(new URLSearchParams(window.location.search).get('workers'),10);if(n>=1)return Math.min(n,256);}catch(err){}
@@ -274,26 +271,36 @@ finishPoolRun(a,false,'_RETRY_MAIN_THREAD_');
 function handlePoolFatalError(workerIdx,e){
 const msg=(e&&e.message)||'Worker error';
 console.error('Search worker fatal error:',e&&(e.message||e));
+const pool=_dq9Pool||screeningPool,worker=pool&&pool.workers[workerIdx];
 if(poolHooks)poolHooks.error(workerIdx,msg);
+if(worker&&pool.workers[workerIdx]===worker){
+worker.onmessage=worker.onerror=null;
+worker.terminate();
+const at=pool.idle.indexOf(workerIdx);
+if(at>=0)pool.idle.splice(at,1);
+pool.failed=true;
+}
 finishPoolRun(_dq9Active,true,msg);
 }
 function getSearchWorkerPool(screenOnly=false){
 if(!_dq9PreflightDone||_dq9PoolFailed)return null;
-if(_dq9Pool)return _dq9Pool;
-const pool=screeningPool||{workers:[],idle:[]};
-if(!screeningPool&&poolHooks)poolHooks.init(pool);
+if(_dq9Pool&&!_dq9Pool.failed)return _dq9Pool;
+const pool=_dq9Pool||screeningPool||{workers:[],idle:[]};
+if(!_dq9Pool&&!screeningPool&&poolHooks)poolHooks.init(pool);
 try{
 
 const url=getWorkerBlobURL(),count=screenOnly&&(firstPoolWorker||screeningPool)?1:getWorkerCount();
-for(let i=pool.workers.length;i<count;i++){
-pool.workers.push(createPoolWorker(url,e=>handlePoolMessage(i,e.data),e=>handlePoolFatalError(i,e)));
+for(let i=pool.failed?0:pool.workers.length;i<count;i++){
+if(pool.workers[i]&&pool.workers[i].onerror)continue;
+pool.workers[i]=createPoolWorker(url,e=>handlePoolMessage(i,e.data),e=>handlePoolFatalError(i,e));
 pool.idle.unshift(i);
 }
-if(screenOnly&&count===1)return screeningPool=pool;
+pool.failed=false;
+if(!_dq9Pool&&screenOnly&&count===1)return screeningPool=pool;
 console.info('[DQ9] Search worker pool ready: '+count+' workers (override with ?workers=N)');
 }catch(err){
 console.warn('Web Worker 無法建立。',err);
-if(!pool.workers.length){_dq9PoolFailed=true;return null;}
+if(!pool.workers.some(w=>w.onerror)){_dq9PoolFailed=true;return null;}
 }
 screeningPool=null;
 return _dq9Pool=pool;
@@ -625,7 +632,16 @@ pool.waking--;
 ensureCurrent();
 const proving={owner:new Map(),pending:new Map(),done:new Map(),shut:new Map()};
 const shutLog=ctx=>solverMapEntry(proving.shut,ctx,()=>({log:[],sent:new Map()}));
-const shutFor=(ctx,w)=>{const s=proving.shut.get(ctx);if(!s||s.sent.get(w)===s.log.length)return;const out=[];for(let i=s.sent.get(w)||0;i<s.log.length;i++)if(s.log[i][0]!==w)out.push(...s.log[i][1]);s.sent.set(w,s.log.length);if(out.length)return out;};
+const shutFor=(ctx,w)=>{
+const s=proving.shut.get(ctx);
+if(!s)return;
+let i=s.sent.get(w)||0;
+if(i===s.log.length)return;
+const out=[];
+for(;i<s.log.length;i++)if(s.log[i][0]!==w)out.push(...s.log[i][1]);
+s.sent.set(w,i);
+if(out.length)return out;
+};
 const proofs=async(msg,worker)=>{
 let result=await queueSolverWorkerMessage(msg,true,operation,worker);
 if(!msg.proveKey&&result.resumeKey)(operation.proveKeys||(operation.proveKeys=new Set())).add(result.resumeKey);
@@ -1047,7 +1063,7 @@ const restoreStyle=btn?setStopButton(btn):null;
 const restoreBtn=()=>{if(btn){restoreStyle();btn.textContent=config.btnText;}};
 let ranksToSearch=readRanksToSearch();
 if(config.filterRanks){ranksToSearch=config.filterRanks(ranksToSearch,conds);}
-const{grid,progressSpan}=initSearchResultArea();
+const{grid,progressSpan}=initSearchResultArea(config.headerHtml);
 if(config.processor==='item')grid.dataset.searchItem=uiVal('searchItem');
 if(ranksToSearch.length===0){
 progressSpan.textContent="100% ("+(config.emptyRankMsg||B08)+")";
@@ -1071,7 +1087,7 @@ const pruneCap=(sortTopN!==undefined&&sortTopN!==Infinity)?Math.max(sortTopN*4,2
 const jobParams=Object.assign({},config.params||{});
 if(config.metricEdgeFromEndSeed)jobParams.metricEdgeSeed=endSeed;
 const job={
-kind:'scan',
+kind:config.kind||'scan',
 processor:config.processor,
 params:jobParams,
 conds,searchFilterLoc,
@@ -1087,6 +1103,7 @@ hitCount=p.hits;
 progressSpan.textContent=searchProgressMsg(p,config.processor);
 },
 onBatch:(items)=>{
+if(config.onBatch)return config.onBatch(items);
 if(dedupMap){
 for(const it of items){
 const key=dedupKeyFn(it);
@@ -1118,7 +1135,8 @@ hitCount=d.hits;
 restoreSearchUI(restoreBtn);
 let shownCount=bySeed?seedCount:hitCount;
 let shown,tail;
-if(dedupMap){
+if(config.onDone)config.onDone(grid);
+else if(dedupMap){
 const entries=[...dedupMap.entries()];
 if(dedupFirst.size>0)entries.sort((a,b)=>dedupFirst.get(a[0])-dedupFirst.get(b[0]));
 const arr=entries.map(e=>e[1]);
@@ -1264,7 +1282,7 @@ const searchOnlyWithD=uiChecked('searchOnlyWithD');
 const requireFloorIncrease=uiChecked('requireFloorIncrease');
 const requireBugFloorHit=uiChecked('requireBugFloorHit');
 let effectiveElistCond=conds.elist;
-if(!conds.elist&&!conds.onlyMon&&(fastFloor||(!searchOnlyWithD&&!conds.hasBoxCond)))effectiveElistCond='ONLY';
+if(!conds.elist&&!conds.onlyMon&&(fastFloor||(!requireBugFloorHit&&!searchOnlyWithD&&!conds.hasBoxCond)))effectiveElistCond='ONLY';
 executeSharedSearch({
 conds,
 btnId:'searchBtnBug',
@@ -1383,18 +1401,18 @@ executeItemSearch({
 ...button,
 filterRanks:chestRankFilter(chestRanks,filterOffset),
 checker:'quickload9all',
-checkerParams:{checkItems,chestRanks,anchorFloors,anchorThreshold,otherThreshold,needOneWith,qlSec}
+checkerParams:{checkItems,anchorFloors,anchorThreshold,otherThreshold,needOneWith,qlSec}
 });
 return;
 }
 const isThree=b3fThreeItems.includes(targetItem);
-const reqCount=isB9F?2:isThree?3:2,targetFloors=isB9F?[8]:isThree?[2]:[2,3];
+const reqCount=isB9F?2:isThree?3:2,targetFloors=isB9F?(wantAstar?[8,9]:[8]):isThree?[2]:[2,3];
 executeItemSearch({
 ...button,
 filterRanks:chestRankFilter(chestRanks,isB9F?2:0),
 checker:qlSec==null?'quickload':'quickload9',
 ...astarPresetConfig(wantAstar,{b9Rows:isB9F,x3Count:reqCount+1}),
-checkerParams:{targetFloors,checkItems,chestRanks,reqCount,isB9F,qlSec,wantAstar}
+checkerParams:{targetFloors,checkItems,reqCount,isB9F,qlSec,wantAstar}
 });
 }
 function Box3Search(){
@@ -1411,7 +1429,7 @@ btnId:'searchBtnBox3',btnText:H03,
 filterRanks:chestRankFilter(chestRanks,isS3?3:0),
 checker:'third',
 ...astarPresetConfig(wantAstar),
-checkerParams:{targetFloors,checkItems,chestRanks,isS3,colorStyle,wantAstar}
+checkerParams:{targetFloors,checkItems,isS3,colorStyle,wantAstar}
 });
 }
 function JFireSearch(qlSec,wantAstar){
@@ -1524,90 +1542,61 @@ const patSel=byId('at_pattern'),probSel=byId('at_threshold');
 return{threshold:parseInt(probSel.value,10),pType:AT_PAT[patSel.value]||0,
 patternName:patSel.options[patSel.selectedIndex].text,probText:probSel.options[probSel.selectedIndex].text};
 }
-function finalizeATSearchResults(results,grid,sortByPOP){
-if(sortByPOP)results.sort((a,b)=>a.pop-b.pop);
-const fragment=document.createDocumentFragment();
-for(const res of results)fragment.appendChild(res.node);
-if(fragment.children.length>0)grid.appendChild(fragment);
-updateBattleAT();
-}
 function runAtResultSearch(monster){
 if(isSearching){requestSearchCancel();return;}
-isSearching=true;searchCancel=false;
-const restoreBtn=setStopButton(byId(monster?'atMSearchBtn':'atPtnSchBtn'));
 const{threshold,pType,patternName,probText}=readAtPatternUI();
-if(!monster&&pType===0){alert(A01);return restoreSearchUI(restoreBtn);}
+if(!monster&&pType===0){alert(A01);return;}
 const zd=readAtZoomDeft();
-if(!zd)return restoreSearchUI(restoreBtn);
+if(!zd)return;
 const{zoom,N,deftMax,userDeft}=zd;
-let envType,floorMR,entry,conds;
+const params={N,userDeft,pType,threshold,maxSteps:readAtMaxSteps(N),patternName,probText};
+let header,conds={};
 if(monster){
-({envType,floorMR}=readAtEnvMR());
-const monId=uiVal('at_mon');
-entry=getSpawnList(envType,floorMR).find(e=>e[0]===monId&&e.length>=3);
-if(!entry)return restoreSearchUI(restoreBtn);
+const{envType,floorMR}=readAtEnvMR(),monId=uiVal('at_mon');
+const entry=getSpawnList(envType,floorMR).find(e=>e[0]===monId&&e.length>=3);
+if(!entry)return;
 conds=getUltimateConds();
-if(USP_FAST_MODES[conds.anomaly]){alert(A15);return restoreSearchUI(restoreBtn);}
-if(!getLocationBQFilters(conds).valid){
-showConditionConflictResult();
-return restoreSearchUI(restoreBtn);
-}
-if(!validateElistOnlyMonCombo(conds))return restoreSearchUI(restoreBtn);
-}
-const range=getValidatedSeedRange();
-if(!range)return restoreSearchUI(restoreBtn);
-const maxSteps=readAtMaxSteps(N);
-const job={kind:monster?'atMonster':'atPattern',lang:DISPLAY_LANG,...range,userDeft,pType,patternName,probText};
-let header;
-if(monster){
+if(USP_FAST_MODES[conds.anomaly]){alert(A15);return;}
 const[id,atmin,atmax]=entry,md=MONSTER_DB[id];
-const ranks=hasUltimateConds(conds)?sharedRankFilter(readRanksToSearch(),conds):[parseInt(uiVal('rank'))];
-Object.assign(job,{conds,searchOnlyWithD:uiChecked('searchOnlyWithD'),ranks,endSeed:Math.min(range.endSeed,seedCapForConds(conds)),
-N,atmin,atmax,deftMax,atThreshold:threshold,atMaxSteps:maxSteps});
+Object.assign(params,{atmin,atmax,deftMax,searchOnlyWithD:uiChecked('searchOnlyWithD')});
 let headerExtra='';
 if(deftMax>=0)headerExtra+=` ｜ ${G18} ${deftMax}`;
 if(pType>0)headerExtra+=` ｜ ${patternName} (${probText})`;
 header=`${ENV_NAMES[envType][2]} Rank ${floorMR} ｜ ${md.jp} (${md.en}) ｜ POP=${N} (Zoom=${zoom}) ｜ AT: ${atmin}～${atmax} ${headerExtra}`;
-}else{
-const rStr=hex2(parseInt(uiVal('rank')));
-Object.assign(job,{threshold,maxSteps,POPIndex:N,targetRankKey:resolveRankKey(rStr)});
-header=`${patternName} ｜ ${probText} ｜ N=${N} (n=${zoom}) ｜ Rank ${rStr}`;
-}
-const{grid,progressSpan}=initSearchResultArea(`<div style="color:${monster?'#0ca':'#f80'};font-size:12px;margin-bottom:6px;">${header}</div>`);
-if(monster&&!job.ranks.length){progressSpan.textContent="100% ("+B07+")";return restoreSearchUI(restoreBtn);}
-let hitCount=0;
-const allResults=[];
-runSearchJob(job,{
-onProgress:(p)=>{
-hitCount=p.hits;
-progressSpan.textContent=searchProgressMsg(p,'at');
+}else header=`${patternName} ｜ ${probText} ｜ N=${N} (n=${zoom}) ｜ Rank ${hex2(parseInt(uiVal('rank')))}`;
+const cards=[];
+executeSharedSearch({
+conds,
+btnId:monster?'atMSearchBtn':'atPtnSchBtn',
+btnText:monster?'M':'AT',
+emptyRankMsg:B07,
+headerHtml:`<div style="color:${monster?'#0ca':'#f80'};font-size:12px;margin-bottom:6px;">${header}</div>`,
+validateConds:validateElistOnlyMonCombo,
+filterRanks:ranks=>hasUltimateConds(conds)?sharedRankFilter(ranks,conds):[parseInt(uiVal('rank'))],
+kind:monster?'atMonster':'atPattern',
+processor:'at',
+params,
+onBatch:items=>{for(const it of items)cards.push({node:materializeResultItem(it),pop:it.pop});},
+onDone:grid=>{
+if(byId('at_sortPOP').checked)cards.sort((a,b)=>a.pop-b.pop);
+const fragment=document.createDocumentFragment();
+for(const card of cards)fragment.appendChild(card.node);
+grid.appendChild(fragment);
+updateBattleAT();
 },
-onBatch:(items)=>{
-for(const it of items)allResults.push({node:materializeResultItem(it),pop:it.pop});
-},
-onDone:(d)=>{
-finalizeATSearchResults(allResults,grid,byId('at_sortPOP').checked);
-restoreSearchUI(restoreBtn);
-progressSpan.textContent=searchDoneMsg(d.hits);
-},
-onError:(msg)=>{
-handleSearchError(monster?'AT Monster Search error:':'AT Pattern Search error:',msg,restoreBtn,progressSpan,hitCount);
-}
 });
 }
 function atMSearch(){runAtResultSearch(true);}
 function atPtnSearch(){runAtResultSearch(false);}
 const GC=[[['#f44','#888'],['#FFAEC9','#888']],[['#4c4','#888'],['#fa0','#888']],[['#00A2E8','#888'],['#B5E61D','#888']]];
 function siBuildSeqHtml(seqArray){
-let items=seqArray.map(item=>{
-let gi=item.gIdx!==undefined?item.gIdx:0;
-let ri=item.isR!==undefined?(item.isR?0:1):0;
-let cp=GC[gi]?(GC[gi][ri]||GC[0][0]):GC[0][0];
-let color=item.red?cp[0]:cp[1];
-let fw=item.red?'bold':'normal';
-return`<span style="color:${color};font-weight:${fw};" title="${item.type}">${item.val}</span>`;
+const items=seqArray.map((item,i)=>{
+const color=GC[item.gIdx][item.isR?0:1][item.red?0:1];
+const fw=item.red?'bold':'normal';
+const sep=!i?'':seqArray[i-1].bk===item.bk?', ':'<span style="display:inline-block;height:1.4em;border-left:1px dashed #aaa;margin:0 6px;vertical-align:middle;"></span>';
+return sep+`<span style="color:${color};font-weight:${fw};" title="${item.type}">${item.val}</span>`;
 });
-return`<div style="margin-top:6px;font-size:11px;color:#aaa;line-height:1.6;">`+C24+`: [ ${items.map((h,i)=>(i?seqArray[i-1].bk!==seqArray[i].bk?'<span style="display:inline-block;height:1.4em;border-left:1px dashed #aaa;margin:0 6px;vertical-align:middle;"></span>':', ':'')+h).join('')} ]</div>`;
+return`<div style="margin-top:6px;font-size:11px;color:#aaa;line-height:1.6;">`+C24+`: [ ${items.join('')} ]</div>`;
 }
 function fillSupportSelects(sels,model,envType,floorMR,nameOf,empty){
 const alone=!!(model&&model.isAlone),pool=alone?null:(model||getEncounterSupportPool(envType,floorMR)).supportPool.map(s=>s.hex),vals=pool&&(empty?[''].concat(pool):pool);
@@ -1656,12 +1645,6 @@ atk.setAttribute('aria-label','ATK '+i);
 }
 }
 function initATDetailUI(){
-const mrSel=byId('si_mr');
-if(mrSel){
-mrSel.options.length=0;
-for(let i=1;i<=12;i++)mrSel.options.add(new Option(i,i));
-mrSel.value=2;
-}
 for(let b=1;b<=4;b++){
 const tSel=byId(`si_t${b}`);
 if(tSel){
@@ -1959,7 +1942,9 @@ cancelAllSolveTasks('Superseded by a new Solver view',keys);
 ensureSolverSubmodal(view.title,view.html);
 if(view.tasks.length)runSolverBucketTasks(view,options,viewGen,keys);
 }
+let debUpdATDetail;
 function updATDetail(){
+clearTimeout(debUpdATDetail.timer);
 window._siBuckets=null;
 if(detailSpeed)detailSpeed.begin();
 const options=snapshotSolverOptions('detail');
@@ -1971,7 +1956,7 @@ const floorMR=parseInt(uiVal('si_mr'),10);
 const userDeft=parseInt(uiVal('si_deft'),10)||0;
 const n=parseInt(uiVal('si_n'),10)||0;
 const supports=[byId('si_sup1'),byId('si_sup2')];
-const tLvs=[parseInt(uiVal('si_t1'),10)||0,parseInt(uiVal('si_t2'),10)||0,parseInt(uiVal('si_t3'),10)||0,parseInt(uiVal('si_t4'),10)||0];
+const tLvs=[1,2,3,4].map(i=>parseInt(uiVal('si_t'+i),10)||0);
 const scanMax=parseInt(uiVal('si_scan_max'),10)||0;
 const targetTotalStep=parseInt(uiVal('si_target_step'),10)||35;
 const pSelect=byId('si_pattern');
@@ -2016,19 +2001,19 @@ if(pType>0&&scanMax>0){
 const founds=scanDropPatternStarts(seed,pTypeStr,dropSlots,Math.max(38,abs_1),N+scanMax,3);
 const found=founds[0];
 if(found){
-foundOffset=battleATBudgets(atContext,found.start).d1;
+foundOffset=found.start;
 foundSequence=found.simulation.seq;
 anchorEnd=found.start;
 for(let i=1;i<founds.length&&founds[i].start===anchorEnd+1;i++)anchorEnd=founds[i].start;
 }
 patternMsg=foundOffset!==-1?
-C20+` <span class="si-highlight" style="color:#0f0;">AT +${abs_1+foundOffset}</span>`:`<span style="color:#888;">${scanMax}`+C21+`</span>`;
+C20+` <span class="si-highlight" style="color:#0f0;">AT +${foundOffset}</span>`:`<span style="color:#888;">${scanMax}`+C21+`</span>`;
 }
 let battleStr="";
 const probes=detailSpeed&&detailSpeed.prepare(options);
 let seqHtml;
 if(foundOffset!==-1){
-const budgets=battleATBudgetsForRun(atContext,abs_1+foundOffset,anchorEnd);
+const budgets=battleATBudgetsForRun(atContext,foundOffset,anchorEnd);
 const{d1,d2,d4}=budgets;
 seqHtml=siBuildSeqHtml(foundSequence);
 const showCombos=d1>=0&&d1<=970;
@@ -2088,7 +2073,7 @@ battleStr=`<div style="margin:2px 0;">${H06} ${_batBtn(d1,'d1','×1')} / ${_batB
 const currentRng=advanceATRng(seed,abs_1-1);
 const defaultSim=simulateDropSlots(currentRng,dropSlots,true);
 seqHtml=siBuildSeqHtml(defaultSim.seq);
-battleStr=[[abs_1,'×1'],[abs_2,'×2-3'],[abs_4,'×4-5']].map(([at,label],i)=>`<div id="batLine${i+1}" style="margin:2px 0;">${H06} <span style="color:#fa0;font-weight:bold;font-size:14px;">${at}</span> <span style="color:#888;font-size:10px;">${label}</span></div>`).join('');
+battleStr=[[abs_1,'×1'],[abs_2,'×2-3'],[abs_4,'×4-5']].map(([at,label])=>`<div style="margin:2px 0;">${H06} <span style="color:#fa0;font-weight:bold;font-size:14px;">${at}</span> <span style="color:#888;font-size:10px;">${label}</span></div>`).join('');
 }
 battleStr+=`<div style="color:#888;font-size:11px;margin-top:3px;">${foundOffset!==-1?C22:C23}</div><div style="margin-top:3px;">${seqHtml}</div>`;
 if(probes)probes.run();
@@ -2110,11 +2095,12 @@ targetBox.innerHTML=`<div>AT <span style="color:#fff;">${targetTotalStep}</span>
 function openATDetail(){byId('atDetailModal').style.display='flex';updATDetail();}
 function closeATDetail(e){
 if(e&&e.target.className!=='modal-close')return;
+clearTimeout(debUpdATDetail.timer);
 if(detailSpeed)detailSpeed.reset();
 cancelAllSolveTasks('AT Detail closed',[],'probe');
 byId('atDetailModal').style.display='none';
 }
-const debUpdATDetail=debounce(updATDetail,100);
+debUpdATDetail=debounce(updATDetail,100);
 document.addEventListener('input',e=>{if(e.target.classList.contains('sv-stat'))debUpdATDetail();});
 function applyJobStats(charNum){
 const sel=byId('si_job'+charNum),job=sel&&sel.value!==''&&VOC_STATS[parseInt(sel.value,10)];

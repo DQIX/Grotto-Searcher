@@ -1011,17 +1011,28 @@ if(statsOn&&!stats)return true;
 return solverKillerComparison(action,hex,stats,sk,rep,statsOn);
 }
 function solverBattleSummary(monGroups,monId,mercyLv,forceKillAll,metal=true){
-const groups=monGroups||[],T=groupTotal(groups),mainGroup=monGroups&&monGroups[0],sups=groups.filter(g=>!g.isMain),nonMetalSups=sups.filter(g=>g.count>0&&g.hex&&!(metal&&isMetalHex(g.hex)));
+const groups=monGroups||[],T=groupTotal(groups),mainGroup=groups[0],nonMetalSups=[];
 mercyLv=mercyLv>0?mercyLv:99;
 const effectiveDeath=(g,lv=mercyLv)=>g&&solverMercyCanRemove({hex:g.hex,death:g.death,alive:true},lv)?g.death:0;
-const metalFallback=metal&&isMetalHex(monId)&&nonMetalSups.some(g=>effectiveDeath(g)===0);
+const mainMetal=metal&&isMetalHex(monId);
+let metalFallback=false,stay=0,leave=0,mixed=false;
+for(const g of groups){
+if(g.isMain)continue;
+const d=effectiveDeath(g),isMetal=metal&&isMetalHex(g.hex);
+if(g.count>0&&g.hex&&!isMetal){
+nonMetalSups.push(g);
+if(mainMetal&&d===0)metalFallback=true;
+}
+if(d===0){stay+=g.count;if(g.count>0&&isMetal!==mainMetal)mixed=true;}
+else if(d>0)leave+=g.count;
+}
 let planType='kill_all',postAlive=T;
 if(T>1&&mainGroup){
-let stay=0,leave=0,mixed=false;
-for(const g of sups){const d=effectiveDeath(g);if(d===0){stay+=g.count;mixed=mixed||g.count>0&&metal&&isMetalHex(g.hex)!==isMetalHex(monId);}else if(d>0)leave+=g.count;}
 const main=effectiveDeath(mainGroup);
-if(main===0&&leave>0&&mixed){planType='kill_mercy_clear';postAlive=mainGroup.count-1+stay;}
-else if(main===0&&leave>0){planType='mercy_first';postAlive=mainGroup.count+stay;}
+if(main===0&&leave>0){
+planType=mixed?'kill_mercy_clear':'mercy_first';
+postAlive=mainGroup.count+stay-(mixed?1:0);
+}
 else if(main>0&&(mainGroup.count>=2||leave>0)){planType='kill_mercy_clear';postAlive=stay;}
 }
 const naturalPlanType=planType;
@@ -1077,9 +1088,8 @@ for(let j=0;j<forms.length;j++){
 const v=forms[j];
 if(v.needDeath0&&!death0){damage[j]=-1;continue;}
 const hit=skillDamagePerHit(v===action?sk:rep,v.equip,hex,stats,null);
-damage[j]=hit.min;
-if(v===action&&hit.min===best)damage[j]=-1;
-else if(hit.min>best)best=hit.min;
+damage[j]=v===action&&hit.min===best?-1:hit.min;
+if(hit.min>best)best=hit.min;
 }
 for(let j=0;j<forms.length;j++)if(damage[j]===best){
 const roles=masks[j];
@@ -4716,8 +4726,8 @@ return!best.rating||floor&&getRankOrderValue(best.rating)<=floor(nc)||prev&&getR
 }));
 if(visit||result&&(metal||result.impossible))return result;
 if(result)return{combo:result.combo,best:result.best};
-const{pending}=work;
 const best=metal?null:findBestAssignment(combo,search,tensionMul,fourceEls);
+const pending=work.pending||best&&best.resume&&[{combo,resume:best.resume}];
 if(!pending)return metal?null:{combo,best};
 return{combo,best:best||{rating:null},pending,resume:()=>solverResumeFirst(pending,floor)};
 }
@@ -9779,8 +9789,11 @@ roomForOrders=mandatory<=T&&capacity>=0&&(!sameRound||mandatory<=combo.length-SO
 const neutralMemo=T>1&&!isMetal&&two?{party:NEUTRAL_PARTY(),layouts:new Map(),prefix:new Map(),once:solverOnceMap(combo)}:null;
 const shut=!isMetal&&!solverFieldMetal&&!combo.some(v=>v.id===SKILL_ID.ためる||FOURCE_EL[v.id]||v.priSwap)&&(context.offShut||(context.offShut=new Map()));
 const signature=solverGoldFound()&&(context.walk.planType==='mercy_first'||context.walk.planType==='kill_all'&&longProof)&&solverOrder.cluster(combo);
-if(signature&&context.orderGroup!==signature){context.orderGroup=signature;context.seenOrders=null;}
-const seenOrders=context.seenOrders||(context.seenOrders=new Map());let proofSeen;
+if(!context.seenOrders||signature&&context.orderGroup!==signature){
+if(signature)context.orderGroup=signature;
+context.seenOrders=new Map();
+}
+const seenOrders=context.seenOrders;let proofSeen;
 const proveBody=(c,acceptActions,initial=false)=>{
 if(!valid(c,acceptActions,initial))return false;
 const pos=acceptActions?solverMercyIndex(c):mercyAt;
