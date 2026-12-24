@@ -1306,7 +1306,7 @@ if(bqEl){bqEl.disabled=false;bqEl.style.opacity='1';}
 const checkboxIds=['searchAllRanks','searchOnlyWithD','requireFloorIncrease','requireBugFloorHit'];
 checkboxIds.forEach(id=>{
 let el=byId(id);
-if(el){el.checked=false;}
+if(el){el.checked=el.defaultChecked;}
 });
 }
 function executeItemSearch({checker,checkerParams,...config}){
@@ -1548,8 +1548,9 @@ const{threshold,pType,patternName,probText}=readAtPatternUI();
 if(!monster&&pType===0){alert(A01);return;}
 const zd=readAtZoomDeft();
 if(!zd)return;
-const{zoom,N,deftMax,userDeft}=zd;
-const params={N,userDeft,pType,threshold,maxSteps:readAtMaxSteps(N),patternName,probText};
+const{zoom,N,deftMax,userDeft}=zd,maxSteps=readAtMaxSteps(atPopIndex(0));
+if(pType>0&&atScanSkip(maxSteps)&&N>maxSteps){alert(A18);return;}
+const params={N,userDeft,pType,threshold,maxSteps,patternName,probText};
 let header,conds={};
 if(monster){
 const{envType,floorMR}=readAtEnvMR(),monId=uiVal('at_mon');

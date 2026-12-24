@@ -306,7 +306,7 @@ if(info.dValue>0)hasAnyD=true;
 const{isElistHit,onlyHit}=evalElistFloorHit(searchEngine,f,info,elist,conds.onlyMon,isCombinedSearch);
 const isHit=isCombinedSearch?onlyHit:multi||isElistHit||onlyHit;
 if((isHit||!elist&&!conds.onlyMon)&&(!searchOnlyWithD||info.dValue>0))result.floors.push(info);
-if(!isHit)continue;
+if(!isHit||searchOnlyWithD&&!multi&&!info.dValue)continue;
 if(multi)specials.push(info);
 if(isElistHit&&!elistMatched||onlyHit&&!onlyMatched)noteElistHit(result,info,envType);
 else if(!multi&&info.dValue>0)result.hasMatchedD=true;
@@ -318,7 +318,6 @@ elistMatched=specials.length>=2;
 if(elistMatched)for(const s of specials)if(s.floor-1!==result.jumpToFloor)noteElistHit(result,s,envType);
 }
 if((searchOnlyWithD&&!hasAnyD)||!elistMatched||!onlyMatched)result.match=false;
-else if(searchOnlyWithD&&(elist||conds.onlyMon)&&!multi&&!result.hasMatchedD)result.match=false;
 return result;
 }
 const ANOM_RULE={
@@ -662,10 +661,11 @@ out.push((hb&(1<<i))!==0?`<strong style="color:#f44;">${v}</strong>`:`<span styl
 }
 return out.join(', ');
 }
+const atScanSkip=maxSteps=>maxSteps<=50?0:37;
 function scanSeedForAtPattern(seed,atinfo,N,userDeft,maxSteps,threshold,pType){
 atinfo.frame=battleATContext(N,atinfo.deft,userDeft);
 const valsBuffer=new Int32Array(10),rows=AT_PATTERN_TABLES[pType]||[],foundByStart=new Map();
-const skip=maxSteps<=50?0:37;
+const skip=atScanSkip(maxSteps);
 const effMinStart=skip?atinfo.frame.firstUnused[0]:1;
 let rng=advanceATRng(seed,skip),historyBits=0,validCount=0;
 for(let step=skip+1;step<=maxSteps;step++){
@@ -727,14 +727,19 @@ const QL_MARK_5={sec:0,mk:'⑤',mkColor:'#7fd4ff'},QL_MARK_9={sec:4,mk:'⑨',mkC
 const getQuickloadMark=(p)=>(p.qlSec===0?QL_MARK_5:QL_MARK_9);
 const quickloadItemSet=p=>p.checkSet||(p.checkSet=new Set(p.checkItems));
 const QL_SOLO={sec:1,mk:STR_SOLO,mkColor:'#f9b'},QL_PARTY={sec:2,mk:STR_PARTY,mkColor:'#ffd700'};
+function setRouteCosts(result,costs){
+result.astar=minAstar(costs);
+if(costs.length>1)result.astarText=costs.map(fmtStepD).join(' / ');
+}
 function scanQuickloadFloors(eng,p,modeA,modeB){
 const checkSet=quickloadItemSet(p),hitTypes=[],multi=[];
 const useB10=p.wantAstar&&p.isB9F;
-let firstHitFloor=-1,astarBoxes=null;
+let firstHitFloor=-1,firstBoxes=null,costs=[];
 for(const f of p.targetFloors){
 if(f>=eng.floorCount||eng.di[f][8]<p.reqCount)continue;
 const prefixStr=`B${f+1}F `;
 let boxes=null,fHtml='';
+if(useB10)costs=[];
 for(let i=0;i<2;i++){
 const mode=i===0?modeA:modeB;
 if(!mode)break;
@@ -744,22 +749,25 @@ if(hitIdx.length<p.reqCount)continue;
 const line=`<span style="color:${mode.mkColor};font-size:11px">${prefixStr}${mode.mk} x${hitIdx.length}</span>`;
 if(useB10)fHtml=fHtml?fHtml+'<br>'+line:line;
 else hitTypes.push(line);
+if(p.wantAstar)costs.push(calcCrossFloorChestRouteCost(eng,f,hitIdx,[]));
 if(boxes===null)boxes=hitIdx;
 }
 if(boxes===null)continue;
 if(useB10){
-multi.push({jumpFloor:f,displayHtml:fHtml,astar:calcCrossFloorChestRouteCost(eng,f,boxes,[]),isB10:f===9,isX3:boxes.length>p.reqCount});
+const row={jumpFloor:f,displayHtml:fHtml,isB10:f===9,isX3:boxes.length>p.reqCount};
+setRouteCosts(row,costs);
+multi.push(row);
 }else if(firstHitFloor===-1){
 firstHitFloor=f;
-if(p.wantAstar)astarBoxes=boxes;
+firstBoxes=boxes;
 }
 }
 if(useB10)return multi.length?multi:null;
 if(hitTypes.length===0)return null;
 const res={jumpFloor:firstHitFloor,displayHtml:hitTypes.join('<br>')};
-if(astarBoxes){
-res.astar=calcCrossFloorChestRouteCost(eng,firstHitFloor,astarBoxes,[]);
-if(astarBoxes.length>p.reqCount)res.isX3=true;
+if(p.wantAstar){
+setRouteCosts(res,costs);
+if(firstBoxes.length>p.reqCount)res.isX3=true;
 }
 return res;
 }
@@ -782,10 +790,6 @@ found=true;
 return found;
 }
 const JFIRE_WP_SET=new Set(["Sainted soma"]);
-function setRouteCosts(result,costs){
-result.astar=minAstar(costs);
-if(costs.length>1)result.astarText=costs.map(fmtStepD).join(' / ');
-}
 function setWpTargetAstar(eng,o,wpFloor,routes,wpPartyIdx,wpSoloIdx){
 const cases=[wpPartyIdx,wpSoloIdx].filter((bx,i)=>bx.length&&(!i||''+bx!==''+wpPartyIdx));
 const costs=bx=>routes.map(floors=>calcCrossFloorChestRouteCost(eng,wpFloor,bx,floors));
@@ -1222,7 +1226,8 @@ foundSpecialFloors.push(elistInfo);
 }
 if(requireBugFloorHit&&!foundSpecialFloors.length)return null;
 if(searchOnlyWithD&&!hasAnyD)return null;
-if(searchOnlyWithD&&wantsSpecial&&effectiveElistCond!=='MULTI_SPECIAL'&&!foundSpecialFloors.some(info=>info.dValue>0&&info.isSpecialMatch))return null;
+const needD=searchOnlyWithD&&effectiveElistCond!=='MULTI_SPECIAL';
+if(needD&&wantsSpecial&&!foundSpecialFloors.some(info=>info.dValue>0&&info.isSpecialMatch))return null;
 if(wantsSpecial&&specialHitCount<minHits)return null;
 const lowFloors=Math.min(origFloors,bugFloors);
 const elistHtmlStr=foundSpecialFloors.map(info=>{
@@ -1238,7 +1243,7 @@ const locHtml=LocaHtmlFromData(peekLocDataCached(seed,targetRankKey),conds);
 const bugIcon=isFloorIncreased?'📈':'';
 let fastHtml='',fastCost;
 if(job.params.fastFloor){
-const hit=foundSpecialFloors.find(info=>info.isSpecialMatch);
+const hit=foundSpecialFloors.find(info=>info.isSpecialMatch&&(!needD||info.dValue>0));
 if(!hit)return null;
 for(let f=0;f<hit.floor-1;f++)needFloor(searchEngine,f);
 const fastRes=buildFastestMapHtml(searchEngine,!job.params.fastFloor.showFloors,hit.floor-1);

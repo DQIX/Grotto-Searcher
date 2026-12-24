@@ -1054,12 +1054,11 @@ const tags=row.classList.contains('srs-rr')?tagLines(row):[];
 for(const s of lines)if(+s.dataset.f<fc)tags.push(s.textContent.trim());
 lines=tags;
 }
-let resultText=lines.filter(keepLine).join(' / ');
-if(!grouped&&(/^(B3F|B4F|B9F|B10F)\s+(Solo|Party|一人旅|即開)/i.test(resultText)||/^B\d+F\s+[⑤⑨]\s*x/.test(resultText))){
-const itemName=el.closest('#searchGrid').dataset.searchItem;
-if(itemName)resultText=`${getDispItem(itemName)} ${resultText}`;
-}
-return`${rank},${seed},${resultText}${el.dataset.hasD==='true'?',D':''}\n`;
+lines=lines.filter(keepLine);
+const hit=grouped?-1:lines.findIndex(s=>/^B\d+F\s+(?:(?:Solo|Party|一人旅|即開)\s|[⑤⑨]\s*x)/i.test(s));
+const itemName=hit>=0&&el.closest('#searchGrid').dataset.searchItem;
+if(itemName)lines[hit]=`${getDispItem(itemName)} ${lines[hit]}`;
+return`${rank},${seed},${lines.join(' / ')}${el.dataset.hasD==='true'?',D':''}\n`;
 };
 const flushSeedRows=()=>{
 if(!seedRows.length)return;
@@ -1080,7 +1079,8 @@ flushSeedRows();
 const text=item.innerText.trim();
 if(!text)continue;
 const[first,...lines]=text.split('\n',csv?1:undefined);
-const seed=first.match(/^[0-9A-F]{4,}/i),rank=first.match(/\(Rank\s*([0-9A-F]{2})\)/i);
+const seed=first.match(/^[0-9A-F]{4,}/i),rank=first.match(/\(Rank\s*([0-9A-F]{2})\)(.*)/i);
+if(rank)lines.unshift(rank[2]);
 rows.push(formatRow(item,rank?rank[1].toUpperCase():'--',seed?seed[0].toUpperCase():'',!csv&&lines.map(s=>s.trim()).filter(Boolean)));
 }
 flushSeedRows();
