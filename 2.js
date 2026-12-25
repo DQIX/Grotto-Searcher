@@ -31,10 +31,10 @@ const location=parseLocationCode(conds&&conds.location);
 const baseQ=parseBaseQuality(conds&&conds.bq);
 return{location,baseQ,valid:!Number.isNaN(location)&&!Number.isNaN(baseQ)};
 }
-function getLocationMax(finalQuality){
-for(const band of LOCATION_FQ_BANDS)if(finalQuality<=band.fqMax)return band.locationMax;
+function locationFromR3(r3,finalQuality){
+for(const band of LOCATION_FQ_BANDS)if(finalQuality<=band.fqMax)return r3%band.locationMax+1;
+return NaN;
 }
-function locationFromR3(r3,finalQuality){return(r3%getLocationMax(finalQuality))+1;}
 const BQ_MODULO=new Int32Array(256),BQ_TENTH=new Float64Array(256);
 const BQ_FQ_LO=new Int32Array(256),BQ_FQ_HI=new Int32Array(256);
 let BQ_D_FQ=BQ_MAX;
@@ -46,14 +46,9 @@ for(let b=BQ_MIN;b<=BQ_MAX;b++){
 const m=Math.floor(b/10)*2+1;
 BQ_MODULO[b]=m;
 BQ_TENTH[b]=b/10;
-let lo=BQ_MAX,hi=BQ_MIN;
-for(let r=0;r<m;r++){
-const f=calcFinalQuality(b,r);
-if(f<lo)lo=f;
-if(f>hi)hi=f;
-}
+const lo=calcFinalQuality(b,0);
 BQ_FQ_LO[b]=lo;
-BQ_FQ_HI[b]=hi;
+BQ_FQ_HI[b]=calcFinalQuality(b,m-1);
 if(b>=BQ_D_MIN&&lo<BQ_D_FQ)BQ_D_FQ=lo;
 }
 const bqScanRangeCache={};
@@ -124,15 +119,11 @@ const s=atFromRng(lcg(lcg(t)));
 }
 return SEED_TO_TIMERS_CACHE[seed]||[];
 }
-function timerToR1R3(timer){
-const x1=lcg(timer);
-return{r1:atFromRng(x1),r3:atFromRng(lcg(lcg(x1)))};
-}
 function forEachLocation(seed,fqMin,fqMax,addLoc){
 let emptyTimers=0;
 const timers=getSeedTimers(seed),scan=getBaseQScanRange(fqMin,fqMax);
 for(const timer of timers){
-const{r1,r3}=timerToR1R3(timer);
+const x1=lcg(timer),r1=atFromRng(x1),r3=atFromRng(lcg(lcg(x1)));
 const locToBq={};
 for(let baseQ=scan.lo;baseQ<=scan.hi;baseQ++){
 const finalQ=calcFinalQuality(baseQ,r1);
@@ -172,7 +163,7 @@ function peekLocDataCached(seed,targetRankKey){
 return _cachedLocData&&_cachedLocSeed===seed&&_cachedLocRankKey===targetRankKey?_cachedLocData:null;
 }
 function getLocDataCached(seed,targetRankKey){
-if(!(typeof seed==='number'&&seed%1===0)||seed<0||seed>LOCATION_SEED_MAX||targetRankKey==null)return null;
+if(!Number.isInteger(seed)||seed<0||seed>LOCATION_SEED_MAX||targetRankKey==null)return null;
 if(!peekLocDataCached(seed,targetRankKey)){
 _cachedLocData=calcLocations(seed,targetRankKey);
 _cachedLocSeed=seed;
@@ -186,7 +177,7 @@ return!!bqs
 &&(targetLocNum===null||locNum===targetLocNum)
 &&(targetBqNum===null||bqs.has(targetBqNum));
 }
-function hex4(n){return n.toString(16).toUpperCase().padStart(4,'0');}
+function hex4(n,digits=4){return n.toString(16).toUpperCase().padStart(digits,'0');}
 function dispName(eng){return DISPLAY_LANG!=='EN'?eng.mapNameJP:eng.mapName;}
 function dispBoss(eng){return DISPLAY_LANG!=='EN'?eng.bossNameJP:eng.bossName;}
 function resolveRankKey(rStr,rankNum){
@@ -223,7 +214,6 @@ const{location,baseQ,valid}=filters;
 if(!valid)return false;
 const bqCount=conds.bqCount||"";
 if(location===null&&baseQ===null&&!searchFilterLoc&&!bqCount)return true;
-if(seed>LOCATION_SEED_MAX||targetRankKey==null)return false;
 const locData=getLocDataCached(seed,targetRankKey);
 if(!locData)return false;
 const noLoc=locData.outputOrder.length===0;
@@ -256,8 +246,9 @@ function checkUltimateCondsMatch(engine,seed,targetRankKey,conds,searchFilterLoc
 resetLocationCache();
 return checkBasicConds(engine,conds)&&checkLocationBQ(seed,conds,searchFilterLoc,targetRankKey);
 }
+const tagGap='<span class="tag-gap"> </span>';
 function makeDBadge(dValue){
-return dValue>0?` <span class="flag-d">${dValue}</span>`:'';
+return dValue>0?`${tagGap}<span class="flag-d">${dValue}</span>`:'';
 }
 function getElistMonsterBadge(envType,floorMR,targetCount){
 const names=[];
@@ -289,7 +280,9 @@ result.specialHitDetails.push(`B${floor}F: ${info.state}${makeDBadge(info.dValue
 if(result.jumpToFloor===-1)result.jumpToFloor=floor-1;
 if(info.dValue>0)result.hasMatchedD=true;
 }
-function checkElistAndD(searchEngine,conds,searchOnlyWithD){
+const SPECIAL_MIN_SIZE=14;
+function needFloor(eng,f){if(!eng.floorSlot||!eng.floorSlot[f])eng.createFloor(f);}
+function checkElistAndD(searchEngine,conds,searchOnlyWithD,lazy=false){
 const result={match:true,specialHitDetails:[],jumpToFloor:-1,hasMatchedD:false,floors:null};
 const elist=conds.elist,multi=elist==='MULTI_SPECIAL';
 if(!(elist||conds.onlyMon||searchOnlyWithD))return result;
@@ -300,6 +293,10 @@ let elistMatched=!elist,onlyMatched=!conds.onlyMon;
 const specials=multi?[]:null;
 const envType=searchEngine.details[3];
 for(let f=0;f<searchEngine.floorCount;f++){
+if(lazy){
+if(searchEngine.getFloorWidth(f)<SPECIAL_MIN_SIZE)continue;
+needFloor(searchEngine,f);
+}
 const info=getFloorElistInfo(searchEngine,f);
 if(!info.state)continue;
 if(info.dValue>0)hasAnyD=true;
@@ -351,8 +348,7 @@ continue;
 }
 if(key==='ghost'){
 const gs=[];
-scanGhostStairs(searchEngine.di[f],gs);
-if(gs.length>0){
+if(scanGhostStairs(searchEngine,f,gs)){
 const at=gs.join(', ');
 det.push(ghostLineHtml(f,at));
 (result.ghost||(result.ghost=[])).push([f,at]);
@@ -366,7 +362,7 @@ det.push(`<span class="an-stair">${fl}${TKB3_0}</span>`);
 mark('stair',f);
 }
 if(anom.hasInaccessibleChest){
-if(anom.totalChests===1){
+if(searchEngine.di[f][8]===1){
 det.push(`<span class="an-empty">${fl}${TKB1_3}</span>`);
 mark('nochest',f);
 }else{
@@ -374,12 +370,12 @@ det.push(`<span class="an-chest">${fl}${TKB1_1}</span>`);
 }
 mark('tkb',f);
 }
-if(anom.hasChamber){
+if(anom.isolatedRegions.length){
 if(firstChamber===-1)firstChamber=f;
 else mark('multi_chamber',firstChamber);
 if(anom.isolatedRegions.length>=2)mark('multi_region',f);
 const countBadges=anom.isolatedRegions.map(size=>`<span class="k12">${size}</span>`).join('');
-det.push(`<span class="an-chamber">${fl}${TKB2_1} ${countBadges}</span>`);
+det.push(`<span class="an-chamber">${fl}${TKB2_1}${tagGap}${countBadges}</span>`);
 mark('chamber',f);
 if(key==='tkb_chamber'&&anom.hasInaccessibleChest&&hasChestInChamber(searchEngine,f))mark(key,f);
 }
@@ -520,9 +516,6 @@ if(location!==null)break;
 return matchedLocs.length>0
 ?`<span class="loc-tag">${matchedLocs.join(' / ')}</span>`:"";
 }
-function getLocHtmlCached(seed,targetRankKey,conds){
-return LocaHtmlFromData(getLocDataCached(seed,targetRankKey),conds);
-}
 function matchReqBoxes(counts,reqBox){
 const boxStr=[];
 for(let r=10;r>=1;r--){
@@ -549,10 +542,10 @@ const matchTagsHtml=({specialHitDetails},{anomalyDetails})=>
 +(anomalyDetails.length>0?`<div class="an-list">${anomalyDetails.join('')}</div>`:'');
 function buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match,astar='',mid='',item='',tail=''}){
 const{boxHtml,elistResult,anomResult}=match;
-const locHtml=getLocHtmlCached(seed,targetRankKey,conds);
+const locHtml=LocaHtmlFromData(getLocDataCached(seed,targetRankKey),conds);
 return`${seedTagHtml(seed)}${rankTagHtml(rStr)}${astar}<br>
-<span style="color:#0ff;font-size:11px${item&&';margin-bottom:2px;display:inline-block;'}">${dispName(searchEngine)}</span>${locHtml}${mid}
-<div class="mt4">${boxHtml}</div>${item&&`<div class="mt4">${item}</div>`}${matchTagsHtml(elistResult,anomResult)}${tail}`;
+<span style="color:#0ff;font-size:11px">${dispName(searchEngine)}</span>${locHtml}${mid}
+${boxHtml&&`<div class="mt4">${boxHtml}</div>`}${item&&`<div class="mt4">${item}</div>`}${matchTagsHtml(elistResult,anomResult)}${tail}`;
 }
 const matchJumpFloor=(elistResult,anomResult)=>elistResult.jumpToFloor!==-1?elistResult.jumpToFloor:anomResult.jumpToFloor;
 function buildAtOffsetsHtml(foundOffsets){
@@ -667,23 +660,23 @@ atinfo.frame=battleATContext(N,atinfo.deft,userDeft);
 const valsBuffer=new Int32Array(10),rows=AT_PATTERN_TABLES[pType]||[],foundByStart=new Map();
 const skip=atScanSkip(maxSteps);
 const effMinStart=skip?atinfo.frame.firstUnused[0]:1;
-let rng=advanceATRng(seed,skip),historyBits=0,validCount=0;
+let rng=advanceATRng(seed,skip),historyBits=0;
 for(let step=skip+1;step<=maxSteps;step++){
 rng=lcg(rng);
 const val=atFromRng(rng);
 historyBits=((historyBits<<1)|(passesATThreshold(val,threshold)?1:0))&1023;
 valsBuffer[step%10]=val;
-validCount++;
 for(const row of rows){
-if(validCount<row.length||!row.accept[historyBits&row.mask])continue;
+if(step-skip<row.length||!row.accept[historyBits&row.mask])continue;
 const startStep=step-row.length+1;
 if(startStep>=effMinStart&&!foundByStart.has(startStep)){
 foundByStart.set(startStep,{start:startStep,valsHtml:formatATPtnHTML(row.length,step,valsBuffer,historyBits)});
 }
 }
 }
+if(!foundByStart.size)return false;
 atinfo.offsets=[...foundByStart.values()].sort((a,b)=>a.start-b.start);
-return foundByStart.size>0;
+return true;
 }
 function scanDropPatternStarts(seed,key,slots,firstStart,lastStart,limit){
 const patterns=SI_PATTERN_INDICES[key];
@@ -713,22 +706,12 @@ engine.trackOverflow=job.conds.anomaly==='softlock';
 if(job.processor==='fastest')engine.force16Floors=job.params.fastestMode==='maxtile'&&!job.params.metricConds&&!isElistMetric(job.params.metricType);
 }
 const CHEST_TIMER_OFFSET=5;
-const meetsQuickloadBasicReq=(eng,p)=>eng.floorCount>p.targetFloors[0];
-const ITEM_BASIC_REQS={
-free:(eng,p)=>eng.floorCount>=p.reqFloorCount,
-quickload:meetsQuickloadBasicReq,
-quickload9:meetsQuickloadBasicReq,
-quickload9all:eng=>eng.floorCount>=4,
-third:(eng,p)=>eng.floorCount>p.targetFloors[1],
-jfire:eng=>eng.monsterRank===9&&eng.floorCount>=9,
-tk:eng=>eng.floorCount>=3,
-};
 const QL_MARK_5={sec:0,mk:'⑤',mkColor:'#7fd4ff'},QL_MARK_9={sec:4,mk:'⑨',mkColor:'#b19cd9'};
-const getQuickloadMark=(p)=>(p.qlSec===0?QL_MARK_5:QL_MARK_9);
+const getQuickloadMark=p=>p.qlSec==null?null:p.qlSec===0?QL_MARK_5:QL_MARK_9;
 const quickloadItemSet=p=>p.checkSet||(p.checkSet=new Set(p.checkItems));
 const QL_SOLO={sec:1,mk:STR_SOLO,mkColor:'#f9b'},QL_PARTY={sec:2,mk:STR_PARTY,mkColor:'#ffd700'};
-function setRouteCosts(result,costs){
-result.astar=minAstar(costs);
+function setRouteCosts(result,costs,rankCost=minAstar(costs)){
+result.astar=rankCost;
 if(costs.length>1)result.astarText=costs.map(fmtStepD).join(' / ');
 }
 function scanQuickloadFloors(eng,p,modeA,modeB){
@@ -771,7 +754,8 @@ if(firstBoxes.length>p.reqCount)res.isX3=true;
 }
 return res;
 }
-function scanWpFirstTwo(eng,p,fIdx,uniSec,wpSet,soloColor,hits,soloIdx,partyIdx,partyNames){
+function scanWpFirstTwo(eng,p,fIdx,wpSet,soloColor,hits,soloIdx,partyIdx,partyNames){
+const uniSec=p.qlSec;
 const soloNames=uniSec==null?eng.getFloorItemNames(fIdx,1):partyNames;
 let found=false;
 const limit=Math.min(2,soloNames.length);
@@ -789,7 +773,7 @@ found=true;
 }
 return found;
 }
-const JFIRE_WP_SET=new Set(["Sainted soma"]);
+const SOMA="Sainted soma",S3_ITEMS=["Sage's elixir",SOMA],JFIRE_WP_SET=new Set([SOMA]);
 function setWpTargetAstar(eng,o,wpFloor,routes,wpPartyIdx,wpSoloIdx){
 const cases=[wpPartyIdx,wpSoloIdx].filter((bx,i)=>bx.length&&(!i||''+bx!==''+wpPartyIdx));
 const costs=bx=>routes.map(floors=>calcCrossFloorChestRouteCost(eng,wpFloor,bx,floors));
@@ -804,8 +788,10 @@ valid=targets.includes(item)&&!(laterTargets&&laterTargets.includes(eng.getBoxIt
 }
 return{valid,item,rank};
 }
-const DUNGEON_CHECKERS={
-free:(eng,p)=>{
+function DUNGEON_CHECKERS(eng,p,basic,mark){
+const k=p.checker;
+if(k==='free'){
+if(basic)return eng.floorCount>=p.reqFloorCount;
 const groupHits=[],used=new Map(),total=p.groups.length;
 let hopeless=false;
 const place=i=>{
@@ -851,11 +837,20 @@ return false;
 };
 if(!place(0))return null;
 return{jumpFloor:p.groups[0].floor-1,displayHtml:groupHits.join('<br>'),specialStyle:"1px solid #08c"};
-},
-quickload:(eng,p)=>scanQuickloadFloors(eng,p,QL_SOLO,QL_PARTY),
-quickload9:(eng,p)=>scanQuickloadFloors(eng,p,getQuickloadMark(p)),
-quickload9all:(eng,p)=>{
-const{sec,mk,mkColor}=getQuickloadMark(p);
+}
+if(k==='quickload'||k==='quickload9'){
+if(basic)return eng.floorCount>p.targetFloors[0];
+if(k==='quickload')return scanQuickloadFloors(eng,p,QL_SOLO,QL_PARTY);
+return scanQuickloadFloors(eng,p,getQuickloadMark(p));
+}
+if(k==='quickload9all'){
+if(basic)return eng.floorCount>=4;
+const mode=mark||getQuickloadMark(p);
+if(!mode){
+const solo=DUNGEON_CHECKERS(eng,p,false,QL_SOLO),party=DUNGEON_CHECKERS(eng,p,false,QL_PARTY);
+return solo&&party?[solo,party]:solo||party;
+}
+const{sec,mk,mkColor}=mode;
 const checkSet=quickloadItemSet(p),anchorSet=p.anchorSet||(p.anchorSet=new Set(p.anchorFloors)),hitFloors=[];
 let anchorHit=false;
 for(let f=2;f<eng.floorCount;f++){
@@ -863,18 +858,19 @@ const isAnchor=anchorSet.has(f);
 const threshold=isAnchor?p.anchorThreshold:p.otherThreshold;
 if(eng.di[f][8]<threshold)continue;
 const names=eng.getFloorItemNames(f,sec);
-let cnt=0;
-for(let b=0;b<names.length;b++)if(checkSet.has(names[b]))cnt++;
+let cnt=0,mask=0;
+for(let b=0;b<names.length;b++)if(checkSet.has(names[b])){cnt++;mask|=1<<b;}
 if(cnt>=threshold){
-hitFloors.push({f,cnt});
+hitFloors.push({f,cnt,mask});
 if(isAnchor)anchorHit=true;
 }
 }
 if(hitFloors.length<2||anchorSet.size&&!anchorHit||p.needOneWith&&!hitFloors.some(h=>h.cnt>=p.needOneWith))return null;
 const parts=hitFloors.map(h=>`<span style="color:${mkColor};font-size:11px">B${h.f+1}F ${mk} x${h.cnt}</span>`);
-return{jumpFloor:hitFloors[0].f,displayHtml:parts.join('<br>')};
-},
-third:(eng,p)=>{
+return{hitFloors,jumpFloor:hitFloors[0].f,displayHtml:parts.join('<br>')};
+}
+if(k==='third'){
+if(basic)return eng.floorCount>p.targetFloors[1];
 const[f1,f2]=p.targetFloors;
 const chests=[];
 for(const f of p.targetFloors){
@@ -891,19 +887,18 @@ setRouteCosts(res,[calcCrossFloorChestRouteCost(eng,f1,[2],[f2]),calcCrossFloorC
 res.astarTitle=''+T('Forward / Reverse full A* route','順走 / 逆走完整 A* 路線','順走 / 逆走の完全 A* ルート');
 }
 return res;
-},
-jfire:(eng,p)=>{
-const uniSec=p.qlSec;
-const checkSec=uniSec==null?2:uniSec;
-const SOMA="Sainted soma",ELIXIR="Sage's elixir";
+}
+if(k==='jfire'){
+if(basic)return eng.monsterRank===9&&eng.floorCount>=9;
+const checkSec=p.qlSec==null?2:p.qlSec;
 const b9=eng.getFloorItemNames(8,checkSec);
 const b10=p.wantAstar&&eng.floorCount>9&&eng.getFloorItemNames(9,checkSec);
 const scanWp=(wpFloor,partyNames,chooseShortest)=>{
 const wpHits=[],wpSoloIdx=[],wpPartyIdx=[];
-if(partyNames[2]===SOMA||!scanWpFirstTwo(eng,p,wpFloor,uniSec,JFIRE_WP_SET,"#f9d",wpHits,wpSoloIdx,wpPartyIdx,partyNames))return null;
+if(partyNames[2]===SOMA||!scanWpFirstTwo(eng,p,wpFloor,JFIRE_WP_SET,"#f9d",wpHits,wpSoloIdx,wpPartyIdx,partyNames))return null;
 let best=null;
 for(let fIdx=8;fIdx<=wpFloor+1&&fIdx<eng.floorCount;fIdx++){
-const c=checkTKThirdChest(eng,fIdx,checkSec,[SOMA,ELIXIR],fIdx===8?b9:fIdx===9&&b10);
+const c=checkTKThirdChest(eng,fIdx,checkSec,S3_ITEMS,fIdx===8?b9:fIdx===9&&b10);
 if(!c.valid||c.rank!=='S')continue;
 const target={det:`B${fIdx+1}F S3: ${getDispItem(c.item)}`};
 if(p.wantAstar)setWpTargetAstar(eng,target,wpFloor,[[fIdx]],wpPartyIdx,wpSoloIdx);
@@ -923,12 +918,12 @@ if(!b10)return main;
 const extra=scanWp(9,b10,true);
 if(extra)extra.isJfireB10=true;
 return main||extra?[main,extra].filter(Boolean):null;
-},
-tk:(eng,p)=>{
+}
+if(k==='tk'){
+if(basic)return eng.floorCount>=3;
 const wpSet=p.wpSet||(p.wpSet=new Set(p.wpTargets)),wpHits=[],wpSoloIdx=[],wpPartyIdx=[];
-const uniSec=p.qlSec;
-const shift=uniSec==null?0:uniSec-2;
-const checkWp=(fIdx,names)=>scanWpFirstTwo(eng,p,fIdx,uniSec,wpSet,"#f9b",wpHits,wpSoloIdx,wpPartyIdx,names);
+const shift=p.qlSec==null?0:p.qlSec-2;
+const checkWp=(fIdx,names)=>scanWpFirstTwo(eng,p,fIdx,wpSet,"#f9b",wpHits,wpSoloIdx,wpPartyIdx,names);
 const names3=eng.getFloorItemNames(2,2+shift);
 const wp3=checkWp(2,names3);
 if(p.isMonsterBox){
@@ -966,7 +961,7 @@ if(!best||res.astar!=null&&(best.astar==null||res.astar<best.astar))best=res;
 }
 return best;
 }
-};
+}
 function countFloorTiles(eng,f){
 const di=eng.di[f];
 const W=di[2],H=di[3];
@@ -990,26 +985,19 @@ const a=getFloorAnomalies(eng,f);
 let mx=0;for(const s of a.isolatedRegions)if(s>mx)mx=s;
 return mx>=3?mx:null;
 }
-function countFloorGhostStairs(eng,f,gs){
-const c=scanGhostStairs(eng.di[f],gs);
-return c>0?c:null;
-}
 const readFloorElistOfs=(eng,f,info)=>parseInt((info||getFloorElistInfo(eng,f)).hex,16);
 function countFloorFlag0(eng,f,info){
-const d=(info||getFloorElistInfo(eng,f)).dValue;
-return d>0?d:null;
+return(info?info.dValue:elistTileStats(eng,f).D)||null;
 }
-function needFloor(eng,f){if(!eng.floorSlot||!eng.floorSlot[f])eng.createFloor(f);}
 function collectMetricPerFloor(eng,metricFn,floors,hitFloors){
 const out=[],fc=eng.floorCount;
 const n=hitFloors?hitFloors.length:floors?floors.length:fc;
-const gs=metricFn===countFloorGhostStairs?[]:null;
+const gs=metricFn===scanGhostStairs?[]:null;
 for(let i=0;i<n;i++){
 const info=hitFloors&&hitFloors[i];
 const f=info?info.floor-1:floors?floors[i]:i;
 if(f>=fc)continue;
 if(floors)needFloor(eng,f);
-if(gs)gs.length=0;
 const val=metricFn(eng,f,gs||info);
 if(val==null)continue;
 const W=eng.getFloorWidth(f);
@@ -1017,7 +1005,6 @@ out.push({f,val,info,dim:W+'x'+W,at:gs?ghostLineHtml(f,gs.join(', ')):''});
 }
 return out;
 }
-const spawnBytes=rows=>rows.length*28+rows.g;
 function collectElistOfsPerFloor(eng,ranks,smallest){
 let deepest=null;
 const maps=ranks.map(rank=>{
@@ -1038,7 +1025,7 @@ if(!best||f>=best.floors||floorMRAt(1,f)!==floorMRAt(1,f-1)){
 best=null;
 for(const map of maps){
 if(f>=map.floors)continue;
-const n=spawnBytes(getSpawnList(env,floorMRAt(map.mr,f)));
+const n=getSpawnList(env,floorMRAt(map.mr,f)).fg;
 if(!best||(smallest?n<bytes:n>bytes)){best=map;bytes=n;}
 }
 }
@@ -1079,7 +1066,7 @@ if(sum===null)return null;
 let html=`<div class="mt4"><span style="color:#ffc90e;font-weight:bold;font-size:14px">${fmtStep(sum)}</span></div>`;
 if(pf){
 const floors=pf.map((c,f)=>{const isGoal=(!hasLimit&&f===limit-1);return`<span style="color:${isGoal?'#fc6':'#9ab'}">B${f+1}F${isGoal?'✦':''}<b style="color:#cde">${fmtStep(c)}</b></span>`;}).join('<span style="color:#445"> · </span>');
-html+=`<div style="margin-top:3px;font-size:11px;font-family:monospace;line-height:1.7">${floors}</div>`;
+html+=`<div class="mt4" style="font-size:11px;font-family:monospace;line-height:1.7">${floors}</div>`;
 }
 return{html,cost:sum};
 }
@@ -1095,30 +1082,28 @@ const{conds,searchFilterLoc,params}=job;
 const fastest=job.processor==='fastest',item=job.processor==='item';
 const{searchOnlyWithD}=params;
 engine.calculateDetail(true);
-if(item&&!ITEM_BASIC_REQS[params.checker](engine,params))return null;
+if(item&&!DUNGEON_CHECKERS(engine,params,true))return null;
 if(!checkUltimateCondsMatch(engine,seed,targetRankKey,conds,searchFilterLoc))return null;
 if(fastest&&params.fastestMode==='map'&&!params.slowest&&engine.details[0]===12&&parseInt(conds.boss)!==12)return null;
 if(!checkOnlyMonPossible(engine,conds))return null;
-if(fastest||item||needsMapGeneration(conds,searchOnlyWithD))engine.createDungeonDetail();
+const full=fastest||item||conds.hasBoxCond||conds.anomaly!=='';
+if(full)engine.createDungeonDetail();
 const boxHtml=ChestHtml(engine,conds);
 if(boxHtml===null)return null;
-const hitResult=item&&DUNGEON_CHECKERS[params.checker](engine,params);
+const hitResult=item&&DUNGEON_CHECKERS(engine,params,false);
 if(item&&!hitResult)return null;
-const elistResult=checkElistAndD(engine,conds,searchOnlyWithD);
+const elistResult=checkElistAndD(engine,conds,searchOnlyWithD,!full);
 if(!elistResult.match)return null;
 const anomResult=checkAnomalies(engine,conds);
 if(!anomResult.match)return null;
 return{boxHtml,elistResult,anomResult,hitResult};
 }
-const SPECIAL_MIN_SIZE=14;
 function canFloorMatch(eng,f,elistCond,onlyMon){
 const env=eng.details[3],floorMR=floorMRAt(eng.details[2],f);
 if(onlyMon&&!matchesOnlyMonFloor(env,floorMR,onlyMon))return false;
 if(elistCond==='SIZE_15')return eng.getFloorWidth(f)===15;
 return elistCond!=='4'||getSpawnList(env,floorMR).length===8;
 }
-let maxSpawnBytes=0;
-for(const floors of Object.values(SPAWN_DB))for(const rows of Object.values(floors))maxSpawnBytes=Math.max(maxSpawnBytes,spawnBytes(rows));
 function canFloorBeSpecial(eng,f,job){
 const memo=job.seedFloors||(job.seedFloors={seed:-1,able:[]});
 if(memo.seed!==eng.MapSeed){
@@ -1127,7 +1112,7 @@ memo.able.length=0;
 }
 if(memo.able[f]===undefined){
 needFloor(eng,f);
-const slot=eng.floorSlot[f],{A,B,D}=slot.elist||(slot.elist=elistTileStats(eng.di[f]));
+const{A,B,D}=elistTileStats(eng,f);
 memo.able[f]=D>0||A+4+B*8+maxSpawnBytes>=0x2B34;
 }
 return memo.able[f];
@@ -1204,7 +1189,7 @@ let boxHtml="";
 if(conds.hasBoxCond){
 const boxText=matchHostBoxes(searchEngine,bugFloors,conds.reqBox);
 if(boxText===null)return null;
-boxHtml=`<div class="mt4"><span class="chest-req compact">${boxText}</span></div>`;
+boxHtml=`<div class="mt4"><span class="chest-req">${boxText}</span></div>`;
 }
 const canBeSpecial=f=>canFloorBeSpecial(searchEngine,f,job);
 if(mustHit&&targets.filter(canBeSpecial).length<minHits)return null;
@@ -1252,10 +1237,10 @@ fastHtml=fastRes.html;
 fastCost=fastRes.cost;
 }
 const html=`${seedTagHtml(seed,15)}${rankTagHtml(rStr)}<br>
-<div style="background:#111;padding:4px 8px;border-radius:4px;margin:4px 0;border:1px solid #333;">
+<div style="background:#111;padding:4px 8px;border-radius:4px;margin:var(--inner-gap) 0;border:1px solid #333;">
 <span style="color:#aaa;font-size:11px">[Source] ${origName} | B${origFloors}F | ${origBoss}</span><br>
 <span style="color:#f8f;font-size:11px">[Bug] ${bugName} | B${bugFloors}F | ${bugBoss} ${bugIcon}</span>
-</div>${locHtml}${boxHtml}<div style="padding-top:2px;">${elistHtmlStr}</div>${fastHtml}`;
+</div>${locHtml}${boxHtml}<div class="mt4">${elistHtmlStr}</div>${fastHtml}`;
 return fastCost===undefined?{seed,rStr,html,hasD:hasAnyD}:{seed,rStr,html,hasD:hasAnyD,sortCost:fastCost};
 }finally{searchEngine.force16Floors=false;}
 },
@@ -1266,6 +1251,34 @@ if(!match)return null;
 const{elistResult,hitResult}=match;
 const multi=Array.isArray(hitResult);
 const buildResult=row=>{
+if(row.hitFloors){
+const floors=row.hitFloors,first=floors.find(h=>h.cnt>=2);
+const boxes=[],targets=[],leg={stop:null,exit:false};
+let rankCost=null,all=0;
+for(let f=0,i=0;i<floors.length;f++){
+const hit=floors[i];
+let cost;
+if(f===hit.f){
+boxes.length=0;
+for(let b=0;b<3;b++)if(hit.mask&(1<<b))boxes.push(b);
+leg.stop=null;
+leg.exit=++i<floors.length;
+cost=calcCrossFloorChestRouteCost(searchEngine,f,boxes,targets,leg);
+if(hit===first&&leg.stop!==null){
+const prefix=first===floors[0]?all:calcWalkCostUpToFloor(searchEngine,f);
+if(prefix!==null)rankCost=prefix+leg.stop;
+}
+}else cost=calcFloorWalkCost(searchEngine,f);
+if(cost===null){
+all=null;
+if(f<first.f)rankCost=calcCrossFloorChestRouteCost(searchEngine,first.f,[0,1,2].filter(b=>first.mask&(1<<b)),targets);
+break;
+}
+all+=cost;
+}
+setRouteCosts(row,[rankCost,all],rankCost);
+row.astarTitle=''+T('First floor with multiple hits / All hits','最淺複數命中層／全部命中箱','最初の複数ヒット階／全ヒット宝箱');
+}
 const attr=row.astarTitle?` title="${row.astarTitle}"`:'';
 const astar=row.astar===undefined?'':` <span${attr} style="color:#ffc90e;font-size:11px;font-family:monospace;">${row.astarText===undefined?fmtStepD(row.astar):row.astarText}</span>`;
 const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match,astar,item:row.displayHtml});
@@ -1299,7 +1312,7 @@ hitFloors=match.elistResult.floors;
 searchEngine.calculateDetail(true);
 floors=listMetricSampleFloors(searchEngine,_metric!=='maxghost',params.metricEdgeSeed===undefined?job.endSeed:params.metricEdgeSeed);
 }
-const metricFn=_metric==='maxiso'?findFloorMaxChamberArea:_metric==='maxghost'?countFloorGhostStairs
+const metricFn=_metric==='maxiso'?findFloorMaxChamberArea:_metric==='maxghost'?scanGhostStairs
 :_metric==='maxflag0'?countFloorFlag0:_metric==='maxwalk'?calcFloorWalkCost:byElist?readFloorElistOfs:countFloorTiles;
 const showDim=_metric==='maxiso'||_metric==='maxghost';
 const rows=collectMetricPerFloor(searchEngine,metricFn,floors,hitFloors);
@@ -1344,25 +1357,25 @@ if(!proc)throw new Error('unknown processor: '+job.processor);
 setupMapSearch(searchEngine,job);
 const yieldStride=searchYieldStride(job.processor!=='ultimate'
 ||needsMapGeneration(job.conds,job.params.searchOnlyWithD));
-const rankOrder=job.tagOrder&&new Map((job.allRanks||job.ranks).map((rank,i)=>[rank,i]));
-const tag=(it,rank,seed,k)=>{
-if(rankOrder)it._ord=(rankOrder.get(rank)*0x10000+seed)*4096+k;
+const rankInfo=rankInfoList(job.ranks);
+const tag=(it,rankOrder,seed,k)=>{
+if(job.tagOrder)it._ord=(rankOrder*0x10000+seed)*4096+k;
 return it;
 };
-const runSeed=(rank,rStr,targetRankKey,seed,list)=>{
+const runSeed=(ri,seed,list)=>{
+const{rank,rStr,targetRankKey}=rankInfo[ri];
 searchEngine.MapSeed=seed;
 searchEngine.MapRank=rank;
 const item=proc(searchEngine,seed,rStr,targetRankKey,job);
 if(item){
 hitCount++;
-if(Array.isArray(item))item.forEach((it,k)=>list.push(tag(it,rank,seed,k)));
-else list.push(tag(item,rank,seed,0));
+if(Array.isArray(item))item.forEach((it,k)=>list.push(tag(it,ri,seed,k)));
+else list.push(tag(item,ri,seed,0));
 }
 processed++;
 };
 if(job.seedMajor||job.bySeed){
-const rankInfo=rankInfoList(job.ranks);
-const byRank=rankInfo.map(()=>[]),bySeed=!!job.bySeed;
+const bySeed=!!job.bySeed,byRank=bySeed?[[]]:rankInfo.map(()=>[]);
 const seedStride=Math.max(1,Math.round(yieldStride/rankInfo.length));
 for(let seed=job.startSeed;seed<=job.endSeed;seed++){
 if(io.cancelled())break;
@@ -1371,25 +1384,23 @@ io.progress({processed,total:totalCombos,hits:hitCount,seedHex:hex4(seed)});
 if(bySeed&&byRank[0].length>0){io.batch(byRank[0]);byRank[0]=[];}
 await io.yield();
 }
-for(let ri=0;ri<rankInfo.length;ri++){
-const{rank,rStr,targetRankKey}=rankInfo[ri];
-runSeed(rank,rStr,targetRankKey,seed,byRank[bySeed?0:ri]);
+for(let ri=0;ri<rankInfo.length;ri++)runSeed(ri,seed,byRank[bySeed?0:ri]);
 }
-}
-for(const list of byRank)if(list.length>0)io.batch(list);
+if(job.rankBatches)io.batch(byRank);
+else for(const list of byRank)if(list.length>0)io.batch(list);
 return hitCount;
 }
 let batch=[];
-for(const{rank,rStr,targetRankKey}of rankInfoList(job.ranks)){
+for(let ri=0;ri<rankInfo.length;ri++){
 if(io.cancelled())break;
 for(let seed=job.startSeed;seed<=job.endSeed;seed++){
 if(io.cancelled())break;
 if(seed%yieldStride===0){
-io.progress({processed,total:totalCombos,hits:hitCount,rStr,seedHex:hex4(seed)});
+io.progress({processed,total:totalCombos,hits:hitCount,rStr:rankInfo[ri].rStr,seedHex:hex4(seed)});
 if(batch.length>0){io.batch(batch);batch=[];}
 await io.yield();
 }
-runSeed(rank,rStr,targetRankKey,seed,batch);
+runSeed(ri,seed,batch);
 }
 }
 if(batch.length>0)io.batch(batch);

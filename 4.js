@@ -173,12 +173,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else start();
 })();
 function flushReadyResults(a){
-while(a.nextFlush<a.chunks.length){
-const items=a.slots[a.nextFlush];
-if(items===undefined&&!a.finished)return;
-a.slots[a.nextFlush]=undefined;
-a.nextFlush++;
-if(items&&items.length>0&&a.callbacks.onBatch)a.callbacks.onBatch(items);
+const{slots,callbacks}=a;
+while(a.nextFlush<slots.length){
+const items=slots[a.nextFlush];
+if(!items&&!a.finished)return;
+slots[a.nextFlush++]=undefined;
+if(items&&items.length)callbacks.onBatch(items);
 }
 }
 function updatePoolProgress(a){
@@ -243,7 +243,14 @@ a.hits+=m.hits||0;
 a.unitsDone+=a.chunks[m.chunkId].units;
 a.doneCount++;
 if(a.slots){
-a.slots[m.chunkId]=m.items||[];
+if(a.rankBatches){
+let i=m.chunkId;
+for(const items of m.items){
+if(items.length&&a.callbacks.prepare)a.callbacks.prepare(items);
+a.slots[i]=items;
+i+=a.chunks.length;
+}
+}else a.slots[m.chunkId]=m.items||[];
 flushReadyResults(a);
 }else if(a.callbacks.onBatch&&m.items&&m.items.length)a.callbacks.onBatch(m.items);
 updatePoolProgress(a);
@@ -311,11 +318,14 @@ const pool=getSearchWorkerPool();
 if(pool){
 if(poolHooks)poolHooks.requeue();
 const gen=++_dq9Gen;
-const seedSpan=job.endSeed-job.startSeed+1;
-const rankCount=(job.kind==='scan'&&job.ranks)?job.ranks.length:1;
-const chunkSize=pickChunkSize(job.kind,seedSpan*rankCount,pool.workers.length);
-const chunks=[];
-const seedMajor=job.kind==='scan'&&(!!callbacks.unordered||!!job.bySeed)&&rankCount>1;
+const ranks=job.kind==='scan'&&job.ranks,rankCount=ranks?ranks.length:1;
+const totalUnits=(job.endSeed-job.startSeed+1)*rankCount;
+const chunkSize=pickChunkSize(job.kind,totalUnits,pool.workers.length),chunks=[];
+const grouped=callbacks.unordered||job.bySeed;
+const item=job.processor==='item'&&job.params.checker!=='free';
+const seedMajor=rankCount>1&&(grouped||item&&callbacks.itemBySeed||
+(item||job.processor==='ultimate')&&needsMapGeneration(job.conds,job.params.searchOnlyWithD));
+const rankBatches=seedMajor&&!grouped?rankCount:0;
 const span=(extra,unitsPerSeed=1)=>{
 const step=Math.max(1,Math.ceil(chunkSize/unitsPerSeed));
 for(let s=job.startSeed;s<=job.endSeed;s+=step){
@@ -323,26 +333,26 @@ const e=Math.min(s+step-1,job.endSeed);
 chunks.push({chunkId:chunks.length,...extra,startSeed:s,endSeed:e,units:(e-s+1)*unitsPerSeed});
 }
 };
-if(seedMajor)span({ranks:job.ranks},rankCount);
-else if(job.kind==='scan')for(const rank of job.ranks)span({rank});
+if(seedMajor)span({},rankCount);
+else if(ranks)for(const rank of ranks)span({rank});
 else span();
 if(chunks.length===0){
 if(callbacks.onDone)callbacks.onDone({hits:0});
 return;
 }
-const totalUnits=seedSpan*rankCount;
 _dq9Active={
 gen,callbacks,chunks,totalUnits,
 unitsDone:0,hits:0,doneCount:0,
 queue:chunks.map(c=>c.chunkId),
-slots:!callbacks.unordered&&callbacks.onBatch?new Array(chunks.length):null,
+rankBatches,
+slots:!callbacks.unordered&&callbacks.onBatch?new Array(chunks.length*(rankBatches||1)):null,
 nextFlush:0,inFlight:new Map(),
-lastRStr:(job.kind==='scan'&&chunks[0].rank!==undefined)?hex2(chunks[0].rank):'',
+lastRStr:chunks[0].rank===undefined?'':hex2(chunks[0].rank),
 lastSeedHex:hex4(job.startSeed),
 finished:false,
 _retryJob:job,
 };
-broadcastToPool({type:'job',gen,job});
+broadcastToPool({type:'job',gen,job:rankBatches?{...job,rankBatches}:job});
 dispatchPoolJobs();
 startPoolWatchdog(_dq9Active);
 return;
@@ -909,19 +919,21 @@ return 0x7FFF;
 const uiChecked=id=>{const el=byId(id);return!!(el&&el.checked);};
 const readRanksToSearch=()=>byId('searchAllRanks').checked?MAP_RANK:[parseInt(uiVal('rank'))];
 const hasUltimateConds=conds=>conds.hasBoxCond||Object.keys(conds).some(k=>k!=='reqBox'&&k!=='hasBoxCond'&&conds[k]!=="");
-function getValidatedSeedRange(){
+function getValidatedSeedRange(startSeed,endSeed,digits=4){
 const minEl=byId('cond_seed_min'),maxEl=byId('cond_seed_max');
-const minStr=minEl?minEl.value.trim():"",maxStr=maxEl?maxEl.value.trim():"";
-let customMin=minStr?parseInt(minStr,16):0;
-let customMax=maxStr?parseInt(maxStr,16):0x7FFF;
-if(isNaN(customMin)||customMin<0)customMin=0;
-if(isNaN(customMax)||customMax>0x7FFF)customMax=0x7FFF;
-if(customMin>customMax){
-const t=customMin;customMin=customMax;customMax=t;minEl.value=hex4(customMin);maxEl.value=hex4(customMax);
+if(startSeed===undefined){
+startSeed=parseInt(minEl&&minEl.value,16);
+endSeed=parseInt(maxEl&&maxEl.value,16);
+if(isNaN(startSeed)||startSeed<0)startSeed=0;
+if(isNaN(endSeed)||endSeed>0x7FFF)endSeed=0x7FFF;
+}
+if(startSeed>endSeed){
+[startSeed,endSeed]=[endSeed,startSeed];
+minEl.value=hex4(startSeed,digits);
+maxEl.value=hex4(endSeed,digits);
 }
 const searchFilterLoc=true;
-const startSeed=customMin;
-const endSeed=searchFilterLoc?Math.min(customMax,LOCATION_SEED_MAX):customMax;
+if(searchFilterLoc)endSeed=Math.min(endSeed,LOCATION_SEED_MAX);
 if(startSeed>endSeed){alert(A08);return null;}
 return{startSeed,endSeed,searchFilterLoc};
 }
@@ -942,8 +954,8 @@ seedMin:'cond_seed_min',seedMax:'cond_seed_max',elist:'cond_elist',
 onlyMon:'cond_only_mon',anomaly:'cond_anomaly'
 };
 const BOX_RANK_CHARS=Array.from({length:10},(_,i)=>CHEST_RANK[i+1]);
-function getUltimateConds(){
-const getV=(id)=>{const el=byId(id);return el?el.value.trim():"";};
+function getUltimateConds(empty=false){
+const getV=id=>{const el=!empty&&byId(id);return el?el.value.trim():"";};
 const reqBox={};
 BOX_RANK_CHARS.forEach((ch,i)=>{reqBox[i+1]=parseInt(getV('cond_box_'+ch),10)||0;});
 const conds={};
@@ -957,8 +969,8 @@ function initSearchResultArea(headerHtml,progressText){
 byId('searchResults').innerHTML=`<div style="color:#aaa;font-size:13px;margin-bottom:8px;">${headerHtml||''}${B01} <span id="searchProgress" style="color:#fff;font-weight:bold">${progressText||'0%'}</span></div><div id="searchGrid" class="search-grid"></div>`;
 return{grid:byId('searchGrid'),progressSpan:byId('searchProgress')};
 }
-function setStopButton(btn){
-const text=btn.textContent,bg=btn.style.background,color=btn.style.color,onclick=btn.onclick;
+function setStopButton(btn,text=btn.textContent){
+const bg=btn.style.background,color=btn.style.color,onclick=btn.onclick;
 btn.textContent='STOP';btn.style.background='#f44';btn.style.color='#fff';
 btn.onclick=requestSearchCancel;
 return()=>{btn.textContent=text;btn.style.background=bg;btn.style.color=color;btn.onclick=onclick;};
@@ -970,11 +982,10 @@ initSearchResultArea('','100% ('+B07+')');
 function searchProgressMsg(p,kind){
 const head=Math.floor((p.processed/p.total)*100)+'% ',tail='['+B04+p.hits+' '+B03+']';
 if(kind==='at')return head+tail;
-else if(kind==='fastest')return head+'(Seed '+p.seedHex+') '+tail;
-else return head+'('+(p.rStr?B02+' '+p.rStr+', ':'')+'Seed '+p.seedHex+') '+tail;
+return head+'('+(kind!=='fastest'&&p.rStr?B02+' '+p.rStr+', ':'')+'Seed '+p.seedHex+') '+tail;
 }
 function searchDoneMsg(hitCount){return searchCancel?`${B05} (${B04}${hitCount} ${B03})`:`100% (${(''+B06)?B06+' ':''}${hitCount} ${B03})`;}
-function restoreSearchUI(restoreBtn){isSearching=false;restoreBtn();}
+function restoreSearchUI(restoreBtn){isSearching=false;if(restoreBtn)restoreBtn();}
 function handleSearchError(errorLabel,msg,restoreBtn,progressSpan,hitCount){
 console.error(errorLabel,msg);
 alert(A02);
@@ -997,7 +1008,10 @@ return node;
 const mkHdr=(txt)=>{const h=document.createElement('div');
 h.style.cssText='width:100%;color:#fc6;font-weight:bold;font-size:13px;margin:12px 0 4px;border-bottom:1px solid #555;padding-bottom:2px;';
 h.textContent=txt;return h;};
-const addItems=(fr,list)=>{for(const it of list)fr.appendChild(materializeResultItem(it));};
+const addItems=(list,fr=document.createDocumentFragment())=>{
+for(const it of list)fr.appendChild(materializeResultItem(it));
+return fr;
+};
 function newSeedCard(seed){
 const node=document.createElement('div');
 node.className='search-result-item srs';
@@ -1047,7 +1061,6 @@ return cand.sortCost<cur.sortCost;
 function executeSharedSearch(config){
 if(isSearching){requestSearchCancel();return;}
 const conds=config.conds||getUltimateConds();
-if(config.condsTransform)config.condsTransform(conds);
 if(!getLocationBQFilters(conds).valid){
 showConditionConflictResult();
 return;
@@ -1059,20 +1072,19 @@ let{startSeed,endSeed,searchFilterLoc}=rangeData;
 endSeed=Math.min(endSeed,seedCapForConds(conds));
 isSearching=true;searchCancel=false;
 const btn=byId(config.btnId);
-const restoreStyle=btn?setStopButton(btn):null;
-const restoreBtn=()=>{if(btn){restoreStyle();btn.textContent=config.btnText;}};
-let ranksToSearch=readRanksToSearch();
-if(config.filterRanks){ranksToSearch=config.filterRanks(ranksToSearch,conds);}
+const restoreBtn=btn?setStopButton(btn,config.btnText):null;
+const ranksToSearch=config.filterRanks(readRanksToSearch(),conds);
 const{grid,progressSpan}=initSearchResultArea(config.headerHtml);
+grid.classList.add(config.processor==='at'?'at-results':'map-results');
 if(config.processor==='item')grid.dataset.searchItem=uiVal('searchItem');
 if(ranksToSearch.length===0){
-progressSpan.textContent="100% ("+(config.emptyRankMsg||B08)+")";
+progressSpan.textContent="100% ("+(config.processor==='item'?B08:B07)+")";
 return restoreSearchUI(restoreBtn);
 }
 let hitCount=0;
 const bySeed=!!config.bySeed;
 let seedCard=null,seedCount=0;
-const sortTopN=config.sortTopN;
+const sortTopN=config.collectAll?Infinity:config.sortTopN;
 const sortDesc=!!config.sortDesc;
 const dedupBySeed=!!config.dedupBySeed;
 const dedupMap=dedupBySeed?new Map():null;
@@ -1084,7 +1096,7 @@ const ordCmp=(a,b)=>(a._ord||0)-(b._ord||0);
 const sortCmp=(a,b)=>costCmp(a,b)||ordCmp(a,b);
 const dedupFirst=dedupBySeed?new Map():null;
 const pruneCap=(sortTopN!==undefined&&sortTopN!==Infinity)?Math.max(sortTopN*4,200):Infinity;
-const jobParams=Object.assign({},config.params||{});
+const jobParams={...config.params};
 if(config.metricEdgeFromEndSeed)jobParams.metricEdgeSeed=endSeed;
 const job={
 kind:config.kind||'scan',
@@ -1096,7 +1108,9 @@ startSeed,endSeed,
 lang:DISPLAY_LANG,
 bySeed,
 };
+const ready=new WeakMap();
 runSearchJob(job,{
+prepare:items=>ready.set(items,addItems(items)),
 unordered:(sortBucket!==null)||dedupBySeed,
 onProgress:(p)=>{
 hitCount=p.hits;
@@ -1121,14 +1135,13 @@ for(const it of items)sortBucket.push(it);
 if(sortBucket.length>pruneCap){sortBucket.sort(sortCmp);sortBucket.length=sortTopN;}
 return;
 }
+if(!bySeed)return grid.appendChild(ready.get(items)||addItems(items));
 const fragment=document.createDocumentFragment();
-if(bySeed){
 for(const it of items){
 if(!seedCard||seedCard.seed!==it.seed){seedCard=newSeedCard(it.seed);fragment.appendChild(seedCard.node);seedCount++;}
 addSeedCardRank(seedCard,it);
 }
-}else addItems(fragment,items);
-if(fragment.childNodes.length)grid.appendChild(fragment);
+if(fragment.firstChild)grid.appendChild(fragment);
 },
 onDone:(d)=>{
 hitCount=d.hits;
@@ -1151,18 +1164,17 @@ if(shown){
 if(shown.length>sortTopN)shown.length=sortTopN;
 if(sortBucket)shownCount=shown.length;
 if(sortBucket&&config.groupTail)shown=shown.filter(it=>{
-if(!config.groupTail.match(it))return true;
+if(!it.isX3)return true;
 if(!tail)tail=[];
 tail.push(it);
 return false;
 });
-const fragment=document.createDocumentFragment();
-addItems(fragment,shown);
+const fragment=addItems(shown);
 if(tail){
-fragment.appendChild(mkHdr(config.groupTail.label));
-addItems(fragment,tail);
+fragment.appendChild(mkHdr(config.groupTail));
+addItems(tail,fragment);
 }
-if(fragment.childNodes.length>0)grid.appendChild(fragment);
+if(fragment.firstChild)grid.appendChild(fragment);
 }
 progressSpan.textContent=searchDoneMsg(hitCount)+(shownCount!==hitCount?' · '+shownCount:'');
 },
@@ -1182,7 +1194,7 @@ let shown=0;
 const appendGroup=(heading,items)=>{
 shown+=items.length;
 fr.appendChild(mkHdr(heading));
-addItems(fr,items);
+addItems(items,fr);
 };
 if(metric==='maxghost'){
 const top=cutTies(arr.sort(sortCmp),GHOST_TOP);
@@ -1217,24 +1229,21 @@ const allRanksOn=byId('searchAllRanks').checked;
 const isMaxTile=(mode==='maxtile');
 const dedupBySeed=isMaxTile||(useDepth2&&parseInt(conds.depth,10)>=15&&allRanksOn);
 const searchOnlyWithD=uiChecked('searchOnlyWithD');
-const byElist=isMaxTile&&isElistMetric(metricType);
+const byElist=isMaxTile&&isElistMetric(metricType),smallest=isMaxTile&&isMinMetric(metricType);
 const metricConds=isMaxTile;
+conds.anomaly='';
+if(useDepth2){conds.depth2=conds.depth;conds.depth='';}
 executeSharedSearch({
 conds,
 btnId:'searchBtnSpecific',
 btnText:'Search',
-emptyRankMsg:B07,
 sortTopN:isMaxTile?undefined:((mode==='floor'&&!useDepth2)?Infinity:50),
-sortDesc:slowest||(isMaxTile&&!isMinMetric(metricType)),
+sortDesc:slowest||(isMaxTile&&!smallest),
 dedupBySeed,
-dedupBetter:isMaxTile?((cand,cur)=>(isMinMetric(metricType)?cand.sortCost<cur.sortCost:cand.sortCost>cur.sortCost)||(cand.sortCost===cur.sortCost&&cand.jumpFloor<cur.jumpFloor)):undefined,
+dedupBetter:isMaxTile?((cand,cur)=>(smallest?cand.sortCost<cur.sortCost:cand.sortCost>cur.sortCost)||(cand.sortCost===cur.sortCost&&cand.jumpFloor<cur.jumpFloor)):undefined,
 dedupKeyFn:isMaxTile?(it=>(it._dimLabel||'')+':'+(it.seed+it.jumpFloor+1)):undefined,
 renderFinal:isMaxTile?renderMetricSearchResults(metricType,byElist||metricConds):undefined,
 metricEdgeFromEndSeed:isMaxTile,
-condsTransform:(c)=>{
-c.anomaly='';
-if(useDepth2){c.depth2=c.depth;c.depth='';}
-},
 filterRanks:(ranksToSearch,conds)=>{
 if(isMaxTile)return metricConds?sharedRankFilter(ranksToSearch,conds,false):[0xDD];
 const rankBound=conds.prefix||conds.suffix||conds.locale||conds.lv||conds.monster||conds.boss||conds.location||hasConditionValue(conds.bq)||conds.bqCount||conds.hasBoxCond;
@@ -1259,7 +1268,6 @@ executeSharedSearch({
 conds,
 btnId:'searchBtnSpecific',
 btnText:'Search',
-emptyRankMsg:B07,
 validateConds:conds=>{
 if(!hasUltimateConds(conds)){alert(A01);return false;}
 return true;
@@ -1283,13 +1291,12 @@ const requireFloorIncrease=uiChecked('requireFloorIncrease');
 const requireBugFloorHit=uiChecked('requireBugFloorHit');
 let effectiveElistCond=conds.elist;
 if(!conds.elist&&!conds.onlyMon&&(fastFloor||(!requireBugFloorHit&&!searchOnlyWithD&&!conds.hasBoxCond)))effectiveElistCond='ONLY';
+if(fastFloor)conds.anomaly='';
 executeSharedSearch({
 conds,
 btnId:'searchBtnBug',
 btnText:H07,
-emptyRankMsg:B07,
 sortTopN:Infinity,
-condsTransform:c=>{if(fastFloor)c.anomaly='';},
 filterRanks:(ranks,c)=>sharedRankFilter(ranks,c,true),
 processor:'multibug',
 params:{searchOnlyWithD,requireFloorIncrease,requireBugFloorHit,effectiveElistCond,isCombinedSearch,fastFloor:fastFloor?{showFloors:!!fm.showFloors}:null},
@@ -1359,23 +1366,22 @@ function searchItemGroup(){const o=byId('searchItem').selectedOptions[0];return 
 function readQuickloadMode(){
 const el=byId('ql_mode'),mode=el?el.value:'';
 return{
-multiFloor:mode==='9A'||mode==='5A',
+multiFloor:mode==='A'||mode==='5A'||mode==='9A',
 wantAstar:mode==='D'||mode==='5D'||mode==='9D',
 qlSec:mode.startsWith('5')?0:mode.startsWith('9')?4:null
 };
 }
-const preSortB10Rows=key=>arr=>{
+const preSortB10Rows=arr=>{
 const base=[],b10=[];
-for(const it of arr)(it[key]?b10:base).push(it);
+for(const it of arr)(it.isB10||it.isJfireB10?b10:base).push(it);
 return base.concat(b10.sort((a,b)=>a.sortCost-b.sortCost).slice(0,5));
 };
 function astarPresetConfig(wantAstar,opts){
 if(!wantAstar)return{};
 const o=opts||{};
 const cfg={sortTopN:Infinity};
-if(o.b9Rows)cfg.preSort=preSortB10Rows('isB10');
-else if(o.jfire)cfg.preSort=preSortB10Rows('isJfireB10');
-if(o.x3Count!==undefined)cfg.groupTail={match:it=>it.isX3,label:'x'+o.x3Count};
+if(o.b9Rows||o.jfire)cfg.preSort=preSortB10Rows;
+if(o.x3Count!==undefined)cfg.groupTail='x'+o.x3Count;
 return cfg;
 }
 function startSearch(){
@@ -1387,9 +1393,7 @@ const{multiFloor,qlSec,wantAstar}=readQuickloadMode();
 const button={btnId:'searchBtn',btnText:H01};
 if(multiFloor){
 let anchorFloors,anchorThreshold,otherThreshold,filterOffset;
-if(targetItem==='Millionaire'||targetItem==='Ethereal stone'){
-anchorFloors=[2,3];anchorThreshold=2;otherThreshold=1;filterOffset=0;
-}else if(isB9F){
+if(isB9F){
 anchorFloors=[];anchorThreshold=2;otherThreshold=1;filterOffset=null;
 }else if(targetItem==='Mini medal'){
 anchorFloors=[2];anchorThreshold=3;otherThreshold=2;filterOffset=0;
@@ -1400,7 +1404,7 @@ const needOneWith=(anchorFloors.length===0&&otherThreshold<2)?2:0;
 executeItemSearch({
 ...button,
 filterRanks:chestRankFilter(chestRanks,filterOffset),
-checker:'quickload9all',
+checker:'quickload9all',collectAll:true,
 checkerParams:{checkItems,anchorFloors,anchorThreshold,otherThreshold,needOneWith,qlSec}
 });
 return;
@@ -1418,10 +1422,10 @@ checkerParams:{targetFloors,checkItems,reqCount,isB9F,qlSec,wantAstar}
 function Box3Search(){
 const{multiFloor,wantAstar}=readQuickloadMode();
 const targetItem=uiVal('searchItem');
-const supportedForBox3=['Ethereal stone','Lucida shard','Orichalcum','Sainted soma','Hephaestus\' flame','Millionaire'];
+const supportedForBox3=['Ethereal stone','Lucida shard','Orichalcum',SOMA,'Hephaestus\' flame','Millionaire'];
 if(multiFloor||!supportedForBox3.includes(targetItem)){alert(A05);return;}
-const isS3=targetItem==='Sainted soma';
-const checkItems=isS3?["Sage's elixir","Sainted soma"]:targetItem==='Millionaire'?ITEMS_MILLIONAIRE_BOX3:[targetItem];
+const isS3=targetItem===SOMA;
+const checkItems=isS3?S3_ITEMS:targetItem==='Millionaire'?ITEMS_MILLIONAIRE_BOX3:[targetItem];
 const chestRanks=isS3?[10]:getChestRanksForItems(checkItems);
 const targetFloors=isS3?[12,13]:[2,3],colorStyle=isS3?'#F0F0aa':'#11F514';
 executeItemSearch({
@@ -1435,7 +1439,7 @@ checkerParams:{targetFloors,checkItems,isS3,colorStyle,wantAstar}
 function JFireSearch(qlSec,wantAstar){
 executeItemSearch({
 btnId:'BtnTK',btnText:H02,
-filterRanks:(ranks)=>ranks.filter(rank=>row4(TableC,8,rank,NO_ROW)[1]>=9),
+filterRanks:chestRankFilter([10],2),
 checker:'jfire',
 ...astarPresetConfig(wantAstar,{jfire:true}),
 checkerParams:{qlSec,wantAstar}
@@ -1446,7 +1450,7 @@ function TKSearch(){
 const{multiFloor,qlSec,wantAstar}=readQuickloadMode();
 if(multiFloor){alert(A05);return;}
 const targetItem=uiVal('searchItem');
-if(targetItem==='Sainted soma'){JFireSearch(qlSec,wantAstar);return;}
+if(targetItem===SOMA){JFireSearch(qlSec,wantAstar);return;}
 const isMillionaire=targetItem==='Millionaire',isMonsterBox=searchItemGroup()==='og5';
 if(!isMillionaire&&!isMonsterBox&&!TK_MATERIALS.has(targetItem)){alert(A05);return;}
 const wpTargets=isMillionaire?ITEMS_MILLIONAIRE:[targetItem];
@@ -1462,14 +1466,14 @@ checker:'tk',
 checkerParams:{targetItem,wpTargets,strictMatTargets,broadMatTargets,isMillionaire,isMonsterBox,minSec,maxSec,qlSec,wantAstar}
 });
 }
-function appendSpawnMonsterOptions(select,spawnList,formatName){
+function appendSpawnMonsterOptions(select,spawnList,lang){
 for(const entry of spawnList){
 if(entry.length<3)continue;
 const md=MONSTER_DB[entry[0]];
 if(!md)continue;
 const opt=document.createElement('option');
 opt.value=entry[0];
-opt.textContent=formatName(md);
+opt.textContent=lang?md[lang]:`${md.jp} (${md.en})`;
 select.appendChild(opt);
 }
 }
@@ -1497,7 +1501,7 @@ const sel=byId('at_mon');
 sel.innerHTML='';
 const spawnList=getSpawnList(envType,floorMR);
 if(!spawnList.length)return;
-appendSpawnMonsterOptions(sel,spawnList,md=>`${md.jp} (${md.en})`);
+appendSpawnMonsterOptions(sel,spawnList);
 document.querySelectorAll('.at-dynamic-mon').forEach(el=>{
 const atVal=parseInt(el.getAttribute('data-at'),10);
 if(!isNaN(atVal))el.textContent=getMonsterNameByAT(atVal,envType,floorMR);
@@ -1570,7 +1574,6 @@ executeSharedSearch({
 conds,
 btnId:monster?'atMSearchBtn':'atPtnSchBtn',
 btnText:monster?'M':'AT',
-emptyRankMsg:B07,
 headerHtml:`<div style="color:${monster?'#0ca':'#f80'};font-size:12px;margin-bottom:6px;">${header}</div>`,
 validateConds:validateElistOnlyMonCombo,
 filterRanks:ranks=>hasUltimateConds(conds)?sharedRankFilter(ranks,conds):[parseInt(uiVal('rank'))],
@@ -1587,8 +1590,6 @@ updateBattleAT();
 },
 });
 }
-function atMSearch(){runAtResultSearch(true);}
-function atPtnSearch(){runAtResultSearch(false);}
 const GC=[[['#f44','#888'],['#FFAEC9','#888']],[['#4c4','#888'],['#fa0','#888']],[['#00A2E8','#888'],['#B5E61D','#888']]];
 function siBuildSeqHtml(seqArray){
 const items=seqArray.map((item,i)=>{
@@ -2123,7 +2124,7 @@ for(const[id,value]of Object.entries(src.comboMap||{}))comboMap[+id+idDelta]={..
 for(const[id,value]of Object.entries(src.buckets||{})){const m=/^sb(\d+)$/.exec(id);buckets[m?'sb'+(+m[1]+bucketDelta):id]={...value};}
 return{...src,html,comboMap,buckets};
 }
-function solverResultCacheKey(render,options){return[DISPLAY_LANG,render.monId,render.bat,solverAllowsRound2(render.mapDeft,render.canRound2)?1:0,render.userDeft,render.mapDeft,options.useStats?1:0,options.multiPlayer?1:0,options.blockFallback?1:0,options.metalGate?1:0,options.useStats?JSON.stringify(options.chars):'neutral',(render.monGroups||[]).map(g=>[g.hex,g.count||1,g.death||0,g.isMain?1:0].join(':')).join(',')].join('|');}
+function solverResultCacheKey(render,options){return[DISPLAY_LANG,render.monId,render.bat,render.canRound2?1:0,render.userDeft,render.mapDeft,options.useStats?1:0,options.multiPlayer?1:0,options.blockFallback?1:0,options.metalGate?1:0,options.useStats?JSON.stringify(options.chars):'neutral',(render.monGroups||[]).map(g=>[g.hex,g.count||1,g.death||0,g.isMain?1:0].join(':')).join(',')].join('|');}
 function getCachedSolverResult(key){
 const entry=_solverResultCache.get(key);
 if(entry)solverResultCachePut(key,entry);

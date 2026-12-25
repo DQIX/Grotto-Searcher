@@ -64,7 +64,6 @@ if(entry.length!==3)continue;
 const id=entry[0];
 const gray=kind==='only'?id!==only:kind==='none'||(kind==='reduced'&&normalIndex>=count);
 normalIndex++;
-if(!MONSTER_DB[id])continue;
 const style=gray?'color:#555;background:#1a1a2e;':'color:#ddd;background:#2a2a4a;';
 pills+=`<span class="mon-pill" style="${style}">${getMonsterDisplayName(id)}</span>`;
 }
@@ -376,10 +375,6 @@ htmlEN+=row+current[0]+'</span></div>';
 htmlJP+=row+current[1]+'</span></div>';
 start=s;current=next;
 }
-body.style.padding='0';
-body.style.overflowY='hidden';
-body.style.display='flex';
-body.style.flexDirection='column';
 body.innerHTML=`<div class="modal-tabs"></div><div style="padding: 12px 16px;overflow-y: auto;flex: 1;"><div id="ctListEN">${htmlEN}</div><div id="ctListJP">${htmlJP}</div></div>`;
 openModal('chest',DISPLAY_LANG==='EN'?'EN':'JP');
 }
@@ -413,7 +408,7 @@ canvas.style.cursor=mark&&mark.box?'pointer':'default';
 }
 const MRT_PREVIEW_ROWS=30;
 const MRT_HL=Object.create(null);
-MRT_HL['Sainted soma']={bg:'#FFC90E',fg:'#000'};
+MRT_HL[SOMA]={bg:'#FFC90E',fg:'#000'};
 ITEMS_S_WEAPONS.forEach(w=>MRT_HL[w]={bg:'#1a8a3c',fg:'#fff'});
 MRT_HL['Ethereal stone']={bg:'#c018a0',fg:'#fff'};
 ITEMS_METAL_SLIME.forEach(i=>MRT_HL[i]={bg:'#383850',fg:'#d0d8f0'});
@@ -484,7 +479,6 @@ for(const cd of mrtVisChests){
 if(!cell){
 cell=vb.appendChild(document.createElement('div'));
 cell.dataset.ck=cd.key;
-cell.style.cursor='pointer';
 }
 const[en,jp]=mrtEngine.getBoxItem(cd.floor,cd.box,s);
 const hl=en&&(en===mrtHL2?MRT_CUSTOM_HL2:en===mrtHL1?MRT_CUSTOM_HL1:MRT_HL[en]);
@@ -567,17 +561,14 @@ mrtMarkFilter(f);
 mrtBuildTable();
 }
 function mrtCancelInput(){clearTimeout(mrtInputTimer);mrtInputTimer=null;}
-function mrtApplyPreset(){
-const key=uiVal('mrt_presets');
-if(!key)return;
-const[rank,seed]=key.split(',');
+function mrtInputChange(preset){
+if(preset==='')return;
+mrtCancelInput();
+if(preset){
+const[rank,seed]=preset.split(',');
 byId('mrt_inRank').value=rank;
 byId('mrt_inSeed').value=seed;
-mrtInputChange(key);
-}
-function mrtInputChange(preset){
-mrtCancelInput();
-if(!preset)byId('mrt_presets').value='';
+}else byId('mrt_presets').value='';
 const seed=uiVal('mrt_inSeed').trim();
 mrtResetTimer(false);
 mrtChests=[];
@@ -659,7 +650,7 @@ const r=parseInt(rankSelect.value,10);
 let itemOpts=`<option value="ANY">---</option>`;
 const seen=new Set();
 const inRank=v=>r===0||getChestRanksForItems(expandItemGroup(v)).includes(r);
-[["Sainted soma"],["Ethereal stone"],["Millionaire"],["Attribeauty"],
+[[SOMA],["Ethereal stone"],["Millionaire"],["Attribeauty"],
 ["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon",T('S Weapon','S武器')]].forEach(([v,label])=>{
 if(!inRank(v))return;
 itemOpts+=`<option value="${v}">${label||getDispItem(v)}</option>`;
@@ -827,8 +818,7 @@ const target=document.elementFromPoint(e.clientX,e.clientY);
 if(!isModalDragging&&target&&allModalIds.includes(target.id)){target.style.display='none';}
 isModalDragging=false;
 });
-function addHelpBtn(text,title,css){
-const parent=document.querySelector('#unified_search_panel h4');
+function addHelpBtn(text,title,css,parent=document.querySelector('#unified_search_panel h4')){
 if(!parent)return null;
 const b=document.createElement('button');
 b.textContent=text;
@@ -850,7 +840,7 @@ runSearchJob({
 kind:'scan',
 processor:'fastest',
 params:{searchOnlyWithD:false,fastestMode:'map',showFloors:true,slowest:true},
-conds:JSON.parse(JSON.stringify(getUltimateConds()),(k,v)=>typeof v==='string'?'':typeof v==='number'?0:typeof v==='boolean'?false:v),
+conds:getUltimateConds(true),
 searchFilterLoc:true,
 ranks:MAP_RANK,
 startSeed:0,endSeed:0x7FFF,
@@ -912,7 +902,7 @@ const X=DW_L[L],lang=L==='EN'?'en':'jp';
 const envType=parseInt(env.value,10),floorMR=parseInt($('mr').value,10),mon=$('mon');
 if(refresh){
 mon.innerHTML='';
-appendSpawnMonsterOptions(mon,getSpawnList(envType,floorMR),md=>L==='TW'?`${md.jp} (${md.en})`:md[lang]);
+appendSpawnMonsterOptions(mon,getSpawnList(envType,floorMR),L==='TW'?null:lang);
 }
 const monHex=mon.value,sels=[$('sup1'),$('sup2')];
 const nameOf=hx=>MONSTER_DB[hx]?MONSTER_DB[hx][lang]:'?';
@@ -981,9 +971,7 @@ html+=`<div style="font-size:11px;margin-bottom:2px"><span style="color:#0ca">${
 }
 out.innerHTML=html;
 }
-function dwSelStep(L,i,refresh=false){DW_L[L].sel=i;dwRender(L,refresh);}
-function dwUpd(L){dwSelStep(L,0,true);}
-function dwChanged(L){dwSelStep(L,0);}
+function dwSelStep(L,i=0,refresh=false){DW_L[L].sel=i;dwRender(L,refresh);}
 function dwRenderDeb(L){
 const X=DW_L[L];
 X.sel=0;
@@ -999,7 +987,7 @@ if(patSel){
 patSel.innerHTML='<option value="none">----</option>';
 appendPatternOptions(patSel,langIndex);
 }
-dwUpd(L);
+dwSelStep(L,0,true);
 });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dwInit);
@@ -1080,7 +1068,7 @@ const text=item.innerText.trim();
 if(!text)continue;
 const[first,...lines]=text.split('\n',csv?1:undefined);
 const seed=first.match(/^[0-9A-F]{4,}/i),rank=first.match(/\(Rank\s*([0-9A-F]{2})\)(.*)/i);
-if(rank)lines.unshift(rank[2]);
+if(!csv&&rank)lines.unshift(rank[2]);
 rows.push(formatRow(item,rank?rank[1].toUpperCase():'--',seed?seed[0].toUpperCase():'',!csv&&lines.map(s=>s.trim()).filter(Boolean)));
 }
 flushSeedRows();
@@ -1102,16 +1090,6 @@ alert(A07+error.message);
 console.error("匯出錯誤詳細資訊：",error);
 }
 }
-onUiReady(()=>{
-const txt=byId('btnExport'),csv=txt.cloneNode(),pair=document.createElement('span');
-csv.removeAttribute('id');
-csv.removeAttribute('data-i18n');
-csv.setAttribute('onclick','exportSearchResults(searchResultsCSV)');
-csv.textContent='CSV';
-pair.className='cb-pair';
-txt.before(pair);
-pair.append(txt,csv);
-});
 onUiReady(()=>{
 const{userAgent,platform,maxTouchPoints}=navigator;
 const appleTouch=/iPhone|iPad|iPod/.test(userAgent)||(platform==='MacIntel'&&maxTouchPoints>1);

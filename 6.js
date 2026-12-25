@@ -16,9 +16,8 @@ yield:()=>new Promise(r=>setTimeout(r,0)),
 };
 const chunkJob={...job,startSeed:c.startSeed,endSeed:c.endSeed};
 if(job.kind==='scan'){
-chunkJob.allRanks=job.ranks;
-chunkJob.ranks=c.ranks||[c.rank];
-if(c.ranks)chunkJob.seedMajor=true;
+if(c.rank===undefined)chunkJob.seedMajor=true;
+else chunkJob.ranks=[c.rank];
 }
 const hits=await getCoreSearchRunner(job.kind)(chunkJob,io);
 if(io.cancelled())done.items.length=0;
@@ -64,7 +63,7 @@ window._solverComboMap={};
 window._solverBuckets={};
 window._solverComboId=m.idBase||0;
 window._solverBucketId=m.bucketBase||0;
-const r=m.render,render=()=>renderSolverResult(r.bat,r.monGroups,r.monId,r.mapDeft,r.canRound2,!!m.deferKillAll,r.metal);
+const r=m.render,render=()=>renderSolverResult(r.bat,r.monGroups,r.monId,r.canRound2,!!m.deferKillAll,r.metal);
 const out=execute?execute(render):{html:render()};
 if(out.type)return out;
 return{

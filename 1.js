@@ -10,15 +10,15 @@ const A03=T('Sorry! Quickload search is not available for chest monsters.','非�
 const A05=T('Sorry! Searching for this item is currently unavailable.','非常抱歉！這個物品的搜尋功能暫未開通。','このアイテムの検索機能は現在未実装です。');
 const A06=T('No output! Please perform a search first.','目前沒有搜尋結果可以匯出！請先執行一次搜索。','出力する結果がありません！先に検索を実行してください。');
 const A07=T('❌ Output error!\n\nReason:','❌ 匯出失敗！\n\n錯誤原因：','❌ 出力に失敗しました！\n\n原因：');
-const A08=T('No valid maps in this Seed range when filtering by location.','在開啟「L」（排除無位置地圖）的情況下，您輸入的 Seed 範圍內沒有合法地圖！','場所候補フィルター有効時、この Seed 範囲に該当する地図はありません！');
-const A09=T('Invalid Location. Valid range: 01–96 (hex), digits 0–9 and A–F only.','無效的位置値。有效範圍：01–96（十六進制），僅限 0–9 及 A–F。','無効な場所コードです。有効な入力範囲：01–96（16進数）、0–9 および A–F のみ。');
-const A10=T('Invalid Seed. Valid range: 0000–7FFF (hex), digits 0–9 and A–F only.','無效的 Seed 値。有效範圍：0000–7FFF（十六進制），僅限 0–9 及 A–F。','無効な Seed です。有効な入力範囲：0000–7FFF（16進数）、0–9 および A–F のみ。');
+const A08=T('No valid maps in this Seed range when filtering by location.','開啟「L」(排除無位置地圖) 時，您輸入的 Seed 範圍內沒有合法地圖。','場所フィルター有効時、この Seed 範囲に該当する地図はありません。');
+const A09=T('Invalid Location. Valid range: 01–96 (hex), digits 0–9 and A–F only.','無效位置。有效範圍：01–96（十六進位），僅限 0–9 及 A–F。','無効な場所コードです。有効な入力範囲：01–96（16進数）、0–9 および A–F のみ。');
+const A10=T('Invalid Seed. Valid range: 0000–7FFF (hex), digits 0–9 and A–F only.','無效 Seed。有效範圍：0000–7FFF（十六進位），僅限 0–9 及 A–F。','無効な Seed です。有効な入力範囲：0000–7FFF（16進数）、0–9 および A–F のみ。');
 const A11=T('"Only Monster" cannot be paired with ONLY (1-enemy) / No-enemy / 15x15 / Multi-special together.','「指定 ONLY 怪物」不可與 ONLY(任何怪)／敵無／15x15／複數特殊層 一起選擇。','「オンリーモンスター」は オンリー／敵無／15x15／複数の特殊フロア と併用できません。')
 const A12=T('Multibug search does not support Bug Terrain conditions.','Multibug 搜尋不支援 Bug地形。','マルチバグ検索はネタ地形に対応しておりません。')
 const A15=T('This is a Fastest / Slowest search mode. Please press the main "Search" button to run it.','這是「最短／最長」搜尋模式，請按主搜尋鈕「Search」執行。','これは「最短／最長」検索モードです。メインの「Search」ボタンで実行してください。')
+const A16=T('Fastest Floor requires Sp.Floor (ElistOfs), ONLY Monster, or Depth as the cutoff floor.','最短樓層需以 特殊樓層 (ElistOfs)／指定 ONLY 怪物／樓層深度 其中之一作為截止樓層。','「最短フロア」で検索する際、特殊フロア (ElistOfs)／オンリーモンスター／深さ のいずれかを目標フロアとして指定してください。')
 const A17=T('Zoom count and Deftness must be 0 or more.','魯拉次數與靈巧不得小於 0。','ルーラ回数ときようさは0以上で入力してください。');
-const A18=T('The AT step after Zoom (35 + 29 × Zoom) exceeds Max Steps. Please raise Max Steps.','魯拉後的 AT 步數（35＋29×魯拉）大於最大步數，請調高最大步數。','ルーラ後の AT ステップ数（35＋29×ルーラ）が最大ステップ数を超えています。最大ステップ数を増やしてください。');
-const A16=T('Fastest Floor requires Sp.Floor (ElistOfs), ONLY Monster, or Depth as the cutoff floor.','最短樓層需以 特殊樓層 (ElistOfs)／指定 ONLY 怪物／樓層深度 其中之一作為截止樓層。','最短フロアでは、特殊フロア (ElistOfs)／オンリーモンスター／深さ のいずれかを到達フロアとして指定してください。')
+const A18=T('Current AT for Monster Spawning Judgment (35+29×Zoom) exceeds Max Steps. Please raise Max Steps.','現在的怪物出現判定用 AT (35＋29×魯拉) 大於最大步數，請調高最大步數。','現在のモンスターPOP判定用 AT (35＋29×ルーラ) が最大ステップ数を超えています。最大ステップ数を増やしてください。');
 const B01=T('Progress:','搜尋進度:','Progress:');
 const B02=T('Rank','掃描 Rank','Rank');
 const B03=T('Found','個');
@@ -62,7 +62,7 @@ const D06=T('Downstairs','下樓梯','下り階段');
 const F01=T('Search all Ranks','掃描所有 Rank','全てのRankを検索');
 const F03=T('Maps with Flag0','僅搜含 Flag0 的地圖','「敵無・無無無判定→有」のみ');
 const F04=T('Depth↑','樓層↑','深さ↑');
-const G01=T('🚀 Control Panel','🚀 控制台','🚀 コントロール パネル');
+const G01=T('Control Panel','控制台','コントロール パネル');
 const G03=T('Prefix','前綴','地図名1');
 const G04=T('Suffix','後綴','地図名2');
 const G05=T('Locale','中間名','地図名3');
@@ -96,7 +96,6 @@ const H04=T('Map Method (AT) Search','地圖法 (AT) 搜尋','地図法 (AT) 検
 const H05=T('Steps','步數','ｽﾃｯﾌﾟ');
 const H06=T('Bat.','戰','戦');
 const H07=T('Multibug','Multibug','マルチバグ');
-const H08=T('TXT','TXT');
 const H09=T('Chest Timer','馬拉松工具','マラソンツール');
 const J01=T('Click to preview','點擊直接預覽此地圖','クリックでプレビュー');
 const J02=T('Waiting for searching...','等待執行搜尋...','検索待ち中...');
@@ -212,7 +211,7 @@ const i18nDict={
 F01,F03,F04,
 G01,G03,G04,G05,G06,C02,C03,G09,G10,G11,G12,G13,G14,G15,
 G16,G18,G19,G20,G21,G22,G23,G24,G25,GBQ,
-H00,H01,H02,H03,H04,H07,H08,H09,
+H00,H01,H02,H03,H04,H07,H09,
 K01,K02,K03,
 TKB1_1,TKB1_2,TKB1_3,TKB2_1,TKB2_2,TKB2_3,TKB3_0,TKB3_1,TKB3_2,
 TKB4_1,TKB4_2,TKB4_3,TKB4_4,TKB4_5,TKB4_6,TKB4_7,TKB4_8,TKB4_9,TKB4_10,TKB4_11,TKB4_12,TKB4_13,TKB4_14,
@@ -1117,6 +1116,7 @@ const SPAWN_DB={
 },
 };
 const ONLY_MONSTERS={};
+let maxSpawnBytes=0;
 for(const[env,floors]of Object.entries(SPAWN_DB)){
 const only=ONLY_MONSTERS[env]=[''];
 for(const[mr,rows]of Object.entries(floors)){
@@ -1126,6 +1126,9 @@ for(const row of rows){
 rows.g+=MONSTER_DB[row[0]].g;
 if(row.length>1)regular.push(row);
 }
+const F=rows.length,G=rows.g;
+rows.fg=28*F+G;
+maxSpawnBytes=Math.max(maxSpawnBytes,rows.fg);
 regular.sort((a,b)=>a[1]-b[1]);
 regular.forEach((row,i)=>{row[2]=i+1<regular.length?regular[i+1][1]-1:32767;});
 only[mr]=regular.reduce((hex,row)=>!hex||parseInt(row[0],16)<parseInt(hex,16)?row[0]:hex,'');
@@ -1138,7 +1141,24 @@ function getMonsterDisplayName(hx){
 const m=MONSTER_DB[hx];
 return m?(DISPLAY_LANG==='EN'?m.en:m.jp):hx;
 }
-function elistTileStats(d){
+function readElist(W,X,out,lost){
+const C=W*16+X*8;
+if(C<=4128){out.A=4896+C;out.B=X;out.D=0;}
+else{
+out.A=9016;out.B=(9016-4896-W*16)>>3;
+if(lost===undefined){
+let B_pool=out.B,i=0;
+while(i<W&&B_pool>0)B_pool-=elistLU[i++];
+lost=W-i;
+}
+out.D=lost;
+}
+return out;
+}
+function elistTileStats(engine,f){
+const slot=engine.floorSlot&&engine.floorSlot[f];
+if(slot&&slot.elist)return slot.elist;
+const d=engine.di[f];
 const width=d[2],height=d[3];
 let W=0,X=0;
 for(let y=0;y<height;y++){
@@ -1151,24 +1171,17 @@ elistLU[W++]=LU;
 X+=LU;
 }
 }
-const C=W*16+X*8;
-if(C<=4128)return{A:4896+C,B:X,D:0};
-const B=(9016-4896-W*16)>>3;
-let B_pool=B,i=0;
-while(i<W&&B_pool>0)B_pool-=elistLU[i++];
-return{A:9016,B,D:W-i};
+const stats=readElist(W,X,{});
+if(slot)slot.elist=stats;
+return stats;
 }
 function getFloorElistInfo(engine,f){
 const envType=engine.details[3];
 const floorMR=floorMRAt(engine.details[2],f);
-const G=getSpawnList(envType,floorMR).g||0;
-const slot=engine.floorSlot&&engine.floorSlot[f];
-const{A,B,D}=slot?(slot.elist||(slot.elist=elistTileStats(engine.di[f]))):elistTileStats(engine.di[f]);
-const isIce10_12=(envType===3&&floorMR>=10&&floorMR<=12);
-const isRuins3=(envType===2&&floorMR===3);
+const rows=getSpawnList(envType,floorMR),F=rows.length||8;
+const{A,B,D}=elistTileStats(engine,f);
 const isIce1=(envType===3&&floorMR===1);
-const F=(isIce10_12||isRuins3||isIce1)?7:8;
-const ElistOfs=A+4+B*8+D*4+F*20+F*8+G;
+const ElistOfs=A+4+B*8+D*4+(rows.fg||28*F);
 let state=null;
 if(ElistOfs<=0x2B30){
 if(D!==0)state=EL_P;
@@ -1214,21 +1227,21 @@ const DIR_X=new Int8Array([0,0,-1,1,1,1,-1,-1]);
 const DIR_Y=new Int8Array([-1,1,0,0,1,-1,1,-1]);
 const DIR_W=new Float64Array([1,1,1,1,1.5,1.5,1.5,1.5]);
 const isIsoWalkable=(tile)=>tile===0||tile===2||tile===8;
-function scanGhostStairs(di,out){
+function scanGhostStairs(eng,f,out){
+const di=eng.di[f];
 const width=di[2],height=di[3];
 const upX=di[4],upY=di[5],downX=di[6],downY=di[7];
-let count=0;
+out.length=0;
 for(let y=0;y<height;y++){
 const yOfs=(y<<4)+792;
 for(let x=0;x<width;x++){
 const tile=di[yOfs+x];
 if(tile!==4&&tile!==5)continue;
 if((x===upX&&y===upY)||(x===downX&&y===downY))continue;
-count++;
-if(out)out.push(`(${x},${y})`);
+out.push(`(${x},${y})`);
 }
 }
-return count;
+return out.length||null;
 }
 function runBFS(startX,startY,width,height,di,isValidTile){
 let qHead=0,qTail=0;
@@ -1260,9 +1273,8 @@ function getFloorAnomalies(engine,f,skipIsoScan=false){
 const di=engine.di[f];
 const slot=engine.floorSlot&&engine.floorSlot[f],known=slot&&slot.anomalies;
 if(known&&(skipIsoScan||known.isolatedRegions))return{
-hasChamber:!skipIsoScan&&known.isolatedRegions.length>0,
 hasInaccessibleChest:known.hasInaccessibleChest,hasInaccessibleStair:known.hasInaccessibleStair,
-isolatedRegions:skipIsoScan?[]:known.isolatedRegions.slice(),totalChests:known.totalChests
+isolatedRegions:skipIsoScan?[]:known.isolatedRegions.slice()
 };
 const width=di[2];
 const height=di[3];
@@ -1294,9 +1306,8 @@ isolatedRegions.push(regionSize);
 }
 }
 }
-const hasChamber=isolatedRegions.length>0;
-if(slot)slot.anomalies={hasInaccessibleChest,hasInaccessibleStair,totalChests:boxes,isolatedRegions:skipIsoScan?null:isolatedRegions.slice()};
-return{hasChamber,hasInaccessibleChest,hasInaccessibleStair,isolatedRegions,totalChests:boxes};
+if(slot)slot.anomalies={hasInaccessibleChest,hasInaccessibleStair,isolatedRegions:skipIsoScan?null:isolatedRegions.slice()};
+return{hasInaccessibleChest,hasInaccessibleStair,isolatedRegions};
 }
 function hasChestInChamber(engine,f){
 const di=engine.di[f];
@@ -1400,8 +1411,8 @@ if(a===null)return null;
 const b=calcPointWalkCost(eng,g,dg[entry],dg[entry+1],gx,gy);
 return b===null?null:a+b;
 }
-function calcCrossFloorChestRouteCost(eng,wpFloor,wpIdx,targets){
-const prefix=calcWalkCostUpToFloor(eng,wpFloor);
+function calcCrossFloorChestRouteCost(eng,wpFloor,wpIdx,targets,leg){
+const prefix=leg?0:calcWalkCostUpToFloor(eng,wpFloor);
 if(prefix===null)return null;
 const d=eng.di[wpFloor];
 let bestWp=null,bestTotal=null;
@@ -1413,6 +1424,18 @@ if(c===null){ok=false;break;}
 wpCost+=c;cx=d[b];cy=d[b+1];
 }
 if(!ok)continue;
+if(leg){
+if(leg.stop===null||wpCost<leg.stop)leg.stop=wpCost;
+if(leg.exit){
+const down=calcPointWalkCost(eng,wpFloor,cx,cy,d[6],d[7]);
+if(down===null)continue;
+wpCost+=down;
+}
+}
+if(!targets.length){
+if(bestTotal===null||wpCost<bestTotal)bestTotal=wpCost;
+continue;
+}
 let segBest=null;
 for(const tOrd of VISIT_ORDERS[targets.length]){
 let f=wpFloor,x=cx,y=cy,seg=0,tOk=true;
