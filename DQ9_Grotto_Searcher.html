@@ -39,7 +39,7 @@
 <select id="mrt_inRank" onchange="mrtInputChange()"></select>
 <label for="mrt_inSeed">Seed</label>
 <input id="mrt_inSeed" data-hex value="263C" maxlength="4" inputmode="text" oninput="debouncedMrtInput()">
-<select id="mrt_presets" class="mrt-presets" onchange="mrtApplyPreset()">
+<select id="mrt_presets" class="mrt-presets" onchange="mrtInputChange(this.value)">
 <option value="">— Presets —</option>
 <option value="DD,263C">【あら風73】あらぶる風の巣Lv73（DD 263C）</option>
 <option value="B5,3CA2">【川崎ロッカー】あらぶる光の世界Lv86（B5 3CA2）</option>
@@ -2208,7 +2208,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <div class="checkbox-field" style="background: #1a1a3a;padding: 6px 12px;border-radius: 4px;border: 1px solid #335;">
 <label data-i18n-title="F01"><input type="checkbox" id="searchAllRanks" checked><b>ALL</b></label>
 <label data-i18n-title="F03"><input type="checkbox" id="searchOnlyWithD"><b>D</b></label>
-<button id="btnExport" class="go" style="background:linear-gradient(135deg, #282, #050);padding: 4px 10px;color:#fff;font-size:12px;" onclick="exportSearchResults()" data-i18n="H08"></button>
+<span class="cb-pair"><button id="btnExport" class="go" style="background:linear-gradient(135deg, #282, #050);padding: 4px 10px;color:#fff;font-size:12px;" onclick="exportSearchResults()">TXT</button><button class="go" style="background:linear-gradient(135deg, #282, #050);padding: 4px 10px;color:#fff;font-size:12px;" onclick="exportSearchResults(searchResultsCSV)">CSV</button></span>
 </div>
 </div>
 <div class="search-cards gap8" style="width:100%;">
@@ -2279,6 +2279,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <option value="5D">5D</option>
 <option value="9">9</option>
 <option value="9D">9D</option>
+<option value="A">A</option>
 <option value="5A">5A</option>
 <option value="9A">9A</option>
 </select>
@@ -2373,8 +2374,8 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <option value="1024">1/32</option>
 </select>
 <select id="at_pattern"><option value="">--</option></select>
-<button class="go" onclick="atPtnSearch()" id="atPtnSchBtn" style="background:linear-gradient(135deg,#f80,#a30);">AT</button>
-<button class="go" onclick="atMSearch()" id="atMSearchBtn" style="background:linear-gradient(135deg,#0ca,#065);">M</button>
+<button class="go" onclick="runAtResultSearch(false)" id="atPtnSchBtn" style="background:linear-gradient(135deg,#f80,#a30);">AT</button>
+<button class="go" onclick="runAtResultSearch(true)" id="atMSearchBtn" style="background:linear-gradient(135deg,#0ca,#065);">M</button>
 </div>
 </div>
 </div>
@@ -3301,19 +3302,19 @@ for(const[lang,env,main,support,pattern,level]of[
 ['JP','地形','メイン','お供','パターン','キャラ Lv']
 ]){
 byId('dw_out_'+lang).insertAdjacentHTML('beforebegin',`<div class=dwrow>
-<label class=dwf>${env}<select id="dw_env_${lang}" onchange="dwUpd('${lang}')">
+<label class=dwf>${env}<select id="dw_env_${lang}" onchange="dwSelStep('${lang}',0,true)">
 </select></label>
-<label class=dwf>FloorMR<select id="dw_mr_${lang}" onchange="dwUpd('${lang}')">
+<label class=dwf>FloorMR<select id="dw_mr_${lang}" onchange="dwSelStep('${lang}',0,true)">
 </select></label>
-<label class=dwf>${main}<select id="dw_mon_${lang}" onchange="dwChanged('${lang}')" class=dw-mon></select></label>
+<label class=dwf>${main}<select id="dw_mon_${lang}" onchange="dwSelStep('${lang}')" class=dw-mon></select></label>
 </div>
 <div class=dwrow>
-<label class=dwf>${support}1<select id="dw_sup1_${lang}" onchange="dwChanged('${lang}')" class=dw-sup1></select></label>
-<label class=dwf>${support}2<select id="dw_sup2_${lang}" onchange="dwChanged('${lang}')" class=dw-sup2></select></label>
+<label class=dwf>${support}1<select id="dw_sup1_${lang}" onchange="dwSelStep('${lang}')" class=dw-sup1></select></label>
+<label class=dwf>${support}2<select id="dw_sup2_${lang}" onchange="dwSelStep('${lang}')" class=dw-sup2></select></label>
 </div>
 <div class=dwrow>
 <label class=dwf>Seed<input id="dw_seed_${lang}" maxlength="4" placeholder="7854" oninput="dwRenderDeb('${lang}')"></label>
-<label class=dwf>${pattern}<select id="dw_pat_${lang}" onchange="dwChanged('${lang}')"></select></label>
+<label class=dwf>${pattern}<select id="dw_pat_${lang}" onchange="dwSelStep('${lang}')"></select></label>
 <label class=dwf>${level}<input type="number" id="dw_lv_${lang}" value="99" min="1" max="99" oninput="dwRenderDeb('${lang}')"></label>
 </div>`);
 selects.push(['dw_env_'+lang,4],['dw_mr_'+lang,8,12]);
