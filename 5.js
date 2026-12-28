@@ -1,4 +1,3 @@
-const TILE_SIZE=22;
 const COLORS={
 0:'#f5f0e0',
 2:'#e8e0c8',
@@ -8,13 +7,13 @@ const COLORS={
 8:'#ccd8c0'
 };
 const WALL_COLOR='#000',GRID_COLOR='rgba(0,0,0,0.25)';
-const chestItemModes=[[1,'solo',STR_SOLO],[2,'party',STR_PARTY],[4,'ppap','PPAP']];
+const chestItemModes=[[1,'solo',QL_SOLO.mk],[2,'party',QL_PARTY.mk],[4,'ppap','PPAP']];
 const floorGrid=new Path2D();
-for(let p=0;p<=16*TILE_SIZE;p+=TILE_SIZE){
+for(let p=0;p<=352;p+=22){
 floorGrid.moveTo(p,0);
-floorGrid.lineTo(p,16*TILE_SIZE);
+floorGrid.lineTo(p,352);
 floorGrid.moveTo(0,p);
-floorGrid.lineTo(16*TILE_SIZE,p);
+floorGrid.lineTo(352,p);
 }
 let mapData=null;
 let activeFloor=0;
@@ -24,7 +23,7 @@ const tileIndex=(x,y)=>(y<<4)+x;
 const tileCoords=(x,y)=>`(${x},${y})`;
 const MAP_CANVAS_HTML='<div class="map-container"><canvas title=""></canvas><div style="position:absolute;bottom:4px;right:8px;font-size:11px;color:#aaa;font-family:monospace;pointer-events:none"></div></div>';
 function initFloorCanvas(canvas,w,h){
-const width=w*TILE_SIZE,height=h*TILE_SIZE;
+const width=w*22,height=h*22;
 if(canvas.width!==width)canvas.width=width;
 if(canvas.height!==height)canvas.height=height;
 const ctx=canvas.getContext('2d');
@@ -37,10 +36,10 @@ return ctx;
 function drawTileCoordinates(ctx,w,h){
 ctx.font='9px monospace';
 ctx.textBaseline='top';
-for(let x=0;x<w;x++)ctx.fillText(x,(x+0.5)*TILE_SIZE,2);
+for(let x=0;x<w;x++)ctx.fillText(x,(x+0.5)*22,2);
 ctx.textBaseline='middle';
 ctx.textAlign='left';
-for(let y=0;y<h;y++)ctx.fillText(y,2,(y+0.5)*TILE_SIZE);
+for(let y=0;y<h;y++)ctx.fillText(y,2,(y+0.5)*22);
 }
 function renderFloor(f,view){
 const d=mapData.di[f];
@@ -73,8 +72,8 @@ const lang=DISPLAY_LANG==='EN'?0:1;
 infoHtml+=`<tr><td>${C13}</td><td>${boxCount} <font color=#666>${C14}</font></td></tr>`;
 for(let i=0;i<boxCount;i++){
 const box=mapData.getBoxInfo(f,i);
-const rn=CHEST_RANK[box.rank]||box.rank;
-marks[tileIndex(box.x,box.y)]={tile:6,label:(CHEST_RANK[box.rank]||'?')+(i+1),box:i+1};
+const rn=CHEST_RANK[box.rank];
+marks[tileIndex(box.x,box.y)]={tile:6,label:rn+(i+1),box:i+1};
 infoHtml+=`<tr><td>${C15} ${i+1}</td><td>
 <div class="chest-row"><span class="chest-rank rank-${rn}">Rank ${rn}</span> (${box.x}, ${box.y})</div>
 `;
@@ -100,16 +99,16 @@ const tile=d[row+start];
 while(x<w&&d[row+x]===tile)x++;
 if(!walkable(tile))continue;
 ctx.fillStyle=tile===2||tile===8?COLORS[tile]:COLORS[0];
-ctx.fillRect(start*TILE_SIZE,y*TILE_SIZE,(x-start)*TILE_SIZE,TILE_SIZE);
+ctx.fillRect(start*22,y*22,(x-start)*22,22);
 }
 }
 marks.forEach((mark,cell)=>{
-const x=(cell&15)*TILE_SIZE,y=(cell>>4)*TILE_SIZE;
+const x=(cell&15)*22,y=(cell>>4)*22;
 ctx.fillStyle=COLORS[mark.tile];
-ctx.fillRect(x,y,TILE_SIZE,TILE_SIZE);
+ctx.fillRect(x,y,22,22);
 ctx.fillStyle=WALL_COLOR;
 ctx.save();
-ctx.translate(x+TILE_SIZE/2,y+TILE_SIZE/2);
+ctx.translate(x+11,y+11);
 if(mark.box){
 ctx.font='11px sans-serif';
 ctx.scale(1,1.35);
@@ -153,7 +152,7 @@ panel.innerHTML=MAP_CANVAS_HTML+'<div class="floor-info"><h3>B</h3><table></tabl
 view={panel,canvas:panel.querySelector('canvas')};
 }
 if(!cached)renderFloor(f,view);
-if(cached&&previous){
+if(cached){
 current.removeAttribute('id');
 previous.canvas.removeAttribute('id');
 previous.canvas.nextElementSibling.removeAttribute('id');
@@ -166,7 +165,7 @@ view.canvas.nextElementSibling.id='coordDisplay';
 }
 floorViews.set(f,view);
 }
-const MAP_DROP_SLOTS=Array.from({length:5},(_,bk)=>({gIdx:0,bk,rareThreshold:dropATThreshold(DEFAULT_RARE_RATE),normalThreshold:dropATThreshold(DEFAULT_NORMAL_RATE)}));
+const MAP_DROP_SLOTS=Array(5).fill({rareThreshold:dropATThreshold(256),normalThreshold:dropATThreshold(128)});
 function calcR2N2(seed){
 const result={r2:-1,r2_3:-1,n2:-1};
 let rng=seed>>>0;
@@ -209,12 +208,11 @@ locHtmlString=locStrings.join('<br>');
 }else{
 locHtmlString=C19;
 }
-const rng35=advanceATRng(mapData.MapSeed,35),rng36=lcg(rng35);
-const atValues=[rng35,rng36,lcg(rng36)].map(atFromRng);
-const atHtmlString=`[35] ${atValues[0]}<br>[36] ${atValues[1]}<br>[37] ${atValues[2]}`;
+const first=atPopIndex(0);
+const atHtmlString=[first,first+1,first+2].map(step=>`[${step}] ${draw(mapData.MapSeed,step)}`).join('<br>');
 const rn=calcR2N2(mapData.MapSeed);
 const fmtRN=v=>v===-1?`<span style="color:#555;">—</span>`:`<span style="color:#0f0;">${v}</span>`;
-const rnHtml=`<span style="color:#f88;">[R2] ${fmtRN(rn.r2)}</span><br><span style="color:#f88;">[+3] ${fmtRN(rn.r2_3)}</span><br><span style="color:#8cf;">[N2] ${fmtRN(rn.n2)}</span>`;
+const rnHtml=`<span style="color:#f88;">[R2] ${fmtRN(rn.r2)}</span><br><span style="color:#f88;">[+3] ${fmtRN(rn.r2_3)}</span><br><span style="color:#8cc8ff;">[N2] ${fmtRN(rn.n2)}</span>`;
 const wSum=calcWalkCostUpToFloor(mapData,mapData.floorCount);
 const wHtml=wSum!==null?`<span style="color:#ffc90e;">${fmtStep(wSum)}</span>`:`<span style="color:#555;">—</span>`;
 const{counts:boxCounts,total:totalBoxes}=mapData.getMapBoxCounts();
@@ -259,8 +257,8 @@ byId('map_floors').innerHTML=html+'</div><div class="floor-content" id="floor-co
 switchFloor(activeFloor);
 }
 function calculate(){
-const seedStr=uiVal('seed').trim();
-if(!/^[0-9a-fA-F]{1,4}$/.test(seedStr)||parseInt(seedStr,16)>0x7FFF){
+const seedStr=uiVal('seed').trim(),seed=readMapSeed(seedStr);
+if(Number.isNaN(seed)){
 mapData=null;
 renderResult(C17);
 return;
@@ -272,9 +270,6 @@ switchFloor(0);
 return;
 }
 byId('seed').style.minWidth=seedHex.length>4?Math.min(18,seedHex.length+2)+'ch':'';
-const period=0xF00000000;
-let seed=0;
-for(const digit of seedHex)seed=(seed*16+parseInt(digit,16))%period;
 const nextMap=new GrottoDetail();
 nextMap.seedHex=seedHex;
 nextMap.MapSeed=seed;
@@ -357,14 +352,14 @@ function showChestTimer(floorIndex,boxIndex,x,y){
 const title=byId('chestModalTitle');
 const body=byId('chestModalBody');
 const boxInfo=mapData.getBoxInfo(floorIndex,boxIndex);
-const rn=CHEST_RANK[boxInfo.rank]||boxInfo.rank;
+const rn=CHEST_RANK[boxInfo.rank];
 title.textContent=`B${floorIndex+1}F ${C15} ${boxIndex+1} (Rank ${rn}) @ (${x}, ${y})`;
 let current=mapData.getBoxItem(floorIndex,boxIndex,0),start=0,htmlEN='',htmlJP='';
 for(let s=1;s<=256;s++){
 const next=s<256?mapData.getBoxItem(floorIndex,boxIndex,s):null;
 if(next&&next[0]===current[0])continue;
-const end=s-1,first=String(start+CHEST_TIMER_OFFSET).padStart(3,'0');
-const rangeStr=start===end?first:first+' ~ '+String(end+CHEST_TIMER_OFFSET).padStart(3,'0');
+const end=s-1,first=String(start+5).padStart(3,'0');
+const rangeStr=start===end?first:first+' ~ '+String(end+5).padStart(3,'0');
 const isHighlight=start<=2&&end>=1;
 const rowStyle=isHighlight?'background: rgba(255, 215, 0, 0.15);border-left: 3px solid #ffd700;padding-left: 8px;':'';
 const textStyle=isHighlight?'color: #ffd700;font-weight: bold;':'';
@@ -382,9 +377,9 @@ const tileNames=[D01,D02,D03,D02,C11,C11,C15,null,D04];
 function getCanvasTilePoint(canvas,event){
 const rect=canvas.getBoundingClientRect();
 const point=event.touches&&event.touches[0]||event.changedTouches&&event.changedTouches[0]||event;
-const x=Math.floor((point.clientX-rect.left)/TILE_SIZE);
-const y=Math.floor((point.clientY-rect.top)/TILE_SIZE);
-const inside=x>=0&&x*TILE_SIZE<canvas.width&&y>=0&&y*TILE_SIZE<canvas.height;
+const x=Math.floor((point.clientX-rect.left)/22);
+const y=Math.floor((point.clientY-rect.top)/22);
+const inside=x>=0&&x*22<canvas.width&&y>=0&&y*22<canvas.height;
 return{x,y,cell:inside?tileIndex(x,y):-1};
 }
 function setMapCoordinate(canvas,x,y,label){
@@ -406,7 +401,6 @@ const tile=cell>=0&&mapData.di[activeFloor][792+cell];
 setMapCoordinate(canvas,x,y,cell>=0&&((mark&&mark.hover)||tileNames[tile]||'tile:'+tile));
 canvas.style.cursor=mark&&mark.box?'pointer':'default';
 }
-const MRT_PREVIEW_ROWS=30;
 const MRT_HL=Object.create(null);
 MRT_HL[SOMA]={bg:'#FFC90E',fg:'#000'};
 ITEMS_S_WEAPONS.forEach(w=>MRT_HL[w]={bg:'#1a8a3c',fg:'#fff'});
@@ -444,10 +438,8 @@ ctx.font=(isMobile?'10px ':'11px ')+(isEN?'system-ui,-apple-system,sans-serif':'
 mrtRankWidths={};
 const ranks=new Set(mrtChests.map(cd=>cd.rank));
 for(const rank of ranks){
-let maxW=0,acc=0;
+let maxW=0;
 for(let i3=TableO[rank-1];i3<TableO[rank];i3++){
-if(acc>99)break;
-acc+=TableP[i3];
 const r=TableR[TableQ[i3]];
 const name=!isEN&&r[1]||r[0]||'\u2014';
 const w=ctx.measureText(name).width;
@@ -464,8 +456,8 @@ if(tb&&ma)ma.style.height=(window.innerHeight-tb.offsetHeight)+'px';
 function mrtRenderRows(){
 const vb=byId('mrt_vbody');
 if(!vb||!mrtVisChests.length)return;
-const is=mrtRealSec-CHEST_TIMER_OFFSET;
-const st=Math.max(0,is),ed=st+MRT_PREVIEW_ROWS;
+const is=mrtRealSec-5;
+const st=Math.max(0,is),ed=st+30;
 const isEN=mrtLang!=='jp';
 const cellCls=isEN?'mrt-vcell mrt-vcell-en':'mrt-vcell';
 let cell=vb.firstElementChild;
@@ -473,7 +465,7 @@ for(let s=st;s<=ed;s++){
 const rCls=s===is?' mrt-vrow-cur':'';
 if(!cell)cell=vb.appendChild(document.createElement('div'));
 cell.className='mrt-vtime'+rCls;
-cell.textContent=String(s+CHEST_TIMER_OFFSET).padStart(3,'0');
+cell.textContent=String(s+5).padStart(3,'0');
 cell=cell.nextElementSibling;
 for(const cd of mrtVisChests){
 if(!cell){
@@ -507,9 +499,9 @@ if(!boxes||!boxes.includes(cd.box))continue;
 }else if(mrtFilter==='SA'&&cd.rank<9)continue;
 else if(mrtFilter==='AB'&&cd.rank!==9&&cd.rank!==8)continue;
 mrtVisChests.push(cd);
-gridCols+=' '+(mrtRankWidths[cd.rank]||100)+'px';
-const clr=MRT_RK_COLORS[cd.rank]||'#888';
-hdr+='<div class="mrt-vhdr" data-ck="'+cd.key+'"><span class="mrt-vhdr-floor">B'+(cd.floor+1)+'F</span><br><span class="mrt-vhdr-rk" style="color:'+clr+'">'+(CHEST_RANK[cd.rank]||'?')+(cd.box+1)+'</span></div>';
+gridCols+=' '+mrtRankWidths[cd.rank]+'px';
+const clr=MRT_RK_COLORS[cd.rank];
+hdr+='<div class="mrt-vhdr" data-ck="'+cd.key+'"><span class="mrt-vhdr-floor">B'+(cd.floor+1)+'F</span><br><span class="mrt-vhdr-rk" style="color:'+clr+'">'+CHEST_RANK[cd.rank]+(cd.box+1)+'</span></div>';
 }
 if(!mrtVisChests.length){area.innerHTML='<p style="color:#555;padding:20px;text-align:center">No chests</p>';return;}
 area.innerHTML='<div class="mrt-vgrid" style="grid-template-columns:'+gridCols+'">'+hdr+'<div id="mrt_vbody" style="display:contents"></div></div>';
@@ -569,16 +561,16 @@ const[rank,seed]=preset.split(',');
 byId('mrt_inRank').value=rank;
 byId('mrt_inSeed').value=seed;
 }else byId('mrt_presets').value='';
-const seed=uiVal('mrt_inSeed').trim();
+const seed=readMapSeed(uiVal('mrt_inSeed').trim());
 mrtResetTimer(false);
 mrtChests=[];
-if(!/^[0-9A-Fa-f]{1,4}$/.test(seed)||parseInt(seed,16)>0x7FFF){
+if(Number.isNaN(seed)){
 mrtEngine=null;
 mrtSetFilter('ALL');
 return;
 }
 mrtEngine=new GrottoDetail();
-mrtEngine.MapSeed=parseInt(seed,16);
+mrtEngine.MapSeed=seed;
 mrtEngine.MapRank=parseInt(uiVal('mrt_inRank'),16);
 mrtEngine.calculateDetail();
 for(let f=0;f<mrtEngine.floorCount;f++){
@@ -592,9 +584,8 @@ mrtSetFilter(preset||'ALL');
 }
 const debouncedMrtInput=()=>{mrtCancelInput();mrtInputTimer=setTimeout(mrtInputChange,200);};
 function mrtPopulateCustomHL(){
-const isJP=mrtLang==='jp',items=new Map();
-for(const[en,jp]of TableR)if(!items.has(en))items.set(en,isJP?jp:en);
-const sorted=[...items].sort((a,b)=>a[1].localeCompare(b[1],isJP?'ja':undefined));
+const isJP=mrtLang==='jp';
+const sorted=TableR.map(([en,jp])=>[en,isJP?jp:en]).sort((a,b)=>a[1].localeCompare(b[1],isJP?'ja':undefined));
 for(const n of[1,2]){
 const sel=byId('mrt_customHL'+n),prev=sel.value;
 sel.length=1;
@@ -651,7 +642,7 @@ let itemOpts=`<option value="ANY">---</option>`;
 const seen=new Set();
 const inRank=v=>r===0||getChestRanksForItems(expandItemGroup(v)).includes(r);
 [[SOMA],["Ethereal stone"],["Millionaire"],["Attribeauty"],
-["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon",T('S Weapon','S武器')]].forEach(([v,label])=>{
+["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon"]].forEach(([v,label])=>{
 if(!inRank(v))return;
 itemOpts+=`<option value="${v}">${label||getDispItem(v)}</option>`;
 seen.add(v);
@@ -993,15 +984,18 @@ dwSelStep(L,0,true);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dwInit);
 else setTimeout(dwInit,0);
 function searchResultsCSV(keys){
-const header=['Rank','Seed',G06,T('BQ','BQ','Base値'),T('Map Name','地圖名','地図名'),'Lv','Boss','SMR',G10,C02,...'SABCDEFGHI',T('ElistOfs Status','ElistOfs狀態','ElistOfs状態')],rows=[header.join(',')];
+const ranks=Object.keys(CHEST_RANK).reverse();
+const header=['Rank','Seed',G06,T('BQ','BQ','Base値'),T('Map Name','地圖名','地図名'),'Lv','Boss','SMR',G10,C02,...ranks.map(r=>CHEST_RANK[r]),T('ElistOfs Status','ElistOfs狀態','ElistOfs状態')],rows=[header.join(',')];
 const cell=v=>(v=''+v,/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v);
-for(const[rStr,seedHex]of keys){
+const e=new GrottoDetail(),seeds=keys.map(row=>parseInt(row[1],16));
+const order=keys.map((row,i)=>i).sort((a,b)=>(seeds[a]>>>0)-(seeds[b]>>>0));
+for(const i of order){
+const[rStr,seedHex]=keys[i];
 if(!seedHex)continue;
 const info=[];
 let locs;
 if(RANKS[rStr]){
-const e=new GrottoDetail();
-e.MapSeed=parseInt(seedHex,16);
+e.MapSeed=seeds[i];
 e.MapRank=parseInt(rStr,16);
 e.calculateDetail();
 const box=e.getMapBoxCounts().counts,elist=[],{outputOrder,seenLocations}=calcLocations(e.MapSeed,rStr);
@@ -1011,13 +1005,13 @@ if(state)elist.push(`B${f+1}F: ${state}`);
 }
 if(outputOrder.length)locs=outputOrder.map(o=>[hex2(o.location),o.timer===QUEST015?'Quest':formatRanges([...seenLocations[o.location]])]);
 info.push(dispName(e).replace(/ ?Lv\.?\d+$/,''),e.details[4],dispBoss(e),e.monsterRank,e.floorCount,ENV_NAMES[e.details[3]]);
-for(let r=10;r>=1;r--)info.push(box[r]);
+for(const r of ranks)info.push(box[r]);
 info.push(elist.join(' / '));
 }else info.length=header.length-4;
 if(!locs)locs=[['','']];
-for(const loc of locs)rows.push([rStr,seedHex,...loc].map(v=>v&&`="${v}"`).concat(info).map(cell).join(','));
+rows[i+1]=locs.map(loc=>[rStr,seedHex,...loc].map(v=>v&&`="${v}"`).concat(info).map(cell).join(',')).join('\n');
 }
-return['\uFEFF'+rows.join('\n')+'\n','text/csv','csv'];
+return['\uFEFF'+rows.filter(Boolean).join('\n')+'\n','text/csv','csv'];
 }
 function exportSearchResults(convert){
 try{
@@ -1102,12 +1096,11 @@ field.setAttribute('inputmode','none');
 if(appleTouch)field.readOnly=true;
 keypadFields.add(field);
 }
-const keypadFreePercent=37.5;
 const style=document.createElement('style');
 style.textContent=`
 html{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 ${fields}{touch-action:manipulation}
-#mobileKeypad{position:fixed;z-index:10002;transform:translate(-50%,-100%);max-width:324px;height:308px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));grid-gap:4px;padding:7px;background:#111128;border:1px solid #4a4a8a;border-radius:8px;box-shadow:0 4px 16px #0009;touch-action:manipulation}
+#mobileKeypad{position:fixed;z-index:10002;transform:translate(-50%,-100%);max-width:324px;height:308px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));grid-gap:4px;padding:7px;background:#112;border:1px solid #4a4a8a;border-radius:8px;box-shadow:0 4px 16px #0009;touch-action:manipulation}
 #mobileKeypad[hidden],#mobileKeypad[data-mode="number"] [data-hex]{display:none}
 #mobileKeypad[data-mode="number"]{height:204px;grid-template-rows:repeat(4,minmax(0,1fr))}
 html[data-keypad="page"] body{padding-bottom:var(--keypad-inset)}
@@ -1140,7 +1133,7 @@ const{width,height,offsetLeft:left=0,offsetTop:top=0}=viewport||{width:innerWidt
 keypad.style.left=(left+width/2)+'px';
 keypad.style.top=(top+height-8)+'px';
 keypad.style.width=(width-16)+'px';
-keypad.style.maxHeight=(height*(1-keypadFreePercent/100))+'px';
+keypad.style.maxHeight=height*0.625+'px';
 if(panning&&!modal)return;
 const bottom=keypad.getBoundingClientRect().top-8,rect=modal&&modal.getBoundingClientRect();
 const insets=modal?[top-rect.top,rect.right-left-width,rect.bottom-bottom,left-rect.left]:[innerHeight-bottom];

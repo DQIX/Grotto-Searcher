@@ -260,7 +260,7 @@ const TableH=new Uint8Array([1,2,1,5,3,4,4,8,5,6,7,12,7,8,7,16,9,9,12,16]);
 const TableI=new Uint8Array([1,3,1,6,4,6,4,9,7,9,7,12,10,12,10,16]);
 const TableO=new Uint8Array([0,14,28,41,55,71,88,108,125,141,162]);
 const TableP=new Uint8Array([10,10,5,10,10,8,5,8,10,10,2,8,2,2,8,8,10,2,10,10,10,10,8,8,10,2,2,2,10,10,10,10,10,10,10,1,10,10,5,2,2,5,15,15,12,10,15,12,2,5,5,1,1,1,1,5,15,10,15,1,1,1,1,1,1,10,10,1,12,1,15,10,15,15,15,10,6,1,1,10,1,10,1,1,1,1,1,1,10,10,10,10,10,15,6,2,2,15,1,1,1,1,1,1,1,1,1,1,5,13,13,10,15,15,15,5,1,1,1,1,1,1,1,1,1,10,10,10,10,10,15,10,10,8,1,1,1,1,1,1,1,15,10,10,10,15,10,8,5,5,1,1,1,1,1,1,1,1,1,1,1,1]);
-const TableQ=new Uint8Array([12,14,16,15,7,18,28,23,27,0,29,13,30,31,32,33,34,35,36,22,19,1,7,46,37,38,39,40,140,41,11,42,7,2,43,44,45,49,8,50,51,139,52,53,11,8,16,3,54,47,48,76,55,56,57,139,24,58,16,59,60,61,62,63,64,65,66,67,11,68,20,139,21,69,8,70,71,72,73,74,75,11,77,78,79,80,81,82,139,83,84,85,17,4,25,86,87,11,88,89,90,91,92,93,94,95,96,97,98,99,100,17,5,11,9,10,101,102,103,104,105,106,107,108,109,110,111,112,6,17,11,9,113,114,115,116,117,118,119,120,121,122,123,9,124,17,125,26,10,126,127,128,129,130,131,132,133,134,135,136,137,138]);
+const TableQ=new Uint8Array([12,14,16,15,7,18,28,23,27,0,29,13,30,31,32,33,34,35,36,22,19,1,7,45,37,38,39,40,130,41,11,36,7,2,42,43,44,48,8,49,50,129,51,52,11,8,16,3,53,46,47,74,54,55,56,129,24,57,16,58,59,60,61,62,63,64,65,66,11,67,20,129,21,57,8,68,69,70,71,72,73,11,75,76,77,78,79,80,129,55,69,81,17,4,25,82,83,11,84,85,86,87,88,89,90,91,92,93,94,95,72,17,5,11,9,10,96,97,98,99,100,101,102,103,104,94,68,105,6,17,11,9,106,107,108,109,110,111,112,113,114,94,115,9,14,17,116,26,10,107,117,118,119,120,121,122,123,124,125,126,127,128]);
 const TableR=[
 ["125G","125G"],["268G","268G"],["450G","450G"],["670G","670G"],["880G","880G"],["1500G","1500G"],["3000G","3000G"],
 ["Gleeban groat","グビアナどうか"],["Gleeban guinea","グビアナぎんか"],["Gleeban gold piece","グビアナきんか"],["Gold bar","きんかい"],
@@ -271,28 +271,28 @@ const TableR=[
 ["Chimaera wing","キメラのつばさ"],["Oaken club","こんぼう"],["Pop socks","ニーソックス"],["Silver bracelets","ぎんのリスト"],
 ["Bunny tail","うさぎのおまもり"],["Royal soil","まりょくの土"],["Lava lump","ようがんのカケラ"],["Angel bell","天使のすず"],
 ["Silver platter","シルバートレイ"],["Fisticup","げんこつダケ"],["Iron nails","てつのクギ"],["Gold ring","きんのゆびわ"],
-["Gold bracer","きんのブレスレット"],["Iron mask","てっかめん"],["Toad oil","ガマのあぶら"],["Fisticup","げんこつダケ"],
+["Gold bracer","きんのブレスレット"],["Iron mask","てっかめん"],["Toad oil","ガマのあぶら"],
 ["Iron ore","てっこうせき"],["Slime shield","スライムトレイ"],["Corundum","ルビーのげんせき"],["Rockbomb shard","ばくだん石"],
 ["Flintstone","つけもの石"],["Mirrorstone","かがみ石"],["Resurrock","命の石"],["Strength ring","ちからのゆびわ"],
 ["Agility ring","はやてのリング"],["Manky mud","どくどくヘドロ"],["Nectar","花のみつ"],["Sorcerer's stone","ひらめきのジュエル"],
 ["Glombolero","ふしぎなボレロ"],["Saint's ashes","せいじゃのはい"],["Malicite","うらみのほうじゅ"],["Hephaestus' flame","ヘパイトスのひだね"],
 ["Muscle belt","あらくれベルト"],["Maid outfit","メイド服"],["Thug boots","あらくれブーツ"],["Thug's mug","あらくれマスク"],
 ["Maid's mop","ヘッドドレス"],["Toughie trousers","あらくれズボン"],["Finessence","ぶどうエキス"],["Aggressence","とうこんエキス"],
-["Dangerous bustier","あぶないビスチェ"],["Brouhaha boomstick","まてきの杖"],["Hephaestus' flame","ヘパイトスのひだね"],["Astral plume","天使のはね"],
+["Dangerous bustier","あぶないビスチェ"],["Brouhaha boomstick","まてきの杖"],["Astral plume","天使のはね"],
 ["Densinium","ヘビーメタル"],["Riotous wristbands","ぶしんのリスト"],["Fingerless gloves","オープンフィンガー"],["Mythril ore","ミスリルこうせき"],
 ["Veteran's gloves","古強者のグローブ"],["Fuddle bow","ゆうわくの弓"],["Oh-no bow","じごくの弓"],["Blessed boots","しんかんのブーツ"],
 ["Skull ring","ドクロのゆびわ"],["Hela's hammer","まじんのかなづち"],["Hades' helm","サタンヘルム"],["Demon whip","あくまのムチ"],
-["Saint's ashes","せいじゃのはい"],["Densinium","ヘビーメタル"],["Lucida shard","ほしのカケラ"],["Depressing shoes","しわよせのくつ"],
+["Lucida shard","ほしのカケラ"],["Depressing shoes","しわよせのくつ"],
 ["Unhappy hat","しわよせのぼうし"],["Veteran's armour","古強者のよろい"],["Spellspadrilles","だいまどうシューズ"],["Veteran's boots","古強者のブーツ"],
 ["Combat boots","ぶしんのブーツ"],["She-mage shoes","まじょのブーツ"],["Trinity tights","しんかんのタイツ"],["Ruinous shield","はめつの盾"],
 ["Divine dress","さとりのワンピース"],["Skull helm","ドクロのかぶと"],["Matador's gloves","マタドールグラブ"],["Pandora's box","パンドラボックス"],
-["Enchanted stone","せいれいせき"],["Mythril ore","ミスリルこうせき"],["Hero spear","えいゆうのやり"],["Pruning knife","こがらしのダガー"],
+["Enchanted stone","せいれいせき"],["Hero spear","えいゆうのやり"],["Pruning knife","こがらしのダガー"],
 ["Wyrmwand","ドラゴンの杖"],["Wizardly whip","カルベロビュート"],["Beast claws","まじゅうのツメ"],["Attribeauty","風林火山"],
-["Heavy hatchet","ふんさいのおおなた"],["Megaton hammer","メガトンハンマー"],["Pentarang","ペンタグラム"],["Pandora's box","パンドラボックス"],
-["Astral plume","天使のはね"],["Ethereal stone","げんませき"],["Reckless necklace","しにがみの首かざり"],["Orichalcum","オリハルコン"],
+["Heavy hatchet","ふんさいのおおなた"],["Megaton hammer","メガトンハンマー"],["Pentarang","ペンタグラム"],
+["Ethereal stone","げんませき"],["Reckless necklace","しにがみの首かざり"],["Orichalcum","オリハルコン"],
 ["Metal slime sword","メタスラの剣"],["Metal slime spear","メタスラのやり"],["Metal slime shield","メタスラの盾"],["Metal slime armour","メタスラよろい"],
-["Metal slime helm","メタスラヘルム"],["Metal slime gauntlets","メタスラのこて"],["Metal slime sollerets","メタスラブーツ"],["Pandora's box","パンドラボックス"],
-["Reset stone","リサイクルストーン"],["Evac-u-bell","おもいでのすず"],["Sainted soma","天使のソーマ"],["Orichalcum","オリハルコン"],
+["Metal slime helm","メタスラヘルム"],["Metal slime gauntlets","メタスラのこて"],["Metal slime sollerets","メタスラブーツ"],
+["Reset stone","リサイクルストーン"],["Sainted soma","天使のソーマ"],
 ["Stardust sword","ほしくずのつるぎ"],["Poker","きしんのまそう"],["Deft dagger","サウザンドダガー"],["Bright staff","ひかりの杖"],
 ["Gringham whip","グリンガムのムチ"],["Knockout rod","しゅらのこん"],["Dragonlord claws","竜王のツメ"],["Critical fan","ひっさつのおうぎ"],
 ["Bad axe","グレートアックス"],["Groundbreaker","大地くだき"],["Meteorang","メテオエッジ"],["Angel's bow","天使の弓"],
@@ -306,23 +306,75 @@ schedule.timer=setTimeout(()=>fn.apply(this,args),ms);
 }
 function lcg(seed){return(Math.imul(seed,1103515245)+12345)>>>0;}
 function atFromRng(rng){return(rng>>>16)&0x7FFF;}
-function row4(t,rows,v,dft){for(let i=0;i<rows;i++){const b=i*4;if(v>=t[b]&&v<=t[b+1])return[t[b+2],t[b+3]];}return dft;}
-function rowsHit(t,rows,lo,hi,v){for(let k=lo;k<=hi;k++){const[a,b]=row4(t,rows,k,NO_ROW);if(v>=a&&v<=b)return true;}return false;}
-const NO_ROW=[1,0];
-function advanceATRng(seed,steps){
-const jump=rngJumps[steps];
-if(jump)return(Math.imul(seed,jump[0])+jump[1])>>>0;
-let rng=seed>>>0;
-for(let i=0;i<steps;i++)rng=lcg(rng);
-return rng;
+function row4(t,v){
+for(let i=0;i<t.length;i+=4)if(v>=t[i]&&v<=t[i+1])return i;
+return-1;
 }
-const CHEST_SKIP=100;
-const rngJumps=[];
-for(let i=1,zero=0,one=1;i<=3*CHEST_SKIP;i++){
-zero=lcg(zero);
-one=lcg(one);
-if(i===2||i===4||i===6||i===12||i===13||i===2*CHEST_SKIP||i===3*CHEST_SKIP)
-rngJumps[i]=[one-zero,zero];
+let rngJump=buildRngJump;
+function buildRngJump(steps){
+let zero=0,one=1;
+for(let i=0;i<steps;i++){zero=lcg(zero);one=lcg(one);}
+return[one-zero,zero];
+}
+function advanceATRng(seed,steps,jump=rngJump(steps)){
+return(Math.imul(seed,jump[0])+jump[1])>>>0;
+}
+const draw=(seed,k)=>atFromRng(advanceATRng(seed,k));
+function weightedPicker(table,stride,start=0,end=table.length){
+let total=0;
+for(let i=start;i<end;i+=stride)total+=table[i+1];
+return at=>{
+let roll=at%total;
+for(let i=start;i<end;i+=stride){
+roll-=table[i+1];
+if(roll<0)return table[i];
+}
+};
+}
+const pickEnvironment=weightedPicker(TableA,4);
+let getRankBounds=readRankBounds;
+function readRankBounds(rank){
+if(!Number.isInteger(rank))return null;
+const d=row4(TableD,rank);
+if(d<0)return null;
+const f=row4(TableB,rank),m=row4(TableC,rank),minBoss=TableD[d+2],maxBoss=TableD[d+3];
+const pickBoss=weightedPicker(TableE,2,(minBoss-1)*2,maxBoss*2);
+return{floorLo:TableB[f+2],floorHi:TableB[f+3],minSMR:TableC[m+2],maxSMR:TableC[m+3],minBoss,maxBoss,pickBoss};
+}
+const pickRange=(lo,hi,at)=>lo+at%(hi-lo+1);
+function pick(table,value,at){
+const i=row4(table,value);
+if(i<0)return 0;
+return pickRange(table[i+2],table[i+3],at);
+}
+const mapLevel=(boss,f,m,delta)=>Math.max(1,Math.min(99,(boss+f+m-4)*3+delta));
+const mapRoll={
+environment:(seed,offset)=>pickEnvironment(draw(seed,13+offset)),
+size(seed,offset,r){
+const rng=advanceATRng(seed,14+offset);
+r.depth=atFromRng(rng);
+r.smr=atFromRng(lcg(rng));
+},
+names(seed,offset,r){
+r.boss=draw(seed,16+offset);
+const a=advanceATRng(seed,29+offset),b=lcg(a),c=lcg(b);
+r.prefix=atFromRng(a);
+r.suffix=atFromRng(b);
+r.locale=atFromRng(c);
+r.last=lcg(c)|0;
+r.delta=atFromRng(r.last)%11-5;
+},
+depth:(rank,at)=>pickRange(rank.floorLo,rank.floorHi,at),
+smr:(rank,at)=>pickRange(rank.minSMR,rank.maxSMR,at),
+prefix:(m,r)=>pick(TableH,m,r.prefix),
+suffix:(boss,r)=>pick(TableI,boss,r.suffix),
+locale:(f,r)=>pick(TableG,f,r.locale),
+localeIndex:(locale,env)=>LOCALE_INDEX[(locale-1)*5+env-1]
+};
+function chestRoll(u,k,sec,engine){
+const rng=advanceATRng(u+sec,k+1)|0;
+if(engine)engine.seed=rng;
+return((atFromRng(rng)-1)*100/32767)>>>0;
 }
 function selectChestItem(rank,roll){
 const start=TableO[rank-1],end=TableO[rank];
@@ -335,19 +387,21 @@ return null;
 }
 const STAIR_REJECT_SHAPE=new Uint8Array(256);
 for(const v of[46,58,139,142,163,171,174,184,186,226,232,234])STAIR_REJECT_SHAPE[v]=1;
-const FLOOR_CACHE_MAX=128;
-const floorSizeBucket=(index1)=>index1>12?3:index1>8?2:index1>4?1:0;
+function floorSize(u,f){
+const n=u>>>0;
+return f>=12?16:f>=8?n%3+14:f>=4?n%4+12:n%5+10;
+}
 const floorChestClass=(index1)=>index1<=2?0:index1===3?1:2;
 const walkable=(tile)=>tile!==1&&tile!==3;
 function floorMRAt(baseMR,f){return Math.min(12,baseMR+(f>>2));}
 class GrottoDetail{
 constructor(){
 this.di=[];
-this.floorData=new Uint8Array(16*1336);
+this.floorData=new Uint8Array(21376);
 for(let i=0;i<16;i++)this.di[i]=this.floorData.subarray(i*1336,(i+1)*1336);
-this.floorNext=0;
-this.floorPool=[];
-this.floorCache=[];
+this.walk=new Int32Array(18);
+this.stairs=new Int32Array(18);
+this.removed=false;
 this.details=new Uint8Array(8);
 this.details2=new Uint8Array(10);
 this.seed=0;
@@ -375,46 +429,19 @@ const s=lcg(this.seed)|0;
 this.seed=s;
 return atFromRng(s);
 }
-gRNGDiv(div){return this.gRNG()%div;}
-gRNGRange(v1,v2){return v1===v2?v1:this.seek3(v1,v2)>>>0;}
-getItemRank(value1,value2){
-const num=this.gRNG()-1;
-return(Math.fround(((value2|0)-(value1|0)+1)*num/32767)>>>0)+value1;
+gRNGRange(v1,v2){
+if(v1===v2)return v1;
+const r=this.gRNG(),num=v2-v1+1;
+return(num===0?v1:v1+r%num)>>>0;
 }
-seek1(table,tableSize){
-const random=this.gRNGDiv(100);
-let num=0;
-for(let i=0;i<tableSize;i++){
-num+=table[i*4+1];
-if(random<num)return table[i*4];
+getItemRank(value1,value2,at=this.gRNG()){
+return(Math.fround((value2-value1+1)*(at-1)/32767)>>>0)+value1;
 }
-return 0;
-}
-seek2(table,value,tableSize){
-const r=row4(table,tableSize,value,null);
-return r?this.seek3(r[0],r[1]):0;
-}
-seek3(val1,val2){
-const r=this.gRNG();
-const num=val2-val1+1;
-return num===0?val1:(val1+r%num);
-}
-seek4(table1,table2,roopCount){
-const r=row4(table1,roopCount,this.MapRank,null);
-if(!r)return 0;
-let num1=0;
-for(let i2=r[0];i2<=r[1];i2++)
-num1+=table2[(i2-1)*2+1];
-const num2=this.gRNG()%num1;
-let num3=0;
-for(let i3=r[0];i3<=r[1];i3++){
-num3+=table2[(i3-1)*2+1];
-if(num2<num3)return i3;
-}
-return 0;
-}
-routineRandom(value){
-return((this.gRNG()-1)*value/32767)>>>0;
+chestRank(u,mr,boxes,k,sequential){
+const start=mr*4-3;
+const skip=boxes*2;
+if(sequential&&k===0)this.seed=advanceATRng(u,skip);
+return this.getItemRank(TableF[start],TableF[start+1],sequential?undefined:draw(u,skip+k+1));
 }
 routine1(floor,address,value1,value2){
 if(value2>0)this.di[floor].fill(value1&0xFF,address,address+value2);
@@ -477,9 +504,11 @@ const random3=this.gRNGRange(num1+2*dx,num3-far);
 const random4=this.gRNGRange(num2+2*dy,num4-far);
 this.setValue(floor,address2,random1,random2,random3,random4);
 this._writeI32(floor,address1+8,address2);
-for(let y=random2;y<=random4;y++)
-for(let x=random1;x<=random3;x++)
-d[x+(y<<4)+792]=0;
+const m=(2<<random3)-(1<<random1);
+for(let y=random2;y<=random4;y++){
+this.walk[y]|=m;
+for(let x=random1;x<=random3;x++)d[x+(y<<4)+792]=0;
+}
 this.routineD(floor,address2);
 }
 routineD(floor,address){
@@ -506,7 +535,7 @@ d[v?(at<<4)+fixed+792:(fixed<<4)+at+792]=8;
 }
 }
 generateFloorMap(floor,address){
-const d=this.di[floor];
+const d=this.di[floor],walk=this.walk;
 const index1=this._readI32(floor,address+8);
 const x1=d[index1];
 const x2=d[index1+2];
@@ -543,20 +572,18 @@ const tile=d[cell];
 if(!walkable(tile))continue;
 if((this.gRNG()&1)!==0){
 const random=this.gRNGRange(0,reach);
-for(let j=1;j<=random;j++)if(d[cell+out*j]!==8)d[cell+out*j]=0;
+for(let j=1;j<=random;j++){
+const p=cell+out*j;
+if(d[p]!==8)d[p]=0;
+walk[(p-792)>>4]|=1<<((p-792)&15);
+}
 }else if(tile!==8){
 const next=d[e===3?y1+(i<<4)+793:cell+out];
 if(next===1||next===8)continue;
 const random=this.gRNGRange(0,depth);
-for(let j=0,p=cell;j<random&&
-d[p]!==8&&
-d[p-out]!==1&&(
-d[p+step]===1||
-d[p+step-out]!==1)&&(
-d[p-step]===1||
-d[p-step-out]!==1);
-j++,p-=out)
-d[p]=1;
+for(let j=0,p=cell;j<random&&d[p]!==8&&d[p-out]!==1&&(d[p+step]===1||d[p+step-out]!==1)&&(d[p-step]===1||d[p-step-out]!==1);j++,p-=out){
+this.removed=true;d[p]=1;walk[(p-792)>>4]&=~(1<<((p-792)&15));
+}
 }
 }
 }
@@ -590,12 +617,12 @@ const parentAddr=this._readI32(floor,address3+4);
 const address1=this._readI32(floor,parentAddr+8);
 const siblingAddr=this._readI32(floor,address3+8);
 const address2=this._readI32(floor,siblingAddr+8);
-const draw=(v1,v2)=>this.routineH(floor,address1,v1,address2,v2,address3,(this.gRNG()&7)===0?1:0);
-if(split===1){draw(16,12);draw(18,12);draw(16,14);draw(18,14);}
-else{draw(8,4);draw(10,4);draw(8,6);draw(10,6);}
+const a=split===1?16:8;
+for(let k=0;k<4;k++)
+this.routineH(floor,address1,a+((k&1)<<1),address2,a-4+(k&2),address3,(this.gRNG()&7)===0?1:0);
 }
 routineH(floor,address1,value1,address2,value2,address3,value3){
-const d=this.di[floor];
+const d=this.di[floor],walk=this.walk;
 const index1=address3;
 const num1=d[address1+value1];
 const num2=d[address1+value1+1];
@@ -611,28 +638,25 @@ const base=792+(isHoriz?fixedCoord<<4:fixedCoord);
 const stride=isHoriz?16:1;
 const low=Math.min(start,end);
 const high=Math.max(start,end);
-for(let i=792+num1+(num2<<4)+stride;i<base+start*step;i+=stride)d[i]=2;
-for(let i=792+num3+(num4<<4)-stride;i>base+end*step;i-=stride)d[i]=2;
-for(let i=low;i<=high;i++)d[base+i*step]=2;
+for(let i=792+num1+(num2<<4)+stride;i<base+start*step;i+=stride){d[i]=2;walk[(i-792)>>4]|=1<<((i-792)&15);}
+for(let i=792+num3+(num4<<4)-stride;i>base+end*step;i-=stride){d[i]=2;walk[(i-792)>>4]|=1<<((i-792)&15);}
+for(let i=base+low*step;i<=base+high*step;i+=step){d[i]=2;walk[(i-792)>>4]|=1<<((i-792)&15);}
 if(value3===0)return;
 const limit=base+16*step;
-const drawExt=(start,step)=>{
-for(let i=start+step;i>=base&&i<limit;i+=step){
-const v=d[i];
-if(!walkable(v))continue;
-for(let j=start+step;j!==i;j+=step)d[j]=2;
+for(let k=0;k<2;k++){
+const edge=base+(k?low:high)*step,inc=k?-step:step;
+for(let i=edge+inc;i>=base&&i<limit;i+=inc){
+if(!walkable(d[i]))continue;
+for(let j=edge+inc;j!==i;j+=inc){d[j]=2;walk[(j-792)>>4]|=1<<((j-792)&15);}
 break;
 }
-};
-drawExt(base+high*step,step);
-drawExt(base+low*step,-step);
+}
 }
 routineJ(floor){
 const d=this.di[floor];
 let overflow=false;
 let num1=0,num2=0;
-let random1=0,random2=0;
-let random3,random4,random5;
+let random1,random2,random3,random4,random5;
 while(true){
 random3=this.gRNGRange(0,d[23]-1);
 const idx1=random3*20+472;
@@ -643,6 +667,7 @@ const ri=this.routineI(floor,random4,random5,false);
 if(ri<0||STAIR_REJECT_SHAPE[ri]){num2++;continue;}
 }
 d[random4+(random5<<4)+792]=4;
+this.stairs[random5]|=1<<random4;
 d[4]=random4;d[5]=random5;
 if(num2>=100){overflow=true;}num2=0;
 random1=random4;random2=random5;let num13=random3;
@@ -661,15 +686,17 @@ if(this.routineI(floor,random1,random2,true)>=0)break;
 num2++;
 }
 d[random1+(random2<<4)+792]=5;
+this.stairs[random2]|=1<<random1;
 d[6]=random1;d[7]=random2;
 return overflow;
 }
-routineK(floor,cls){
+routineK(floor,cls,boxes){
 const d=this.di[floor];
-const random1=this.gRNGRange(1,3);
+const random1=boxes||this.gRNGRange(1,3);
 d[8]=random1;
+if(!cls)return random1;
 let num2=0;
-if(cls===1)this.seed=advanceATRng(this.seed,CHEST_SKIP*3)|0;
+if(cls===1)this.seed=advanceATRng(this.seed,300)|0;
 do{
 const idx=this.gRNGRange(0,d[23]-1)*20+472;
 const random2=this.gRNGRange(d[idx],d[idx+2]);
@@ -683,44 +710,39 @@ d[num2*2+14]=random3;
 num2++;
 }while(num2<random1);
 }
-calculateDetail(skipMapGen=false){
+calculateDetail(skipMapGen=false,r){
 this.floorData.fill(0,0,this.details[1]*1336);
-if(this.floorSlot)this.floorSlot.fill(null);
-this.details2.fill(0);
 if(this.trackOverflow)this.isStairOverflow.fill(false);
-if(this.MapRank<2||this.MapRank>248){this.details.fill(0);return;}
-this.seed=advanceATRng(this.MapSeed,this.multibugOffset===1?13:12);
-this.details[3]=this.seek1(TableA,5);
-if(this.force16Floors){
-this.seed=lcg(this.seed);
-this.details[1]=16;
-}else this.details[1]=this.seek2(TableB,this.MapRank,9);
-this.details[2]=this.seek2(TableC,this.MapRank,8);
-this.details[0]=this.seek4(TableD,TableE,9);
-this.seed=advanceATRng(this.seed,12);
-this.details[5]=this.seek2(TableH,this.details[2],5);
-this.details[6]=this.seek2(TableI,this.details[0],4);
-this.details[7]=this.seek2(TableG,this.details[1],8);
-const num1=Math.max(1,Math.min(99,(this.details[0]+this.details[1]+this.details[2]-4)*3+(this.gRNGDiv(11)-5)));
-this.details[4]=num1;
-this.MapLocale=LOCALE_INDEX[(this.details[7]-1)*5+this.details[3]-1];
-for(let i=1;i<this.details[1]+1;i++){
-let num9;
-switch(floorSizeBucket(i)){
-case 3:num9=16;break;
-case 2:num9=((this.MapSeed+i)>>>0)%3+14;break;
-case 1:num9=((this.MapSeed+i)>>>0)%4+12;break;
-default:num9=((this.MapSeed+i)>>>0)%5+10;
+const rank=getRankBounds(+this.MapRank);
+if(skipMapGen||!rank)this.details2.fill(0);
+if(!rank){this.details.fill(0);this.MapLocale=0;return;}
+if(!r){
+const seed=this.MapSeed,offset=this.multibugOffset===1?1:0;
+r={env:mapRoll.environment(seed,offset)};
+mapRoll.size(seed,offset,r);
+mapRoll.names(seed,offset,r);
 }
-this.di[i-1][2]=num9;
-this.di[i-1][3]=num9;
+const d=this.details;
+d[3]=r.env;
+d[1]=this.force16Floors?16:mapRoll.depth(rank,r.depth);
+d[2]=mapRoll.smr(rank,r.smr);
+d[0]=rank.pickBoss(r.boss);
+d[5]=mapRoll.prefix(d[2],r);
+d[6]=mapRoll.suffix(d[0],r);
+d[7]=mapRoll.locale(d[1],r);
+this.seed=r.last;
+d[4]=mapLevel(d[0],d[1],d[2],r.delta);
+this.MapLocale=mapRoll.localeIndex(d[7],d[3]);
+for(let i=1;i<=d[1];i++){
+this.di[i-1][2]=this.di[i-1][3]=floorSize(this.MapSeed+i,i-1);
 }
-if(!skipMapGen){
-this.createDungeonDetail();
+if(!skipMapGen)this.createDungeonDetail();
 }
-}
-generateFloorLayout(floor,index1){
+generateRooms(floor,index1){
 const d=this.di[floor];
+if(d[21]){d[1]=0;d.fill(0,4,792);}
+this.walk.fill(0);
+this.removed=false;
 d[0]=index1;
 this.seed=(this.MapSeed+index1)>>>0;
 this.routine1(floor,792,1,256);
@@ -729,6 +751,9 @@ this.setValue(floor,24,1,1,d[2]-2,d[3]-2);
 this.routineF(floor,24);
 for(;d[23]<d[21];d[23]++)this.routineC(floor,d[23]*12+24,d[23]*20+472);
 for(let i3=0;i3<d[21];i3++)this.generateFloorMap(floor,i3*12+24);
+}
+generateCorridors(floor){
+const d=this.di[floor];
 for(let i4=0;i4<d[22];i4++)this.routineG(floor,(i4<<4)+216);
 for(let i5=0;i5<d[2];i5++){
 d[i5+792]=1;
@@ -738,60 +763,30 @@ for(let i6=1;i6<d[3]-1;i6++){
 d[(i6<<4)+792]=1;
 d[(i6<<4)+792+d[2]-1]=1;
 }
-const overflow=this.routineJ(floor);
-let layout=this.floorPool[this.floorNext];
-if(!layout){
-const buffer=new Uint8Array(3*1336);
-const bytes=buffer.subarray(0,1336);
-const placed=[bytes,buffer.subarray(1336,2672),buffer.subarray(2672)];
-layout=this.floorPool[this.floorNext]={bytes,placed,seed:0,overflow:false,derived:[null,null,null]};
 }
-layout.bytes.set(d);
-layout.seed=this.seed;
-layout.overflow=overflow;
-layout.derived.fill(null);
-return layout;
+generateFloorLayout(floor,index1){
+this.generateRooms(floor,index1);
+this.generateCorridors(floor);
+this.stairs.fill(0);
+return this.routineJ(floor);
 }
 createFloor(floor){
-const index1=floor+1;
-const slots=this.floorSlot||(this.floorSlot=new Array(16).fill(null));
-const d=this.di[floor];
-const key=((this.MapSeed+index1)>>>0)*8+d[2]-10;
-const pos=key%FLOOR_CACHE_MAX;
-const cls=floorChestClass(index1);
-let layout;
-let slot;
-if(this.floorCache[pos]===key){
-layout=this.floorPool[pos];
-slot=layout.derived[cls];
-d.set(slot?layout.placed[cls]:layout.bytes);
-d[0]=index1;
-if(cls?!slot:index1===this.details[1])this.seed=layout.seed;
-}else{
-this.floorNext=pos;
-layout=this.generateFloorLayout(floor,index1);
-this.floorCache[pos]=key;
-}
-if(this.trackOverflow&&layout.overflow)this.isStairOverflow[floor]=true;
-if(slot){slots[floor]=slot;return;}
-if(cls){
-this.routineK(floor,cls);
-layout.placed[cls].set(d);
-}
-slots[floor]=layout.derived[cls]={};
+const index1=floor+1,cls=floorChestClass(index1);
+if(this.generateFloorLayout(floor,index1)&&this.trackOverflow)this.isStairOverflow[floor]=true;
+if(cls)this.routineK(floor,cls);
 }
 rollChestRanks(floor){
 const d=this.di[floor];
-const skip=d[8]<<1;
+const mr=floorMRAt(this.details[2],floor);
 this.seed=(this.MapSeed+floor+1)>>>0;
-this.seed=advanceATRng(this.seed,skip);
-const start=(floorMRAt(this.details[2],floor)-1)*4+1;
+const u=this.seed;
 for(let i=0;i<d[8];i++){
-d[i+9]=this.getItemRank(TableF[start],TableF[start+1]);
+d[i+9]=this.chestRank(u,mr,d[8],i,true);
 this.details2[d[i+9]-1]++;
 }
 }
 createDungeonDetail(){
+this.details2.fill(0);
 for(let f=0;f<this.details[1];f++)this.createFloor(f);
 for(let f=2;f<this.details[1];f++)this.rollChestRanks(f);
 }
@@ -810,30 +805,29 @@ get mapTypeNameJP(){return ENV_NAMES[this.details[3]]?ENV_NAMES[this.details[3]]
 get bossName(){return BOSS_NAMES[this.details[0]]?BOSS_NAMES[this.details[0]][0]:"Unknown";}
 get bossNameJP(){return BOSS_NAMES[this.details[0]]?BOSS_NAMES[this.details[0]][2]:"不明";}
 get mapName(){
-if(this.MapRank<2||this.MapRank>248)return"Unknown";
+if(!getRankBounds(+this.MapRank))return"Unknown";
 const p=PREFIX_NAMES[this.details[5]][0];
 const s=SUFFIX_NAMES[this.details[6]][0];
 const l=LOCALE_NAMES[this.MapLocale][0];
 return`${p} ${l} of ${s} Lv.${this.details[4]}`;
 }
 get mapNameJP(){
-if(this.MapRank<2||this.MapRank>248)return"Unknown";
+if(!getRankBounds(+this.MapRank))return"Unknown";
 const p=PREFIX_NAMES[this.details[5]][1];
 const s=SUFFIX_NAMES[this.details[6]][1];
 const l=LOCALE_NAMES[this.MapLocale][1];
 return`${p}${s}の${l}Lv${this.details[4]}`;
 }
 getBoxItem(floor,boxIndex,second,names){
-const d=this.di[floor];
-const boxCount=d[8];
-this.seed=(d[0]+this.MapSeed+second)>>>0;
-for(let i1=0;i1<boxCount;i1++){
-if(!names&&i1!==boxIndex){this.seed=lcg(this.seed)|0;continue;}
-const num1=this.routineRandom(100);
-const item=selectChestItem(d[i1+9],num1);
+const d=this.di[floor],u=d[0]+this.MapSeed;
+for(let i=0;i<d[8];i++){
+if(!names&&i!==boxIndex)continue;
+const item=selectChestItem(d[i+9],chestRoll(u,i,second,this));
 if(names)names.push(item===null?null:item[0]);
 else if(item!==null)return[item[0],item[1]];
 }
+if(!d[8])this.seed=(u+second)>>>0;
+else if(!names)this.seed=advanceATRng(u+second,d[8])|0;
 return names||[null,null];
 }
 getFloorItemNames(floor,second){
@@ -854,8 +848,8 @@ const MONSTER_DB={
 "00E":{t:2,en:"Purrestidigitator",jp:"ベンガルクーン",g:16,s:[96,84,110,0,0,100,125,100,100,125,100,100,50,23,102],d:[T("Kitty litter","ネコずな"),8,T("Stolos' staff","ストロスの杖"),256]},
 "012":{t:0,en:"Sootheslime",jp:"ベホイムスライム",g:20,s:[138,113,125,2,0,100,100,100,100,100,200,75,100,30,105],d:[12,8,T("Slimedrop","スライムゼリー"),8]},
 "013":{t:0,en:"Cureslime",jp:"ベホマスライム",g:16,s:[165,158,172,0,0,100,100,100,100,100,150,75,50,38,143],d:[T("Slimedrop","スライムゼリー"),16,24,64]},
-"015":{t:6,en:"Robo-robin",jp:"アイアンクック",g:16,s:[75,100,210,2,0,75,75,100,150,100,100,100,0,24,113],d:[43,16,T("Handrills","ドリルナックル"),128]},
-"01B":{t:0,en:"Liquid Metal Slime",jp:"はぐれメタル",g:16,s:[8,100,256,4,0,100,100,100,100,100,100,100,0,29,179],d:[51,32,86,128]},
+"015":{t:6,en:"Robo-robin",jp:"アイアンクック",g:16,s:[75,100,210,2,0,75,75,100,150,100,100,100,0,24,113],d:[42,16,T("Handrills","ドリルナックル"),128]},
+"01B":{t:0,en:"Liquid Metal Slime",jp:"はぐれメタル",g:16,s:[8,100,256,4,0,100,100,100,100,100,100,100,0,29,179],d:[50,32,82,128]},
 "022":{t:5,en:"Dread Admiral",jp:"しびれあげは",g:16,s:[76,75,76,2,0,100,100,75,100,100,200,100,100,15,80],d:[T("Butterfly wing","ちょうのはね"),8,T("Coagulant","どくがのこな"),64]},
 "026":{t:11,en:"Cannibox",jp:"ひとくいばこ",g:16,s:[187,140,108,0,0,125,100,125,100,100,100,125,0,15,140],d:[11,16,39,128]},
 "027":{t:11,en:"Mimic",jp:"ミミック",g:12,s:[627,256,218,0,0,100,100,125,100,100,100,100,0,27,173],d:[11,16,T("Gold rosary","きんのロザリオ"),64]},
@@ -867,13 +861,13 @@ const MONSTER_DB={
 "031":{t:12,en:"Grim Grinner",jp:"ダークホビット",g:16,s:[110,115,176,0,8,100,75,150,100,100,75,150,75,29,110],d:[T("Cautery sword","はじゃのつるぎ"),64,T("Magic shield","まほうの盾"),64]},
 "034":{t:5,en:"Sluggernaut",jp:"スーパーテンツク",g:20,s:[118,96,123,2,0,75,125,75,100,100,150,100,75,29,124],d:[T("Cloak of evasion","みかわしの服"),32,T("Starlet sandals","イケてるミュール"),128]},
 "035":{t:5,en:"Sluggerslaught",jp:"ラストテンツク",g:16,s:[468,324,324,2,0,100,100,100,125,50,100,125,50,66,246],d:[T("Heavy handwear","あつでのグローブ"),64,T("Bardic boots","エナメルのくつ"),128]},
-"036":{t:8,en:"Pink Sanguini",jp:"ピンクモーモン",g:16,s:[85,85,92,4,0,125,100,100,100,100,125,125,100,18,104],d:[23,16,53,32]},
-"037":{t:8,en:"Genie Sanguini",jp:"マポレーナ",g:12,s:[155,89,155,2,0,100,100,100,100,100,200,50,25,33,162],d:[T("Prayer ring","いのりのゆびわ"),64,56,128]},
-"03B":{t:4,en:"Scourgette",jp:"ブラックベジター",g:20,s:[96,90,98,0,0,150,100,100,100,100,75,150,50,23,81],d:[46,32,T("Long spear","ロングスピア"),128]},
+"036":{t:8,en:"Pink Sanguini",jp:"ピンクモーモン",g:16,s:[85,85,92,4,0,125,100,100,100,100,125,125,100,18,104],d:[23,16,52,32]},
+"037":{t:8,en:"Genie Sanguini",jp:"マポレーナ",g:12,s:[155,89,155,2,0,100,100,100,100,100,200,50,25,33,162],d:[T("Prayer ring","いのりのゆびわ"),64,55,128]},
+"03B":{t:4,en:"Scourgette",jp:"ブラックベジター",g:20,s:[96,90,98,0,0,150,100,100,100,100,75,150,50,23,81],d:[45,32,T("Long spear","ロングスピア"),128]},
 "03D":{t:10,en:"Salamarauder",jp:"かいぞくウーパー",g:20,s:[80,75,67,0,4,125,100,100,100,100,125,125,75,15,70],d:[T("Emerald moss","緑のコケ"),16,T("Iron shield","てつの盾"),64]},
 "03E":{t:10,en:"Axolhotl",jp:"ウパパロン",g:12,s:[92,90,100,0,8,75,125,100,100,100,125,125,75,21,83],d:[T("Iron helmet","てつかぶと"),32,T("Cautery sword","はじゃのつるぎ"),64]},
 "040":{t:11,en:"Bagma",jp:"ようがんピロー",g:16,s:[120,120,120,0,0,50,200,100,100,100,100,150,50,32,120],d:[33,16,T("Softwort","きつけそう"),64]},
-"04C":{t:0,en:"Metal Medley",jp:"メタルブラザーズ",g:20,s:[6,70,256,4,0,100,100,100,100,100,100,100,0,29,135],d:[T("Slimedrop","スライムゼリー"),8,74,128]},
+"04C":{t:0,en:"Metal Medley",jp:"メタルブラザーズ",g:20,s:[6,70,256,4,0,100,100,100,100,100,100,100,0,29,135],d:[T("Slimedrop","スライムゼリー"),8,72,128]},
 "04D":{t:0,en:"Gem Jamboree",jp:"ゴールデントーテム",g:20,s:[5,208,512,2,0,100,100,100,100,100,100,100,0,55,296],d:[9,16,10,256]},
 "051":{t:5,en:"Giddy Gastropog",jp:"メダパニつむり",g:16,s:[90,104,140,0,0,100,125,100,100,100,100,100,100,24,50],d:[41,8,30,64]},
 "052":{t:5,en:"Gloomy Gastropog",jp:"ダークデンデン",g:16,s:[144,133,210,0,0,100,50,100,100,100,50,200,50,34,144],d:[41,8,T("Spiked armour","やいばのよろい"),256]},
@@ -885,29 +879,29 @@ const MONSTER_DB={
 "05D":{t:3,en:"Belisha Beakon",jp:"アカイライ",g:12,s:[136,146,143,0,0,150,50,50,100,100,100,150,50,37,167],d:[T("Crimson coral","赤いサンゴ"),32,T("Red tights","レッドタイツ"),128]},
 "05E":{t:7,en:"Lesionnaire",jp:"がいこつ兵",g:20,s:[99,106,115,0,0,125,75,100,100,100,75,200,50,22,99],d:[T("Gold rosary","きんのロザリオ"),16,T("Iron cuirass","てつのむねあて"),64]},
 "05F":{t:7,en:"Deadcurion",jp:"しにがみ兵",g:20,s:[112,115,117,0,0,200,50,100,100,100,50,200,0,26,98],d:[40,64,T("Battle fork","バトルフォーク"),128]},
-"060":{t:7,en:"Stenchurion",jp:"ゾンビナイト",g:16,s:[160,148,175,0,0,150,50,100,100,100,50,200,0,34,136],d:[52,8,T("Partisan","パルチザン"),128]},
+"060":{t:7,en:"Stenchurion",jp:"ゾンビナイト",g:16,s:[160,148,175,0,0,150,50,100,100,100,50,200,0,34,136],d:[51,8,T("Partisan","パルチザン"),128]},
 "062":{t:11,en:"Teaky Mask",jp:"トーテムキラー",g:16,s:[98,111,131,0,0,150,75,150,100,75,100,100,50,28,114],d:[T("Hardwood headwear","木のぼうし"),16,T("Ice shield","こおりの盾"),256]},
 "063":{t:2,en:"Bewarewolf",jp:"リカント",g:12,s:[87,83,89,0,0,100,100,100,125,100,100,100,75,16,77],d:[T("Magic beast hide","まじゅうの皮"),16,T("Iron claws","てつのツメ"),64]},
 "065":{t:2,en:"Scarewolf",jp:"リカントマムル",g:16,s:[102,94,105,0,0,100,75,100,125,100,100,100,75,19,87],d:[T("Magic beast hide","まじゅうの皮"),8,T("Sacred claws","まよけのツメ"),64]},
-"067":{t:7,en:"Toxic Zombie",jp:"どくどくゾンビ",g:16,s:[150,82,35,0,0,150,50,100,100,100,100,200,50,17,32],d:[52,16,T("Boomer briefs","ブーメランパンツ"),64]},
-"068":{t:7,en:"Ghoul",jp:"グール",g:8,s:[162,112,65,0,0,150,50,125,100,100,75,200,75,26,90],d:[52,16,T("Tough guy tattoo","いかりのタトゥー"),64]},
+"067":{t:7,en:"Toxic Zombie",jp:"どくどくゾンビ",g:16,s:[150,82,35,0,0,150,50,100,100,100,100,200,50,17,32],d:[51,16,T("Boomer briefs","ブーメランパンツ"),64]},
+"068":{t:7,en:"Ghoul",jp:"グール",g:8,s:[162,112,65,0,0,150,50,125,100,100,75,200,75,26,90],d:[51,16,T("Tough guy tattoo","いかりのタトゥー"),64]},
 "06A":{t:10,en:"Spinchilla",jp:"うずしおキング",g:16,s:[126,88,78,8,0,125,75,100,100,100,125,125,50,17,96],d:[T("Seashell","白いかいがら"),16,T("Crimson coral","赤いサンゴ"),32]},
-"06B":{t:9,en:"Whirly Girly",jp:"レッドサイクロン",g:20,s:[144,120,150,8,0,100,125,50,100,100,150,100,50,30,131],d:[51,32,T("Pretty betsy","うつくしそう"),256]},
-"06D":{t:7,en:"Mummy",jp:"マミー",g:8,s:[138,112,80,0,0,125,75,100,100,100,75,200,50,23,66],d:[T("Grubby bandage","よごれたほうたい"),8,57,256]},
-"06E":{t:7,en:"Blood Mummy",jp:"ブラッドマミー",g:16,s:[166,138,135,0,0,150,75,75,100,100,75,150,50,31,67],d:[T("Grubby bandage","よごれたほうたい"),8,57,128]},
+"06B":{t:9,en:"Whirly Girly",jp:"レッドサイクロン",g:20,s:[144,120,150,8,0,100,125,50,100,100,150,100,50,30,131],d:[50,32,T("Pretty betsy","うつくしそう"),256]},
+"06D":{t:7,en:"Mummy",jp:"マミー",g:8,s:[138,112,80,0,0,125,75,100,100,100,75,200,50,23,66],d:[T("Grubby bandage","よごれたほうたい"),8,56,256]},
+"06E":{t:7,en:"Blood Mummy",jp:"ブラッドマミー",g:16,s:[166,138,135,0,0,150,75,75,100,100,75,150,50,31,67],d:[T("Grubby bandage","よごれたほうたい"),8,56,128]},
 "070":{t:1,en:"Wyrtoise",jp:"ガメゴンロード",g:16,s:[215,171,240,0,0,50,150,100,50,100,100,100,75,37,103],d:[T("Tortoiseshell","べっこう"),8,T("Dragon scale","竜のうろこ"),32]},
 "072":{t:2,en:"Rampage",jp:"ゴートドン",g:12,s:[100,80,80,0,0,125,75,100,100,125,100,100,75,16,60],d:[T("Lambswool","やわらかウール"),8,T("Magic beast horn","まじゅうのツノ"),64]},
-"074":{t:11,en:"Rockbomb",jp:"ばくだん岩",g:20,s:[100,100,156,0,0,100,100,125,100,75,100,125,50,25,76],d:[46,8,58,128]},
-"076":{t:11,en:"Bomboulder",jp:"メガザルロック",g:16,s:[146,78,180,0,0,75,100,150,100,75,100,150,50,32,100],d:[46,16,T("Yggdrasil dew","せかいじゅのしずく"),128]},
+"074":{t:11,en:"Rockbomb",jp:"ばくだん岩",g:20,s:[100,100,156,0,0,100,100,125,100,75,100,125,50,25,76],d:[45,8,57,128]},
+"076":{t:11,en:"Bomboulder",jp:"メガザルロック",g:16,s:[146,78,180,0,0,75,100,150,100,75,100,150,50,32,100],d:[45,16,T("Yggdrasil dew","せかいじゅのしずく"),128]},
 "077":{t:11,en:"Restless Armour",jp:"さまようよろい",g:16,s:[100,95,97,0,8,100,100,125,100,100,100,100,50,17,63],d:[T("Iron broadsword","てつのつるぎ"),64,T("Iron armour","てつのよろい"),128]},
 "078":{t:11,en:"Infernal Armour",jp:"じごくのよろい",g:16,s:[125,135,130,0,8,75,125,100,100,100,75,125,50,27,102],d:[T("Cautery sword","はじゃのつるぎ"),64,T("Silver mail","シルバーメイル"),128]},
 "079":{t:11,en:"Lethal Armour",jp:"キラーアーマー",g:16,s:[194,158,210,0,8,75,75,150,100,100,75,150,50,35,117],d:[T("Magic armour","まほうのよろい"),128,T("Seed of defence","まもりのたね"),256]},
 "07B":{t:0,en:"Metal Slime Knight",jp:"メタルライダー",g:16,s:[46,82,140,0,4,50,50,50,50,100,200,100,50,18,80],d:[T("Light shield","ライトシールド"),64,T("Iron helmet","てつかぶと"),128]},
 "07C":{t:2,en:"Swinoceros",jp:"突げきホーン",g:20,s:[120,105,121,0,0,100,75,100,75,100,200,100,75,24,91],d:[T("Magic beast horn","まじゅうのツノ"),8,T("Cowpat","うしのふん"),32]},
 "07D":{t:2,en:"Splatterhorn",jp:"ライノキング",g:16,s:[134,120,164,0,0,50,125,100,75,100,150,100,50,29,118],d:[T("Magic beast horn","まじゅうのツノ"),16,T("Magic beast hide","まじゅうの皮"),32]},
-"07F":{t:9,en:"Admirer",jp:"ジェリーマン",g:16,s:[120,102,85,0,0,125,125,100,100,75,100,100,50,22,75],d:[33,32,45,64]},
+"07F":{t:9,en:"Admirer",jp:"ジェリーマン",g:16,s:[120,102,85,0,0,125,125,100,100,75,100,100,50,22,75],d:[33,32,44,64]},
 "080":{t:9,en:"Live Lava",jp:"マグマロン",g:12,s:[165,140,186,0,0,50,150,100,100,100,100,100,50,33,124],d:[33,16,T("Magma staff","マグマの杖"),128]},
-"082":{t:2,en:"Big Badboon",jp:"バブーン",g:12,s:[147,106,74,0,0,100,125,100,100,100,100,100,75,19,62],d:[T("Magic beast hide","まじゅうの皮"),8,50,128]},
+"082":{t:2,en:"Big Badboon",jp:"バブーン",g:12,s:[147,106,74,0,0,100,125,100,100,100,100,100,75,19,62],d:[T("Magic beast hide","まじゅうの皮"),8,49,128]},
 "083":{t:2,en:"Brainy Badboon",jp:"ヒババンゴ",g:12,s:[150,120,99,0,0,75,125,100,100,100,200,100,50,26,95],d:[T("Magic beast hide","まじゅうの皮"),32,T("Raging ruby","ちからのルビー"),32]},
 "084":{t:12,en:"Magus",jp:"まじゅつし",g:12,s:[58,48,38,0,0,100,100,100,100,100,100,150,50,12,70],d:[T("Wizard's staff","まどうしの杖"),64,16,128]},
 "086":{t:12,en:"Sorcerer",jp:"ようじゅつし",g:16,s:[99,94,114,0,0,100,75,125,100,125,100,150,50,26,114],d:[T("Magical robes","まほうのほうい"),32,T("Seed of magic","ふしぎなきのみ"),256]},
@@ -919,8 +913,8 @@ const MONSTER_DB={
 "08D":{t:3,en:"Hocus Chimaera",jp:"メイジキメラ",g:16,s:[80,80,80,2,0,75,125,100,100,100,100,100,75,18,86],d:[27,16,T("Prayer ring","いのりのゆびわ"),128]},
 "08F":{t:11,en:"Raving Reaper",jp:"アサシンドール",g:16,s:[134,135,134,0,0,125,100,100,100,50,50,150,0,28,119],d:[T("Thief's turban","かげのターバン"),64,T("Assassin's dagger","アサシンダガー"),128]},
 "092":{t:2,en:"Badja",jp:"ブラックタヌー",g:16,s:[105,98,101,2,4,100,100,100,100,150,100,150,100,23,104],d:[T("Magic beast hide","まじゅうの皮"),8,T("Special medicine","特やくそう"),64]},
-"094":{t:12,en:"Corrupt Carter",jp:"エビルチャリオット",g:20,s:[155,138,200,0,0,100,100,100,150,100,100,150,50,33,147],d:[43,32,T("Handrills","ドリルナックル"),64]},
-"095":{t:10,en:"Mortoad",jp:"ガマキャノン",g:16,s:[140,80,70,0,0,75,125,100,100,100,125,125,100,16,48],d:[41,8,52,32]},
+"094":{t:12,en:"Corrupt Carter",jp:"エビルチャリオット",g:20,s:[155,138,200,0,0,100,100,100,150,100,100,150,50,33,147],d:[42,32,T("Handrills","ドリルナックル"),64]},
+"095":{t:10,en:"Mortoad",jp:"ガマキャノン",g:16,s:[140,80,70,0,0,75,125,100,100,100,125,125,100,16,48],d:[41,8,51,32]},
 "096":{t:2,en:"Expload",jp:"デザートタンク",g:16,s:[142,102,116,0,0,75,100,100,150,100,100,100,75,22,64],d:[41,8,T("Bow tie","ちょうネクタイ"),64]},
 "097":{t:2,en:"Blastoad",jp:"キャノンキング",g:16,s:[356,163,160,0,0,50,100,100,150,100,100,100,50,35,101],d:[41,8,24,64]},
 "099":{t:3,en:"Peckerel",jp:"アサシンエミュー",g:20,s:[107,107,107,2,0,100,125,75,100,100,100,100,50,25,107],d:[19,16,T("Poison needle","どくばり"),64]},
@@ -938,37 +932,37 @@ const MONSTER_DB={
 "0A9":{t:1,en:"Green Dragon",jp:"グリーンドラゴン",g:20,s:[245,178,208,0,0,100,100,100,100,150,100,150,50,34,109],d:[T("Emerald moss","緑のコケ"),16,T("Dragon scale","竜のうろこ"),16]},
 "0AA":{t:1,en:"Red Dragon",jp:"レッドドラゴン",g:16,s:[325,198,230,0,0,50,50,100,100,100,100,200,0,38,121],d:[T("Dragon scale","竜のうろこ"),16,T("Dragon claws","ドラゴンクロー"),128]},
 "0AB":{t:1,en:"Rashaverak",jp:"アンドレアル",g:16,s:[1124,707,604,0,0,50,100,150,100,100,100,100,0,98,98],d:[T("Dragon scale","竜のうろこ"),8,T("Brighten rock","ひかりの石"),64]},
-"0AC":{t:11,en:"Living Statue",jp:"うごくせきぞう",g:16,s:[236,155,200,0,0,100,100,125,100,75,100,100,50,31,99],d:[47,16,49,128]},
+"0AC":{t:11,en:"Living Statue",jp:"うごくせきぞう",g:16,s:[236,155,200,0,0,100,100,125,100,75,100,100,50,31,99],d:[46,16,48,128]},
 "0AE":{t:1,en:"Drakularge",jp:"ギガントヒルズ",g:16,s:[286,160,175,0,0,100,100,100,150,100,100,100,50,32,106],d:[T("Dragon scale","竜のうろこ"),16,10,256]},
-"0AF":{t:1,en:"Drakulard",jp:"ギガントドラゴン",g:20,s:[520,203,203,0,0,100,150,50,100,50,100,150,50,40,112],d:[T("Dragon scale","竜のうろこ"),16,71,128]},
+"0AF":{t:1,en:"Drakulard",jp:"ギガントドラゴン",g:20,s:[520,203,203,0,0,100,150,50,100,50,100,150,50,40,112],d:[T("Dragon scale","竜のうろこ"),16,69,128]},
 "0B0":{t:1,en:"Drakulord",jp:"ドラゴン・ウー",g:16,s:[1414,725,404,0,0,50,150,100,100,50,100,150,0,40,286],d:[T("Dragon scale","竜のうろこ"),8,T("Dragon claws","ドラゴンクロー"),64]},
-"0B1":{t:6,en:"Hunter Mech",jp:"メタルハンター",g:16,s:[95,95,110,2,0,75,75,100,200,100,100,100,0,20,100],d:[43,32,T("Hunter's bow","クロスボウ"),64]},
+"0B1":{t:6,en:"Hunter Mech",jp:"メタルハンター",g:16,s:[95,95,110,2,0,75,75,100,200,100,100,100,0,20,100],d:[42,32,T("Hunter's bow","クロスボウ"),64]},
 "0B2":{t:6,en:"Killing Machine",jp:"キラーマシン",g:16,s:[182,155,216,2,0,75,100,100,125,100,100,150,0,35,164],d:[37,16,T("Seed of agility","すばやさのたね"),256]},
 "0B3":{t:0,en:"King Slime",jp:"キングスライム",g:16,s:[245,136,95,0,0,100,100,100,100,100,200,50,50,22,75],d:[T("Slimedrop","スライムゼリー"),8,T("Slime crown","スライムのかんむり"),256]},
 "0B4":{t:0,en:"King Cureslime",jp:"スライムベホマズン",g:20,s:[256,216,235,0,0,100,100,100,100,100,150,50,0,56,101],d:[T("Slimedrop","スライムゼリー"),64,T("Slime crown","スライムのかんむり"),128]},
-"0B5":{t:0,en:"Metal King Slime",jp:"メタルキング",g:16,s:[16,318,512,4,0,100,100,100,100,100,100,100,0,29,349],d:[T("Slime crown","スライムのかんむり"),128,114,256]},
+"0B5":{t:0,en:"Metal King Slime",jp:"メタルキング",g:16,s:[16,318,512,4,0,100,100,100,100,100,100,100,0,29,349],d:[T("Slime crown","スライムのかんむり"),128,107,256]},
 "0B6":{t:9,en:"Cumulus Rex",jp:"くもの大王",g:28,s:[252,140,151,4,0,150,100,50,50,100,100,150,50,33,134],d:[T("Thunderball","いかずちのたま"),16,T("Lightning staff","いかずちの杖"),128]},
 "0B7":{t:9,en:"Cumulus Vex",jp:"ヘルクラウダー",g:16,s:[268,169,246,4,0,100,100,50,50,50,100,200,0,37,161],d:[T("Thunderball","いかずちのたま"),16,T("Seed of sorcery","まりょくのたね"),256]},
 "0B8":{t:0,en:"Darkonium Slime",jp:"スライムマデュラ",g:20,s:[420,400,500,2,0,0,0,0,0,0,0,0,0,22,403],d:[T("Slimedrop","スライムゼリー"),32,T("Thinking cap","ちりょくのかぶと"),128]},
-"0B9":{t:0,en:"Gem Slime",jp:"ゴールデンスライム",g:20,s:[20,455,512,4,0,100,100,100,100,100,100,100,0,40,456],d:[10,128,114,256]},
-"0BA":{t:11,en:"Stone Golem",jp:"ストーンマン",g:16,s:[156,104,130,0,0,100,100,200,100,75,100,100,50,19,55],d:[47,16,49,128]},
+"0B9":{t:0,en:"Gem Slime",jp:"ゴールデンスライム",g:20,s:[20,455,512,4,0,100,100,100,100,100,100,100,0,40,456],d:[10,128,107,256]},
+"0BA":{t:11,en:"Stone Golem",jp:"ストーンマン",g:16,s:[156,104,130,0,0,100,100,200,100,75,100,100,50,19,55],d:[46,16,48,128]},
 "0BB":{t:11,en:"Gold Golem",jp:"ゴールドマン",g:16,s:[250,136,130,0,0,100,75,125,100,100,125,100,50,24,77],d:[38,32,9,256]},
-"0BC":{t:11,en:"Golem",jp:"ゴーレム",g:12,s:[300,175,210,0,0,75,50,150,100,100,100,150,0,33,99],d:[47,16,74,128]},
+"0BC":{t:11,en:"Golem",jp:"ゴーレム",g:12,s:[300,175,210,0,0,75,50,150,100,100,100,150,0,33,99],d:[46,16,72,128]},
 "0BD":{t:2,en:"Drackal",jp:"ストロングアニマル",g:20,s:[230,148,123,0,0,100,125,100,100,100,150,100,50,27,87],d:[T("Lambswool","やわらかウール"),16,T("Platinum ore","プラチナこうせき"),128]},
 "0BE":{t:2,en:"Drastic Drackal",jp:"ヘルジャッカル",g:16,s:[225,165,164,0,0,150,50,100,100,100,50,150,75,12,124],d:[32,16,T("Raging ruby","ちからのルビー"),64]},
 "0C0":{t:11,en:"Harmour",jp:"デビルアーマー",g:16,s:[145,135,180,0,4,100,100,100,50,150,100,150,50,31,108],d:[T("Silver mail","シルバーメイル"),64,40,128]},
-"0C1":{t:11,en:"Bad Karmour",jp:"てっこうまじん",g:16,s:[188,161,262,0,4,50,100,50,50,150,100,150,50,37,98],d:[43,16,81,128]},
-"0C2":{t:11,en:"Alarmour",jp:"サタンメイル",g:16,s:[454,454,612,0,4,100,100,50,50,150,50,150,50,77,109],d:[40,64,94,256]},
+"0C1":{t:11,en:"Bad Karmour",jp:"てっこうまじん",g:16,s:[188,161,262,0,4,50,100,50,50,150,100,150,50,37,98],d:[42,16,79,128]},
+"0C2":{t:11,en:"Alarmour",jp:"サタンメイル",g:16,s:[454,454,612,0,4,100,100,50,50,150,50,150,50,77,109],d:[40,64,90,256]},
 "0C3":{t:7,en:"Fright Knight",jp:"ナイトリッチ",g:16,s:[226,161,206,0,25,125,50,100,100,100,50,200,0,36,130],d:[T("Sword breaker","ソードブレイカー"),64,T("Dark shield","ダークシールド"),256]},
-"0C4":{t:7,en:"Night Knight",jp:"ナイトキング",g:16,s:[256,186,225,0,25,150,50,100,100,100,50,200,0,39,169],d:[T("Dark shield","ダークシールド"),64,96,256]},
+"0C4":{t:7,en:"Night Knight",jp:"ナイトキング",g:16,s:[256,186,225,0,25,150,50,100,100,100,50,200,0,39,169],d:[T("Dark shield","ダークシールド"),64,92,256]},
 "0C5":{t:3,en:"Terrorhawk",jp:"マッドファルコン",g:20,s:[146,128,160,2,0,100,150,100,100,100,150,100,50,32,140],d:[33,32,T("Fowl fan","トリのおうぎ"),64]},
 "0C6":{t:3,en:"Prism Peacock",jp:"にじくじゃく",g:16,s:[246,171,234,2,0,50,125,100,100,100,150,50,0,39,177],d:[T("Lunaria","つきのめぐみ"),32,T("Tint-tastic tutu","カラフルチュチュ"),256]},
 "0C7":{t:3,en:"Bird of Terrordise",jp:"れんごくまちょう",g:20,s:[648,514,528,2,0,50,150,100,100,100,100,100,50,52,285],d:[T("Fowl fan","トリのおうぎ"),64,T("Flame shield","ほのおの盾"),128]},
-"0C8":{t:11,en:"Mad Moai",jp:"ビッグモアイ",g:16,s:[125,100,125,0,0,100,100,200,100,75,100,100,0,6,9],d:[32,16,47,128]},
-"0C9":{t:11,en:"Mega Moai",jp:"ゴードンヘッド",g:16,s:[180,162,235,0,0,75,100,150,100,100,100,150,0,10,88],d:[48,32,T("Tough guy tattoo","いかりのタトゥー"),128]},
-"0CA":{t:8,en:"Sculptrice",jp:"ヘルビースト",g:16,s:[145,145,144,0,0,100,100,125,100,75,100,200,50,29,89],d:[T("Galvanised geta","てつゲタ"),64,56,128]},
-"0CB":{t:11,en:"Sculpture Vulture",jp:"リビングスタチュー",g:20,s:[153,140,190,0,0,50,150,150,100,100,100,100,50,31,110],d:[20,32,49,128]},
-"0CC":{t:8,en:"Aggrosculpture",jp:"ウィングデビル",g:16,s:[220,150,220,2,0,100,100,100,100,100,100,100,50,37,153],d:[38,32,79,256]},
+"0C8":{t:11,en:"Mad Moai",jp:"ビッグモアイ",g:16,s:[125,100,125,0,0,100,100,200,100,75,100,100,0,6,9],d:[32,16,46,128]},
+"0C9":{t:11,en:"Mega Moai",jp:"ゴードンヘッド",g:16,s:[180,162,235,0,0,75,100,150,100,100,100,150,0,10,88],d:[47,32,T("Tough guy tattoo","いかりのタトゥー"),128]},
+"0CA":{t:8,en:"Sculptrice",jp:"ヘルビースト",g:16,s:[145,145,144,0,0,100,100,125,100,75,100,200,50,29,89],d:[T("Galvanised geta","てつゲタ"),64,55,128]},
+"0CB":{t:11,en:"Sculpture Vulture",jp:"リビングスタチュー",g:20,s:[153,140,190,0,0,50,150,150,100,100,100,100,50,31,110],d:[20,32,48,128]},
+"0CC":{t:8,en:"Aggrosculpture",jp:"ウィングデビル",g:16,s:[220,150,220,2,0,100,100,100,100,100,100,100,50,37,153],d:[38,32,77,256]},
 "0CD":{t:7,en:"Wight Priest",jp:"デスプリースト",g:16,s:[126,108,136,0,0,150,50,100,100,150,100,200,0,28,125],d:[T("Gold rosary","きんのロザリオ"),32,T("Ascetic robe","ぎょうじゃのほうい"),128]},
 "0CE":{t:7,en:"Wight King",jp:"ワイトキング",g:16,s:[186,143,196,0,0,150,50,100,100,100,50,200,0,36,149],d:[T("Priestess's pinafore","にそうのころも"),128,T("Seed of therapeusis","しんこうのたね"),256]},
 "0CF":{t:10,en:"Claw Hammer",jp:"ヘルマリーン",g:16,s:[98,108,90,0,0,125,50,100,200,100,100,100,75,20,90],d:[T("Magic beast horn","まじゅうのツノ"),16,T("Tough guy tattoo","いかりのタトゥー"),128]},
@@ -978,40 +972,40 @@ const MONSTER_DB={
 "0D6":{t:2,en:"Tantamount",jp:"れんごく天馬",g:24,s:[1056,358,388,2,0,50,150,100,75,100,100,100,0,66,338],d:[T("Horse manure","うまのふん"),16,T("Friendly fan","きりんのおうぎ"),256]},
 "0D7":{t:2,en:"Godsteed",jp:"レジェンドホース",g:20,s:[686,575,566,2,0,100,100,100,100,100,150,50,50,10,415],d:[T("Horse manure","うまのふん"),8,T("Friendly fan","きりんのおうぎ"),256]},
 "0D9":{t:8,en:"Cyclops",jp:"サイクロプス",g:16,s:[355,170,150,0,0,100,50,100,150,100,100,150,50,32,75],d:[28,16,T("Fur vest","けがわのベスト"),128]},
-"0DA":{t:8,en:"Gigantes",jp:"ギガンテス",g:12,s:[640,212,190,0,0,100,50,100,150,100,100,100,1,30,115],d:[50,64,T("Ace of clubs","ジャイアントクラブ"),128]},
+"0DA":{t:8,en:"Gigantes",jp:"ギガンテス",g:12,s:[640,212,190,0,0,100,50,100,150,100,100,100,1,30,115],d:[49,64,T("Ace of clubs","ジャイアントクラブ"),128]},
 "0DC":{t:8,en:"Troll",jp:"トロル",g:8,s:[413,158,70,0,0,100,100,100,125,75,100,150,50,32,60],d:[28,8,T("Seed of strength","ちからのたね"),256]},
 "0DD":{t:8,en:"Boss Troll",jp:"ボストロール",g:16,s:[496,186,86,0,0,100,100,100,100,100,50,150,50,36,95],d:[28,16,T("Boomer briefs","ブーメランパンツ"),64]},
 "0DE":{t:8,en:"Great Troll",jp:"トロルキング",g:16,s:[768,220,132,0,0,100,100,100,100,50,50,200,50,40,107],d:[T("Special medicine","特やくそう"),32,T("Marauder's maul","おにのかなぼう"),128]},
-"0DF":{t:9,en:"Magmalice",jp:"ようがんまじん",g:16,s:[200,158,225,0,0,50,150,100,100,75,100,150,0,34,105],d:[33,16,58,128]},
-"0E0":{t:9,en:"Firn Fiend",jp:"ひょうがまじん",g:16,s:[365,195,268,0,0,200,50,100,100,50,100,150,0,40,104],d:[T("Ice crystal","こおりのけっしょう"),16,123,256]},
+"0DF":{t:9,en:"Magmalice",jp:"ようがんまじん",g:16,s:[200,158,225,0,0,50,150,100,100,75,100,150,0,34,105],d:[33,16,57,128]},
+"0E0":{t:9,en:"Firn Fiend",jp:"ひょうがまじん",g:16,s:[365,195,268,0,0,200,50,100,100,50,100,150,0,40,104],d:[T("Ice crystal","こおりのけっしょう"),16,115,256]},
 "0E2":{t:0,en:"Slionheart",jp:"ゴッドライダー",g:16,s:[825,506,512,0,4,100,100,100,75,100,150,100,0,98,336],d:[T("Falcon blade","はやぶさの剣"),128,T("Pallium Regale","おうじゃのマント"),256]},
-"0E4":{t:6,en:"AU-1000",jp:"ゴールドマジンガ",g:20,s:[996,567,798,4,0,100,100,100,100,100,200,75,0,99,124],d:[10,128,107,256]},
-"0E5":{t:6,en:"Void Droid",jp:"ファイナルウェポン",g:20,s:[1325,575,625,2,0,75,75,75,200,75,100,100,0,99,348],d:[74,32,T("Brawling byrnie","コンバットメイル"),128]},
-"0E6":{t:2,en:"Alphyn",jp:"キマイラロード",g:16,s:[1246,525,556,0,0,75,75,150,75,100,150,100,0,98,436],d:[48,32,82,64]},
-"0E7":{t:2,en:"Vermil Lion",jp:"じごくのヌエ",g:16,s:[1378,564,626,2,0,50,100,100,100,100,50,150,0,99,455],d:[105,128,95,128]},
+"0E4":{t:6,en:"AU-1000",jp:"ゴールドマジンガ",g:20,s:[996,567,798,4,0,100,100,100,100,100,200,75,0,99,124],d:[10,128,102,256]},
+"0E5":{t:6,en:"Void Droid",jp:"ファイナルウェポン",g:20,s:[1325,575,625,2,0,75,75,75,200,75,100,100,0,99,348],d:[72,32,T("Brawling byrnie","コンバットメイル"),128]},
+"0E6":{t:2,en:"Alphyn",jp:"キマイラロード",g:16,s:[1246,525,556,0,0,75,75,150,75,100,150,100,0,98,436],d:[47,32,80,64]},
+"0E7":{t:2,en:"Vermil Lion",jp:"じごくのヌエ",g:16,s:[1378,564,626,2,0,50,100,100,100,100,50,150,0,99,455],d:[100,128,91,128]},
 "0E8":{t:9,en:"Shivery Shrubbery",jp:"デビルスノー",g:16,s:[81,96,99,25,0,150,50,100,100,100,75,150,75,8,102],d:[T("Ice crystal","こおりのけっしょう"),32,20,64]},
-"0E9":{t:3,en:"Apeckalypse",jp:"ランドンクイナ",g:16,s:[130,118,118,2,0,125,75,100,100,100,100,100,75,27,121],d:[52,32,T("Assassin's dagger","アサシンダガー"),128]},
+"0E9":{t:3,en:"Apeckalypse",jp:"ランドンクイナ",g:16,s:[130,118,118,2,0,125,75,100,100,100,100,100,75,27,121],d:[51,32,T("Assassin's dagger","アサシンダガー"),128]},
 "0EB":{t:1,en:"Wonder Wyrtle",jp:"ガメゴンレジェンド",g:20,s:[1040,606,720,0,0,50,150,100,50,100,150,100,0,42,52],d:[T("Tortoiseshell","べっこう"),8,T("Dragon shield","ドラゴンシールド"),64]},
-"0EC":{t:9,en:"Geothaum",jp:"あんこくまじん",g:16,s:[708,708,668,0,0,100,100,100,100,50,50,200,0,98,72],d:[47,16,T("Evencloth","よるのとばり"),32]},
-"0ED":{t:3,en:"Cosmic Chimaera",jp:"スターキメラ",g:16,s:[516,378,396,4,0,100,100,100,100,100,200,50,50,77,275],d:[T("Brighten rock","ひかりの石"),8,85,128]},
+"0EC":{t:9,en:"Geothaum",jp:"あんこくまじん",g:16,s:[708,708,668,0,0,100,100,100,100,50,50,200,0,98,72],d:[46,16,T("Evencloth","よるのとばり"),32]},
+"0ED":{t:3,en:"Cosmic Chimaera",jp:"スターキメラ",g:16,s:[516,378,396,4,0,100,100,100,100,100,200,50,50,77,275],d:[T("Brighten rock","ひかりの石"),8,81,128]},
 "0EE":{t:8,en:"Master Moosifer",jp:"デスカイザー",g:16,s:[1056,684,648,0,0,50,125,100,100,100,75,150,0,99,308],d:[T("Magic beast hide","まじゅうの皮"),8,T("Raging ruby","ちからのルビー"),128]},
 "0EF":{t:11,en:"Freaky Tiki",jp:"まおうのかめん",g:16,s:[596,442,498,8,0,75,75,150,75,75,75,150,75,77,245],d:[T("Terrible tattoo","あくまのタトゥー"),32,T("Boss shield","おやぶんの盾"),128]},
 "0F0":{t:1,en:"Mandrake Monarch",jp:"まかいファイター",g:20,s:[735,486,496,0,4,75,75,150,100,100,75,125,50,77,250],d:[T("Dragon scale","竜のうろこ"),16,T("Veteran's helm","古強者のかぶと"),128]},
 "0F1":{t:9,en:"Cumulus Hex",jp:"ヘルミラージュ",g:16,s:[796,462,472,2,0,150,100,50,50,50,100,150,0,88,282],d:[T("Mistick","レイニーロッド"),32,T("Flowing dress","水のはごろも"),64]},
 "0F2":{t:0,en:"Platinum King Jewel",jp:"プラチナキング",g:16,s:[20,356,546,2,0,100,100,100,100,100,100,100,0,29,505],d:[T("Platinum ore","プラチナこうせき"),8,T("Seed of skill","スキルのたね"),256]},
 "0F3":{t:11,en:"Charmour",jp:"マジックアーマー",g:20,s:[220,171,270,0,0,75,75,50,50,200,75,100,50,38,134],d:[T("Magic armour","まほうのよろい"),32,T("Halberd","ハルベルト"),128]},
-"0F4":{t:7,en:"Blight Knight",jp:"ヴァルハラー",g:16,s:[965,695,598,0,25,150,50,100,100,100,50,150,0,99,298],d:[96,64,T("Veteran's helm","古強者のかぶと"),128]},
+"0F4":{t:7,en:"Blight Knight",jp:"ヴァルハラー",g:16,s:[965,695,598,0,25,150,50,100,100,100,50,150,0,99,298],d:[92,64,T("Veteran's helm","古強者のかぶと"),128]},
 "0F5":{t:11,en:"Moai Minstrel",jp:"クラウンヘッド",g:16,s:[518,368,567,0,0,100,100,125,100,75,100,100,0,66,206],d:[20,32,T("Witch's hat","ウィッチハット"),64]},
-"0F6":{t:2,en:"Grrrgoyle",jp:"ホラービースト",g:16,s:[636,538,598,0,0,100,100,150,100,50,100,100,50,88,255],d:[49,32,57,256]},
+"0F6":{t:2,en:"Grrrgoyle",jp:"ホラービースト",g:16,s:[636,538,598,0,0,100,100,150,100,50,100,100,50,88,255],d:[48,32,56,256]},
 "0F7":{t:7,en:"Wight Emperor",jp:"ロードコープス",g:16,s:[488,465,455,0,0,150,50,100,100,100,50,200,0,77,242],d:[T("Mitre","しんかんのぼうし"),64,T("Surplice","しんかんのエプロン"),128]},
 "0F8":{t:8,en:"Boogie Manguini",jp:"イエローサタン",g:16,s:[488,402,478,4,0,100,100,100,75,125,75,125,50,77,393],d:[T("Wing of bat","こうもりのはね"),8,T("Lunaria","つきのめぐみ"),64]},
 "0F9":{t:11,en:"Barriearthenwarrior",jp:"ちていのばんにん",g:20,s:[512,432,596,0,4,100,100,150,100,50,100,100,0,77,239],d:[32,16,T("Warrior's sword","戦士の剣"),128]},
-"0FA":{t:11,en:"Grim Reaper",jp:"メフィストフェレス",g:20,s:[596,476,448,2,0,100,50,100,100,100,50,200,0,77,383],d:[T("Minister's mittens","しんかんのグローブ"),64,78,128]},
+"0FA":{t:11,en:"Grim Reaper",jp:"メフィストフェレス",g:20,s:[596,476,448,2,0,100,50,100,100,100,50,200,0,77,383],d:[T("Minister's mittens","しんかんのグローブ"),64,76,128]},
 "0FB":{t:2,en:"Bling Badger",jp:"ゴールドタヌ",g:16,s:[445,394,495,0,0,100,100,100,75,150,150,50,50,88,315],d:[T("Magic beast hide","まじゅうの皮"),8,26,128]},
-"0FC":{t:12,en:"Flamin' Drayman",jp:"じごくぐるま",g:16,s:[480,416,452,0,0,50,150,100,100,100,100,150,50,66,229],d:[46,32,58,64]},
+"0FC":{t:12,en:"Flamin' Drayman",jp:"じごくぐるま",g:16,s:[480,416,452,0,0,50,150,100,100,100,100,150,50,66,229],d:[45,32,57,64]},
 "0FD":{t:10,en:"Hammer Horror",jp:"ダークマリーン",g:16,s:[874,586,586,2,0,100,100,100,150,100,50,150,0,10,375],d:[T("Heavy handwear","あつでのグローブ"),32,T("Cobra claws","あくまのツメ"),128]},
 "0FE":{t:8,en:"Boa Bishop",jp:"ビュアール",g:12,s:[633,309,296,0,0,125,75,100,125,100,75,75,50,40,264],d:[T("Wizard's hat","だいまどうぼうし"),64,T("Wizard's robe","だいまどうローブ"),256]},
-"0FF":{t:10,en:"Handsome Crab",jp:"ガニラス",g:12,s:[121,68,195,0,0,150,50,100,100,100,100,100,100,33,56],d:[49,32,T("Deadly nightblade","シーブスナイフ"),128]},
+"0FF":{t:10,en:"Handsome Crab",jp:"ガニラス",g:12,s:[121,68,195,0,0,150,50,100,100,100,100,100,100,33,56],d:[48,32,T("Deadly nightblade","シーブスナイフ"),128]},
 "101":{t:10,en:"Crabber Dabber Doo",jp:"じごくのハサミ",g:16,s:[112,115,121,0,0,125,100,125,100,50,100,100,100,24,78],d:[T("Seashell","白いかいがら"),16,T("Poison moth knife","どくがのナイフ"),64]},
 "102":{t:10,en:"King Crab",jp:"キラークラブ",g:16,s:[270,181,235,0,0,100,75,100,125,50,100,100,75,38,158],d:[T("Sleeping hibiscus","ゆめみの花"),16,T("Poison moth knife","どくがのナイフ"),128]},
 "103":{t:12,en:"Icikiller",jp:"アイスビックル",g:16,s:[140,140,144,4,0,150,50,100,100,100,100,100,50,32,136],d:[T("Scale armour","うろこのよろい"),16,T("Crow's claws","はやぶさのツメ"),64]},
@@ -1019,7 +1013,7 @@ const MONSTER_DB={
 "105":{t:12,en:"Claws",jp:"クローハンズ",g:16,s:[206,153,198,4,0,100,50,50,100,125,100,150,0,7,178],d:[T("Sacred claws","まよけのツメ"),64,T("Dragon mail","ドラゴンメイル"),128]},
 "106":{t:10,en:"Seasaur",jp:"ギャオース",g:12,s:[304,180,192,0,0,50,50,100,125,100,100,150,50,34,101],d:[T("Dragon scale","竜のうろこ"),16,T("Magic beast horn","まじゅうのツノ"),64]},
 "107":{t:10,en:"Abyss Diver",jp:"ヘルダイバー",g:16,s:[600,200,220,0,0,50,50,100,150,100,100,150,75,38,126],d:[T("Dragon scale","竜のうろこ"),32,T("Watermaul wand","うみなりの杖"),128]},
-"108":{t:10,en:"Seavern",jp:"シーバーン",g:12,s:[1127,686,546,0,0,50,50,100,150,100,100,150,50,60,126],d:[56,32,T("Cobra fan","へびのおうぎ"),64]},
+"108":{t:10,en:"Seavern",jp:"シーバーン",g:12,s:[1127,686,546,0,0,50,50,100,150,100,100,150,50,60,126],d:[55,32,T("Cobra fan","へびのおうぎ"),64]},
 "109":{t:8,en:"Terror Troll",jp:"ダークトロル",g:16,s:[1176,454,263,0,0,100,100,100,100,50,50,200,50,66,84],d:[32,16,T("Roguess's robes","ぎぞくのチュニック"),128]},
 "10C":{t:0,en:"Prime Slime",jp:"デンガー",g:12,s:[914,445,375,0,4,100,100,100,50,100,150,100,50,88,432],d:[T("Valkyrie sword","ヴァルキリーソード"),64,T("Falcon blade","はやぶさの剣"),128]},
 "141":{t:2,en:"Octagoon",jp:"アイアンブルドー",g:20,s:[522,420,516,0,0,75,75,75,75,75,200,100,0,66,129],d:[T("Magic beast hide","まじゅうの皮"),8,T("Platinum ore","プラチナこうせき"),32]},
@@ -1031,8 +1025,8 @@ const MONSTER_DB={
 "149":{t:5,en:"Widow's Pique",jp:"デスタランチュラ",g:20,s:[955,595,625,0,0,50,100,150,100,100,100,150,50,99,302],d:[T("Tangleweb","まだらくもいと"),8,T("Rogue's robes","ぎぞくのジャケット"),128]},
 "14A":{t:5,en:"Cyber Spider",jp:"ボーンスパイダ",g:16,s:[596,478,488,0,0,125,125,125,125,75,125,125,50,88,255],d:[T("Tangleweb","まだらくもいと"),8,T("Handrills","ドリルナックル"),128]},
 "14B":{t:8,en:"Slugly Betsy",jp:"うみうしひめ",g:16,s:[1477,404,236,0,0,150,50,100,100,50,150,100,0,60,170],d:[T("Watermaul wand","うみなりの杖"),64,T("Nomadic deel","大地のキルト"),128]},
-"14D":{t:2,en:"Hell's Gatekeeper",jp:"ヘルガーディアン",g:20,s:[996,535,645,0,4,100,100,100,150,100,75,150,50,98,115],d:[81,64,80,128]},
-"14E":{t:2,en:"Wishmaster",jp:"ギリメカラ",g:12,s:[663,513,563,0,0,100,150,100,100,50,50,150,50,77,96],d:[71,32,T("Holy femail","チェインドレス"),128]},
+"14D":{t:2,en:"Hell's Gatekeeper",jp:"ヘルガーディアン",g:20,s:[996,535,645,0,4,100,100,100,150,100,75,150,50,98,115],d:[79,64,78,128]},
+"14E":{t:2,en:"Wishmaster",jp:"ギリメカラ",g:12,s:[663,513,563,0,0,100,150,100,100,50,50,150,50,77,96],d:[69,32,T("Holy femail","チェインドレス"),128]},
 "025":{t:8,en:"Jinkster",jp:"ひとつめピエロ",s:[60,50,60,2,0,100,100,100,100,100,100,125,100,14,78],d:[16,32,T("Pointy hat","とんがりぼうし"),64]},
 "032":{t:12,en:"Gum Shield",jp:"ビッグフェイス",s:[80,80,101,0,4,100,100,100,100,100,100,125,75,18,81],d:[T("Light shield","ライトシールド"),64,T("Iron broadsword","てつのつるぎ"),128]},
 "04B":{t:0,en:"Slime Stack",jp:"スライムタワー",s:[177,93,68,0,0,100,100,100,125,100,200,100,50,14,102],d:[T("Slimedrop","スライムゼリー"),8,T("Slime earrings","スライムピアス"),32]},
@@ -1040,7 +1034,7 @@ const MONSTER_DB={
 "05C":{t:3,en:"Weaken Beakon",jp:"デッドペッカー",s:[78,72,90,0,0,100,150,75,100,125,100,100,75,19,88],d:[T("Flurry feather","かぜきりのはね"),16,T("Crow's claws","はやぶさのツメ"),128]},
 "064":{t:2,en:"Tearwolf",jp:"キラーリカント",s:[136,121,125,0,0,100,75,100,125,100,100,100,50,27,112],d:[T("Magic beast hide","まじゅうの皮"),8,T("Cloak of evasion","みかわしの服"),64]},
 "08A":{t:4,en:"Treeface",jp:"じんめんじゅ",s:[95,83,78,2,0,125,100,100,100,100,100,100,100,18,63],d:[13,32,19,64]},
-"0AD":{t:11,en:"Stone Guardian",jp:"だいまじん",s:[255,160,255,0,0,75,75,150,100,100,75,100,0,11,102],d:[49,64,123,256]},
+"0AD":{t:11,en:"Stone Guardian",jp:"だいまじん",s:[255,160,255,0,0,75,75,150,100,100,75,100,0,11,102],d:[48,64,115,256]},
 "100":{t:5,en:"Crabid",jp:"ぐんたいガニ",s:[72,72,83,0,0,100,100,100,100,100,150,150,100,16,15],d:[T("Tortoiseshell","べっこう"),16,T("Crimson coral","赤いサンゴ"),64]},
 };
 const SPAWN_DB={
@@ -1141,17 +1135,42 @@ function getMonsterDisplayName(hx){
 const m=MONSTER_DB[hx];
 return m?(DISPLAY_LANG==='EN'?m.en:m.jp):hx;
 }
-function readElist(W,X,out,lost){
+function elistEnd(W,X){
 const C=W*16+X*8;
-if(C<=4128){out.A=4896+C;out.B=X;out.D=0;}
-else{
-out.A=9016;out.B=(9016-4896-W*16)>>3;
-if(lost===undefined){
-let B_pool=out.B,i=0;
-while(i<W&&B_pool>0)B_pool-=elistLU[i++];
-lost=W-i;
+return C<=4128?4896+C:null;
 }
-out.D=lost;
+const elistBase=(A,B,D)=>A+4+B*8+D*4;
+const canElistBeSpecial=(A,B,D)=>D>0||elistBase(A,B,D)+maxSpawnBytes>=0x2B34;
+function couldBeSpecial(W,X){
+const end=elistEnd(W,X);
+return end===null||canElistBeSpecial(end,X,0);
+}
+function elistLostTiles(W,pool,rows){
+let seen=0,y=0,pending=0,left=0,up=0;
+while(seen<W&&pool>0){
+if(rows){
+while(!pending&&y<14){
+const row=rows[++y];
+pending=row&0x7FFE;
+left=row&(row<<1);
+up=row&rows[y-1];
+}
+if(!pending)break;
+const bit=pending&-pending;
+pool-=(left&bit?1:0)+(up&bit?1:0);
+pending^=bit;
+}else pool-=elistLU[seen];
+seen++;
+}
+return W-seen;
+}
+function readElist(W,X,out,lost,rows){
+const end=elistEnd(W,X);
+if(end!==null){out.A=end;out.B=X;out.D=0;}
+else{
+out.A=9016;
+out.B=(out.A-4896-W*16)/8;
+out.D=lost===undefined?elistLostTiles(W,out.B,rows):lost;
 }
 return out;
 }
@@ -1175,13 +1194,14 @@ const stats=readElist(W,X,{});
 if(slot)slot.elist=stats;
 return stats;
 }
-function getFloorElistInfo(engine,f){
+function getFloorElistInfo(engine,f,baseOnly=false){
+const{A,B,D}=elistTileStats(engine,f),base=elistBase(A,B,D);
+if(baseOnly)return base;
 const envType=engine.details[3];
 const floorMR=floorMRAt(engine.details[2],f);
 const rows=getSpawnList(envType,floorMR),F=rows.length||8;
-const{A,B,D}=elistTileStats(engine,f);
 const isIce1=(envType===3&&floorMR===1);
-const ElistOfs=A+4+B*8+D*4+(rows.fg||28*F);
+const ElistOfs=base+(rows.fg||28*F);
 let state=null;
 if(ElistOfs<=0x2B30){
 if(D!==0)state=EL_P;
@@ -1227,8 +1247,7 @@ const DIR_X=new Int8Array([0,0,-1,1,1,1,-1,-1]);
 const DIR_Y=new Int8Array([-1,1,0,0,1,-1,1,-1]);
 const DIR_W=new Float64Array([1,1,1,1,1.5,1.5,1.5,1.5]);
 const isIsoWalkable=(tile)=>tile===0||tile===2||tile===8;
-function scanGhostStairs(eng,f,out){
-const di=eng.di[f];
+function scanGhostStairs(eng,f,out,di=eng.di[f]){
 const width=di[2],height=di[3];
 const upX=di[4],upY=di[5],downX=di[6],downY=di[7];
 out.length=0;
@@ -1321,11 +1340,10 @@ for(let i=0;i<size;i++)if(isIsoWalkable(di[_anom_queue[i]+792]))return true;
 }
 return false;
 }
-const USP_STRIDE=18;
-const _uspDIST=new Float64Array(USP_STRIDE*USP_STRIDE);
-const _uspWALK=new Uint8Array(USP_STRIDE*USP_STRIDE);
+const _uspDIST=new Float64Array(324);
+const _uspWALK=new Uint8Array(324);
 const _uspOFS=new Int32Array(8);
-for(let k=0;k<8;k++)_uspOFS[k]=DIR_Y[k]*USP_STRIDE+DIR_X[k];
+for(let k=0;k<8;k++)_uspOFS[k]=DIR_Y[k]*18+DIR_X[k];
 const _uspHC=new Float64Array(4096);
 const _uspHN=new Int32Array(4096);
 let _uspHS=0,_uspPC=0;
@@ -1359,18 +1377,18 @@ function calcPointWalkCost(eng,f,sx,sy,gx,gy){
 const di=eng.di[f];
 const W=di[2],H=di[3];
 if(sx===gx&&sy===gy)return 0;
-const S=USP_STRIDE,dist=_uspDIST,walk=_uspWALK,slot=eng.floorSlot&&eng.floorSlot[f];
+const dist=_uspDIST,walk=_uspWALK,slot=eng.floorSlot&&eng.floorSlot[f];
 const paths=slot&&(slot.paths||(slot.paths=new Map()));
-const tx=gx+1,ty=gy+1,goal=ty*S+tx,s=(sy+1)*S+sx+1;
-const key=paths&&(s>goal&&walkable(di[(sy<<4)+sx+792])&&walkable(di[(gy<<4)+gx+792])?goal*S*S+s:s*S*S+goal);
+const tx=gx+1,ty=gy+1,goal=ty*18+tx,s=(sy+1)*18+sx+1;
+const key=paths&&(s>goal&&walkable(di[(sy<<4)+sx+792])&&walkable(di[(gy<<4)+gx+792])?goal*324+s:s*324+goal);
 if(paths&&paths.has(key))return paths.get(key);
 walk.fill(0);
 for(let y=0;y<H;y++){
-const row=(y<<4)+792,base=(y+1)*S+1;
+const row=(y<<4)+792,base=(y+1)*18+1;
 for(let x=0;x<W;x++)walk[base+x]=walkable(di[row+x])?1:0;
 }
 dist.fill(Infinity);
-const h=(n)=>{const dx=Math.abs(n%S-tx),dy=Math.abs((n/S|0)-ty);return dx>dy?dx+0.5*dy:dy+0.5*dx;};
+const h=(n)=>{const dx=Math.abs(n%18-tx),dy=Math.abs((n/18|0)-ty);return dx>dy?dx+0.5*dy:dy+0.5*dx;};
 dist[s]=0;_uspHS=0;pushAstarNode(h(s),s);
 while(_uspHS>0){
 const nd=popAstarNode();const co=dist[nd];
@@ -1379,7 +1397,7 @@ if(nd===goal){if(paths)paths.set(key,co);return co;}
 for(let k=0;k<8;k++){
 const ni=nd+_uspOFS[k];
 if(!walk[ni])continue;
-if(k>=4&&(!walk[nd+DIR_X[k]]||!walk[nd+DIR_Y[k]*S]))continue;
+if(k>=4&&(!walk[nd+DIR_X[k]]||!walk[nd+DIR_Y[k]*18]))continue;
 const nc=co+DIR_W[k];
 if(nc<dist[ni]){dist[ni]=nc;pushAstarNode(nc+h(ni),ni);}
 }
@@ -1453,5 +1471,4 @@ if(bestWp===null||wpCost<bestWp||(wpCost===bestWp&&total<bestTotal)){bestWp=wpCo
 }
 return bestTotal===null?null:prefix+bestTotal;
 }
-const BQ_MIN=2,BQ_MAX=248;
 function hex2(n){return n.toString(16).toUpperCase().padStart(2,'0');}

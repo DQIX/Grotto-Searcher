@@ -15,10 +15,6 @@ batch:b=>{if(!job.discard)for(const x of b)done.items.push(x);},
 yield:()=>new Promise(r=>setTimeout(r,0)),
 };
 const chunkJob={...job,startSeed:c.startSeed,endSeed:c.endSeed};
-if(job.kind==='scan'){
-if(c.rank===undefined)chunkJob.seedMajor=true;
-else chunkJob.ranks=[c.rank];
-}
 const hits=await getCoreSearchRunner(job.kind)(chunkJob,io);
 if(io.cancelled())done.items.length=0;
 else{done.hits=hits;done.aborted=false;}
