@@ -140,7 +140,7 @@ button.go:active{transform:scale(0.95)}
 .an-empty{color:#0ff;background:#046;border:1px solid #08a}
 .an-chest{color:#ff69b4}
 .srs-ranks button{margin-right:4px;background:#113;color:#0ff;border:1px solid #4a4a8a;border-radius:3px;font-size:11px;padding:1px 6px;cursor:pointer}
-.srs-ranks button:hover{border-color:#ffd700}
+.srs-ranks button:hover{border-color:#ffd700}.at-list{display:block}.search-grid>.at-part{display:flex;flex-wrap:wrap;margin:-4px 0 0;padding-top:4px;content-visibility:auto}.at-part>*{margin:0 10px 10px 0}.search-grid>.at-measure{align-items:flex-start}.at-lines,.at-battles{white-space:pre-line}.at-lines{color:#888}.at-lines b{color:#f44}.at-battles{font-size:11px}::highlight(at-head){color:#0ff}::highlight(at-dim){color:#666}::highlight(at-glow){text-shadow:0 0 2px rgba(255,170,0,0.5)}::highlight(at-hide){color:transparent}
 .sp-tag{color:#ffccff;font-size:11px}
 .modal-overlay,#marathonModal{position:fixed;top:0;left:0;right:0;bottom:0;display:none}
 .modal-overlay{background:rgba(0,0,0,0.7);justify-content:center;align-items:center;z-index:1000;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);}

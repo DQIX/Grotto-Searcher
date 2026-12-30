@@ -1677,7 +1677,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <li><strong>④靈巧</strong>：填入上限值後，地圖靈巧值高於此值的地圖會被濾掉。</li>
 <li><strong>⑤魯拉</strong>：進入戰鬥前使用魯拉的次數 n，影響見<a href=#h3det-TW class=k1>〈地圖法用地圖 詳解〉</a>。勾選 <strong class=h2wh>前面的方框</strong> 後，搜尋結果依第 <code class=h2k>35 + 29n</code> 步的 AT 值排序。</li>
 <li><strong>⑥最大步數</strong>：僅在指定的最大步數之內，尋找符合 掉寶率 與 掉寶 Pattern 的 AT 結果。</li>
-<li><strong>⑦掉寶率</strong>：指定 怪物掉寶的機率。本工具「AT」與「M」為手動指定，最高支援搜尋 1/32，「DETAIL」則是自動根據怪物來判定。</li>
+<li><strong>⑦掉寶率</strong>：指定 怪物掉寶的機率。本工具「AT」與「M」為手動指定，最高支援搜尋 1/32，「DETAIL」則是自動根據怪物來判定。<br>也可以改選 掉寶道具名，掉寶率自動根據怪物來判定。「M」照樣只搜尋 ①②③指定的怪物，牠不會掉該道具時會跳出提示。「AT」搜尋 能用「くちぶえ」呼叫出「會掉該道具的怪物」的地圖，結果會列出是哪種怪物，以及牠出現的 地形 與 FloorMR。</li>
 <li><strong>⑧掉寶 Pattern</strong>：見<a href=#ATP-Table-TW class=k1>掉寶 Pattern 對照表</a>。</li>
 </ul>
 <h3 class="h1sec">搜尋結果解讀</h3>
@@ -1891,7 +1891,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <li><strong>④ Deftness</strong>　Enter an upper limit to exclude maps that require higher Deftness.</li>
 <li><strong>⑤ Zoom</strong>　Enter the number of times (n) you use Zoom before battle. See <a href=#h3det-EN class=k1>how the map determines the encounter and battle</a> for its effect. Tick <strong class=h2wh>the box to the left</strong> to sort results by the AT value at step <code class=h2k>35 + 29n</code>.</li>
 <li><strong>⑥ Max Steps</strong>　Look for matches to the drop rate and pattern only within this number of AT steps.</li>
-<li><strong>⑦ Drop Rate</strong>　In AT and M, set the monster’s drop rate manually. The highest rate you can search for is 1/32. DETAIL uses the monster’s own drop rate automatically.</li>
+<li><strong>⑦ Drop Rate</strong>　In AT and M, set the monster’s drop rate manually. The highest rate you can search for is 1/32. DETAIL uses the monster’s own drop rate automatically.<br>You can also choose an item by name, which uses the monster’s own drop rate. M still searches only for the monster selected in ①–③, and tells you if it does not drop the item. AT finds maps that summon any monster that drops the item, and the results show which monster it is and the Type and FloorMR where it appears.</li>
 <li><strong>⑧ Drop Pattern</strong>　See the <a href=#ATP-Table-EN class=k1>drop pattern reference table</a>.</li>
 </ul>
 <h3 class="h1sec">Reading the search results</h3>
@@ -2105,7 +2105,7 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <li><strong>④きようさ</strong>　上限を入力すると、地図のきようさがその値を超える地図を除外する。</li>
 <li><strong>⑤ルーラ</strong>　戦闘に入る前にルーラを使う回数 n を指定する。回数による違いは<a href=#h3det-JP class=k1>「地図法用の地図の仕組み」</a>を参照。<strong class=h2wh>左のチェックボックス</strong>にチェックを入れると、<code class=h2k>35 + 29n</code> ステップ目の AT の値の順に検索結果が並ぶ。</li>
 <li><strong>⑥最大ステップ数</strong>　指定したステップ数までの範囲で、ドロップ率とドロップパターンに合う AT を探す。</li>
-<li><strong>⑦ドロップ率</strong>　モンスターがアイテムを落とす確率。「AT」と「M」では手動で指定し、最高 1/32 まで検索できる。DETAIL ではモンスターに応じて自動で決まる。</li>
+<li><strong>⑦ドロップ率</strong>　モンスターがアイテムを落とす確率。「AT」と「M」では手動で指定し、最高 1/32 まで検索できる。DETAIL ではモンスターに応じて自動で決まる。<br>アイテム名を選ぶこともできる。その場合、ドロップ率はモンスターに応じて自動で決まる。「M」はこれまでどおり①②③で指定したモンスターだけを検索し、そのアイテムを落とさないときはメッセージが出る。「AT」はそのアイテムを落とすモンスターを「くちぶえ」で呼び出せる地図を検索し、どのモンスターか、どの地形と FloorMR に出るかを結果に表示する。</li>
 <li><strong>⑧ドロップパターン</strong>　<a href=#ATP-Table-JP class=k1>ドロップパターン一覧</a>を参照。</li>
 </ul>
 <h3 class="h1sec">検索結果の見方</h3>
@@ -2367,11 +2367,34 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <input type="number" id="at_n_input" oninput="debouncedUpdateBattleAT()" min="0" value="0">
 <span id="at_lblSteps"></span>
 <input type="number" id="at_maxSteps" value="400">
-<select id="at_threshold" style="max-width:60px;">
+<select id="at_threshold" style="max-width:110px;">
 <option value="128">1/256</option>
 <option value="256">1/128</option>
 <option value="512">1/64</option>
 <option value="1024">1/32</option>
+<option disabled>──────</option>
+<!-- 掉寶道具：一行一個，日文名或英文名都可以，例如 <option>オリハルコン</option> 或 <option>Orichalcum</option>。
+寫進任何一組之後，「其他」會自動少掉那一個，不用改別的地方。名稱打錯的會變成灰色、不能選。 -->
+<optgroup label="" id="ogSeed">
+<option>ちからのたね</option>
+<option>まもりのたね</option>
+<option>すばやさのたね</option>
+<option>きようさのたね</option>
+<option>まりょくのたね</option>
+<option>しんこうのたね</option>
+<option>うつくしそう</option>
+<option>命のきのみ</option>
+<option>ふしぎなきのみ</option>
+<option>スキルのたね</option>
+</optgroup>
+<!-- 高價物品：高價道具寫在下面這一組裡 -->
+<optgroup label="" id="ogValue">
+</optgroup>
+<!-- 貴重鍊金素材：素材寫在下面這一組裡 -->
+<optgroup label="" id="ogAlchemy">
+</optgroup>
+<!-- 其他：由掉寶資料自動產生，不用填 -->
+<optgroup label="" id="ogRest"></optgroup>
 </select>
 <select id="at_pattern"><option value="">--</option></select>
 <button class="go" onclick="runAtResultSearch(false)" id="atPtnSchBtn" style="background:linear-gradient(135deg,#f80,#a30);">AT</button>

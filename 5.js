@@ -56,7 +56,7 @@ const stateHtml=state?` <span style="background:#f4c;color:#fff;padding:1px 5px;
 infoHtml+=`<tr><td>ElistOfs</td><td style="font-family:monospace;color:#4c4;">${hex}${stateHtml}${makeDBadge(dValue)}</td></tr>`;
 const envType=mapData.details[3];
 const floorMR=floorMRAt(mapData.details[2],f);
-const only=(ONLY_MONSTERS[envType]||[])[floorMR];
+const only=ONLY_MONSTERS[envType][floorMR];
 let pills='',normalIndex=0;
 for(const entry of getSpawnList(envType,floorMR)){
 if(entry.length!==3)continue;
@@ -66,7 +66,7 @@ normalIndex++;
 const style=gray?'color:#555;background:#1a1a2e;':'color:#ddd;background:#2a2a4a;';
 pills+=`<span class="mon-pill" style="${style}">${getMonsterDisplayName(id)}</span>`;
 }
-if(pills)infoHtml+=`<tr><td>${C12}</td><td class="mon-td">${pills}</td></tr>`;
+infoHtml+=`<tr><td>${C12}</td><td class="mon-td">${pills}</td></tr>`;
 if(boxCount>0){
 const lang=DISPLAY_LANG==='EN'?0:1;
 infoHtml+=`<tr><td>${C13}</td><td>${boxCount} <font color=#666>${C14}</font></td></tr>`;
@@ -78,8 +78,7 @@ infoHtml+=`<tr><td>${C15} ${i+1}</td><td>
 <div class="chest-row"><span class="chest-rank rank-${rn}">Rank ${rn}</span> (${box.x}, ${box.y})</div>
 `;
 for(const[sec,mode,label]of chestItemModes){
-const item=mapData.getBoxItem(f,i,sec)[lang]||'?';
-infoHtml+=`<div class="chest-item"><span class="chest-item-${mode}">Item (${label}): ${item}</span></div>\n`;
+infoHtml+=`<div class="chest-item"><span class="chest-item-${mode}">Item (${label}): ${mapData.getBoxItem(f,i,sec)[lang]}</span></div>\n`;
 }
 infoHtml+='</td></tr>';
 }
@@ -179,16 +178,16 @@ rng=lcg(rng);
 }
 return result;
 }
-function renderResult(errorMessage=C18){
+function renderResult(){
 for(const{canvas}of floorViews.values())canvas.width=0;
 floorViews.clear();
 floorElist.length=0;
 const el=byId('map_summary'),label=byId('map_box_label'),total=byId('map_box_total');
-const hasMap=!!(mapData&&mapData.floorCount>0);
+const hasMap=!!mapData;
 label.textContent=hasMap?C08:'';
 label.style.display=total.style.display=hasMap?'':'none';
 if(!hasMap){
-el.innerHTML='<div class="error" data-i18n="'+(errorMessage===C17?'C17':'C18')+'">'+errorMessage+'</div>';
+el.innerHTML='<div class="error" data-i18n="C17">'+C17+'</div>';
 byId('map_box_counts').innerHTML='';
 total.textContent='';
 byId('map_floors').innerHTML='';
@@ -257,15 +256,15 @@ byId('map_floors').innerHTML=html+'</div><div class="floor-content" id="floor-co
 switchFloor(activeFloor);
 }
 function calculate(){
-const seedStr=uiVal('seed').trim(),seed=readMapSeed(seedStr);
+const seedStr=uiVal('seed').trim(),seed=readMapSeed(seedStr,true);
 if(Number.isNaN(seed)){
 mapData=null;
-renderResult(C17);
+renderResult();
 return;
 }
 const seedHex=seedStr.toUpperCase().padStart(4,'0');
 const rank=parseInt(uiVal('rank'));
-if(mapData&&mapData.floorCount>0&&mapData.seedHex===seedHex&&mapData.MapRank===rank){
+if(mapData&&mapData.seedHex===seedHex&&mapData.MapRank===rank){
 switchFloor(0);
 return;
 }
@@ -290,9 +289,8 @@ const jumpFloor=+(button||card).dataset.jf;
 byId('seed').value=seedHex;
 if(rStr)byId('rank').value="0x"+rStr;
 calculate();
-if(mapData&&Number.isInteger(jumpFloor)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
-const siSeed=byId('si_seed');
-if(siSeed)siSeed.value=seedHex;
+if(Number.isInteger(jumpFloor)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
+byId('si_seed').value=seedHex;
 const resultEl=byId('result');
 try{resultEl.scrollIntoView('scrollBehavior'in document.documentElement.style?{behavior:'smooth'}:true);}
 catch(err){resultEl.scrollIntoView(true);}
@@ -398,7 +396,7 @@ if(mark&&mark.box)showChestTimer(activeFloor,mark.box-1,x,y);
 return;
 }
 const tile=cell>=0&&mapData.di[activeFloor][792+cell];
-setMapCoordinate(canvas,x,y,cell>=0&&((mark&&mark.hover)||tileNames[tile]||'tile:'+tile));
+setMapCoordinate(canvas,x,y,cell>=0&&((mark&&mark.hover)||tileNames[tile]));
 canvas.style.cursor=mark&&mark.box?'pointer':'default';
 }
 const MRT_HL=Object.create(null);
@@ -441,8 +439,7 @@ for(const rank of ranks){
 let maxW=0;
 for(let i3=TableO[rank-1];i3<TableO[rank];i3++){
 const r=TableR[TableQ[i3]];
-const name=!isEN&&r[1]||r[0]||'\u2014';
-const w=ctx.measureText(name).width;
+const w=ctx.measureText(r[isEN?0:1]).width;
 if(w>maxW)maxW=w;
 }
 mrtRankWidths[rank]=Math.ceil(maxW)+12;
@@ -455,7 +452,7 @@ if(tb&&ma)ma.style.height=(window.innerHeight-tb.offsetHeight)+'px';
 }
 function mrtRenderRows(){
 const vb=byId('mrt_vbody');
-if(!vb||!mrtVisChests.length)return;
+if(!vb)return;
 const is=mrtRealSec-5;
 const st=Math.max(0,is),ed=st+30;
 const isEN=mrtLang!=='jp';
@@ -473,11 +470,11 @@ cell=vb.appendChild(document.createElement('div'));
 cell.dataset.ck=cd.key;
 }
 const[en,jp]=mrtEngine.getBoxItem(cd.floor,cd.box,s);
-const hl=en&&(en===mrtHL2?MRT_CUSTOM_HL2:en===mrtHL1?MRT_CUSTOM_HL1:MRT_HL[en]);
+const hl=en===mrtHL2?MRT_CUSTOM_HL2:en===mrtHL1?MRT_CUSTOM_HL1:MRT_HL[en];
 cell.className=cellCls+rCls;
 cell.style.background=hl?hl.bg:'';
 cell.style.color=hl?hl.fg:'';
-cell.textContent=!isEN&&jp||en||'\u2014';
+cell.textContent=isEN?en:jp;
 cell=cell.nextElementSibling;
 }
 }
@@ -642,7 +639,7 @@ let itemOpts=`<option value="ANY">---</option>`;
 const seen=new Set();
 const inRank=v=>r===0||getChestRanksForItems(expandItemGroup(v)).includes(r);
 [[SOMA],["Ethereal stone"],["Millionaire"],["Attribeauty"],
-["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon"]].forEach(([v,label])=>{
+["Metasla",T('Metal Slime Equips','金屬史萊姆裝備','メタスラ装備')],["S weapon",T('S Weapon','S武器')]].forEach(([v,label])=>{
 if(!inRank(v))return;
 itemOpts+=`<option value="${v}">${label||getDispItem(v)}</option>`;
 seen.add(v);
@@ -670,12 +667,15 @@ if(el.onclick===requestSearchCancel)return;
 const key=el.getAttribute('data-i18n');
 let text=i18nDict[key];
 if(text){
-if(el.tagName==='OPTION'&&b3fThreeItems.includes(el.value))text+=' (3)';
+if(b3fThreeItems.includes(el.value)&&el.closest('#searchItem'))text+=' (3)';
 el.textContent=text;
 }
 });
 document.querySelectorAll('[data-i18n-title]').forEach(el=>{el.title=i18nDict[el.dataset.i18nTitle];});
 for(const[id,label]of Object.entries(OG)){const el=byId(id);if(el)el.label=label;}
+const dropSelect=byId('at_threshold'),picked=dropSelect.value,rest=byId('ogRest');
+rest.append(...[...rest.children].sort((a,b)=>a.text.localeCompare(b.text,DISPLAY_LANG==='EN'?undefined:'ja')));
+dropSelect.value=picked;
 const sl=byId('at_lblSteps');if(sl)sl.textContent=H05;
 for(let i=1;i<=3;i++)updateFSItems(i,true);
 ['at_pattern','si_pattern'].forEach(sid=>{
@@ -695,7 +695,6 @@ for(let b=1;b<=4;b++){const sel=byId('si_job'+b);if(sel)sel.querySelectorAll('op
 initSolverStatInputs();
 }
 function switchUILang(lang){
-if(!['TW','EN','JP'].includes(lang))return;
 setDisplayLang(lang);
 refreshI18n();
 document.querySelectorAll('.lang-sw').forEach(b=>{
@@ -707,9 +706,7 @@ if(mm){
 mrtSetLang(lang==='EN'?'en':'jp');
 if(mm.classList.contains('open'))mrtBuildTable();
 }
-if(mapData&&mapData.floorCount>0){
-renderResult();
-}
+if(mapData)renderResult();
 }
 onUiReady(()=>{
 const schedule=window.requestIdleCallback?(fn)=>window.requestIdleCallback(fn,{timeout:200}):(fn)=>setTimeout(fn,16);
@@ -810,7 +807,6 @@ if(!isModalDragging&&target&&allModalIds.includes(target.id)){target.style.displ
 isModalDragging=false;
 });
 function addHelpBtn(text,title,css,parent=document.querySelector('#unified_search_panel h4')){
-if(!parent)return null;
 const b=document.createElement('button');
 b.textContent=text;
 b.title=title;
@@ -844,7 +840,7 @@ onError:msg=>handleSearchError('搜尋過程發生錯誤：',msg,restore,progres
 });
 }
 const button=addHelpBtn('💻','CPU Benchmark','--hb-bd:#088;font-size:11px;');
-if(button){button.id='cpuBenchBtn';button.onclick=startCPUBenchmark;}
+button.id='cpuBenchBtn';button.onclick=startCPUBenchmark;
 });
 const DW_L={
 TW:{
@@ -1013,11 +1009,8 @@ rows[i+1]=locs.map(loc=>[rStr,seedHex,...loc].map(v=>v&&`="${v}"`).concat(info).
 }
 return['\uFEFF'+rows.filter(Boolean).join('\n')+'\n','text/csv','csv'];
 }
-function exportSearchResults(convert){
-try{
-const items=document.querySelectorAll('#searchGrid .search-result-item');
-if(items.length===0){alert(A06);return;}
-const csv=convert===searchResultsCSV,seedRows=[];
+function searchResultRows(items,csv){
+const seedRows=[];
 const rows=csv?[]:['RANK,SEED,'+T('Result','搜尋結果','検索結果')+'\n'];
 const envNames=!csv&&new Set();
 if(!csv)for(const n of Object.values(ENV_NAMES))envNames.add(n[0].toLowerCase()).add(n[2]);
@@ -1066,9 +1059,10 @@ if(!csv&&rank)lines.unshift(rank[2]);
 rows.push(formatRow(item,rank?rank[1].toUpperCase():'--',seed?seed[0].toUpperCase():'',!csv&&lines.map(s=>s.trim()).filter(Boolean)));
 }
 flushSeedRows();
-const data=csv?rows:rows.join('');
-const[content,type,ext]=convert?convert(data):[data,'text/plain','txt'];
-const blob=new Blob([content],{type:type+';charset=utf-8'});
+return rows;
+}
+function saveSearchResults(parts,type,ext){
+const blob=new Blob(parts,{type:type+';charset=utf-8'});
 const url=URL.createObjectURL(blob);
 const a=document.createElement('a');
 a.href=url;
@@ -1079,6 +1073,14 @@ document.body.appendChild(a);
 a.click();
 document.body.removeChild(a);
 setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function exportSearchResults(convert){
+try{
+const list=getAtList(),items=list?list.texts():document.querySelectorAll('#searchGrid .search-result-item');
+if(items.length===0){alert(A06);return;}
+const rows=searchResultRows(items,convert===searchResultsCSV);
+const[content,type,ext]=convert?convert(rows):[rows.join(''),'text/plain','txt'];
+saveSearchResults([content],type,ext);
 }catch(error){
 alert(A07+error.message);
 console.error("匯出錯誤詳細資訊：",error);

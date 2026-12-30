@@ -13,8 +13,6 @@ return Math.max(hi/16,Math.min(hi,want));
 }
 function getWorkerCount(){
 try{const n=parseInt(new URLSearchParams(window.location.search).get('workers'),10);if(n>=1)return Math.min(n,256);}catch(err){}
-const fixed=window.DQ9_WORKER_COUNT;
-if(typeof fixed==='number'&&fixed>=1)return Math.min(Math.floor(fixed),256);
 return Math.max(1,Math.min(navigator.hardwareConcurrency||4,256));
 }
 function getWorkerBlobURL(){return '6.js';}
@@ -183,7 +181,7 @@ else callbacks.onBatch(items);
 }
 }
 function updatePoolProgress(a){
-if(a.finished||!a.callbacks.onProgress)return;
+if(a.finished)return;
 let processed=a.unitsDone;
 for(const entry of a.inFlight)processed+=a.chunks[entry[0]].units*entry[1];
 a.callbacks.onProgress({processed,total:a.totalUnits,hits:a.hits,rStr:a.lastRStr,seedHex:a.lastSeedHex});
@@ -191,17 +189,17 @@ a.callbacks.onProgress({processed,total:a.totalUnits,hits:a.hits,rStr:a.lastRStr
 async function runSearchOnMainThread(job,callbacks){
 const io={
 cancelled:()=>searchCancel,
-progress:(data)=>{if(callbacks.onProgress)callbacks.onProgress(data);},
+progress:callbacks.onProgress,
 batch:(items)=>{if(callbacks.onBatch)callbacks.onBatch(items);},
 onRank:callbacks.onRank,
 yield:()=>new Promise(r=>setTimeout(r,0)),
 };
 try{
 const hits=await getCoreSearchRunner(job.kind)(job,io);
-if(callbacks.onDone)callbacks.onDone({hits});
+callbacks.onDone({hits});
 }catch(err){
 console.error(err);
-if(callbacks.onError)callbacks.onError(''+(err&&err.message||err));
+callbacks.onError(''+(err&&err.message||err));
 }
 }
 function clearPoolWatchdog(a){
@@ -214,14 +212,14 @@ if(stop)broadcastToPool({type:'cancel'});
 clearPoolWatchdog(a);
 if(a.slots)flushReadyResults(a);
 if(_dq9Active===a)_dq9Active=null;
-if(errMsg==='_RETRY_MAIN_THREAD_'&&a._retryJob){
+if(errMsg==='_RETRY_MAIN_THREAD_'){
 console.info('[DQ9] Retrying search on main thread...');
 runSearchOnMainThread(a._retryJob,a.callbacks);
 _dq9PoolFailed=false;
 return;
 }
-if(errMsg!==undefined){if(a.callbacks.onError)a.callbacks.onError(errMsg);}
-else if(a.callbacks.onDone)a.callbacks.onDone({hits:a.hits});
+if(errMsg!==undefined)a.callbacks.onError(errMsg);
+else a.callbacks.onDone({hits:a.hits});
 if(poolHooks)setTimeout(poolHooks.dispatch,0);
 }
 function handlePoolMessage(workerIdx,m){
@@ -232,7 +230,7 @@ const a=_dq9Active;
 if(!a||m.gen!==a.gen||a.finished){dispatchPoolJobs();return;}
 clearPoolWatchdog(a);
 if(m.type==='tick'){
-if(a.inFlight.has(m.chunkId))a.inFlight.set(m.chunkId,m.frac||0);
+if(a.inFlight.has(m.chunkId))a.inFlight.set(m.chunkId,m.frac);
 if(m.rStr!==undefined&&m.rStr!==null)a.lastRStr=m.rStr;
 if(m.seedHex!==undefined&&m.seedHex!==null)a.lastSeedHex=m.seedHex;
 updatePoolProgress(a);
@@ -240,8 +238,7 @@ return;
 }
 if(m.type==='chunkDone'){
 a.inFlight.delete(m.chunkId);
-if(m.aborted){a.queue.unshift(m.chunkId);dispatchPoolJobs();return;}
-a.hits+=m.hits||0;
+a.hits+=m.hits;
 a.unitsDone+=a.chunks[m.chunkId].units;
 a.doneCount++;
 if(a.slots){
@@ -251,9 +248,9 @@ for(const items of m.items){
 a.slots[i]=items;
 i+=a.chunks.length;
 }
-}else a.slots[m.chunkId]=m.items||[];
+}else a.slots[m.chunkId]=m.items;
 flushReadyResults(a);
-}else if(a.callbacks.onBatch&&m.items&&m.items.length)a.callbacks.onBatch(m.items);
+}else if(a.callbacks.onBatch&&m.items.length)a.callbacks.onBatch(m.items);
 updatePoolProgress(a);
 if(a.doneCount===a.chunks.length)finishPoolRun(a);
 else{dispatchPoolJobs();}
@@ -281,7 +278,7 @@ const msg=(e&&e.message)||'Worker error';
 console.error('Search worker fatal error:',e&&(e.message||e));
 const pool=_dq9Pool||screeningPool,worker=pool&&pool.workers[workerIdx];
 if(poolHooks)poolHooks.error(workerIdx,msg);
-if(worker&&pool.workers[workerIdx]===worker){
+if(worker){
 worker.onmessage=worker.onerror=null;
 worker.terminate();
 const at=pool.idle.indexOf(workerIdx);
@@ -314,7 +311,7 @@ screeningPool=null;
 return _dq9Pool=pool;
 }
 function runSearchJob(job,callbacks){
-if(job.kind==='scan'&&callbacks.unordered&&!job.tagOrder)job=Object.assign({},job,{tagOrder:true});
+if(job.kind==='scan'&&callbacks.unordered)job=Object.assign({},job,{tagOrder:true});
 const pool=getSearchWorkerPool();
 if(pool){
 if(poolHooks)poolHooks.requeue();
@@ -322,13 +319,13 @@ const gen=++_dq9Gen;
 const rankCount=job.kind==='scan'?job.ranks.length:1;
 const totalUnits=(job.endSeed-job.startSeed+1)*rankCount;
 const rankBatches=rankCount>1&&!callbacks.unordered&&!job.bySeed?rankCount:0;
-const step=Math.ceil(pickChunkSize(job.kind,totalUnits,pool.workers.length)/(rankCount||1)),chunks=[];
-for(let s=job.startSeed;rankCount&&s<=job.endSeed;s+=step){
+const step=Math.ceil(pickChunkSize(job.kind,totalUnits,pool.workers.length)/rankCount),chunks=[];
+for(let s=job.startSeed;s<=job.endSeed;s+=step){
 const e=Math.min(s+step-1,job.endSeed);
 chunks.push({chunkId:chunks.length,startSeed:s,endSeed:e,units:(e-s+1)*rankCount});
 }
 if(chunks.length===0){
-if(callbacks.onDone)callbacks.onDone({hits:0});
+callbacks.onDone({hits:0});
 return;
 }
 _dq9Active={
@@ -627,6 +624,7 @@ ensureCurrent();
 const chain=msg.proveKey&&solverMapEntry(operation.chains||(operation.chains=new Map()),msg.proveKey,()=>[]);
 if(chain&&!chain.includes(msg))chain.push(msg);
 let wave=0;
+let since=performance.now(),count=0,busy=0,alone=0;
 for(;;){
 if(result.confirmed){
 const holders=new Set(proving.owner.values());holders.add(result.worker);
@@ -638,8 +636,9 @@ for(const w of holders)pool.workers[w].postMessage({type:'solveProveDrop',confir
 delete result.confirmed;operation.gold=true;
 }
 if(!result.needsProofs)break;
+busy+=result.took;
 solverParkWorker(pool,result.worker);
-for(const[ctx,events]of result.learned||[])shutLog(ctx).log.push([result.worker,events]);
+for(const[ctx,events]of result.learned)shutLog(ctx).log.push([result.worker,events]);
 const fresh=result.needsProofs.filter(t=>!proving.done.has(t.id)&&!proving.pending.has(t.id));
 const dense=fresh.length>1&&fresh.every(t=>t.ctx===fresh[0].ctx&&t.tag[0]==='P'&&t.hist&&!t.hist.length&&!t.carry&&!proving.owner.has(t.ctx+'\x1e'+t.key));
 const lanes=Math.max(1,pool.idle.length-(!!result.more&&proving.pending.size>0&&pool.parked.has(result.worker)&&pool.idle.includes(result.worker)));
@@ -652,6 +651,7 @@ const i=Math.max(0,end-size),t=fresh[i],batch=end-i>1?fresh.slice(i,end):null;
 const route={key:t.ctx+'\x1e'+t.key+(t.carry?'\x1ec':''),owners:proving.owner,shutFor};
 if(batch)route.keys=batch.map(item=>item.ctx+'\x1e'+item.key+(carry?'\x1ec':''));
 const p=queueSolverWorkerMessage({...common,type:'solveProve',task:t,batch},true,operation,undefined,route).then(r=>{
+busy+=r.took;count+=batch?batch.length:1;
 for(let j=0;j<(batch?batch.length:1);j++){
 const item=batch?r.results[j]:r.result,learned=item.learned;
 delete item.learned;
@@ -669,15 +669,19 @@ if(fresh.length)dispatchSolveQueue();
 const first=result.needsProofs.length&&result.needsProofs[0].id;
 if(result.waitAll)await Promise.all(result.needsProofs.map(t=>proving.pending.get(t.id)));
 else while(first&&!proving.done.has(first)&&!proving.error){
-if(solverSolo(pool,operation)&&proving.done.size&&!_siSolveQueue.length&&pool.idle.some(w=>!pool.parked.has(w)))break;
-if(result.more&&proving.done.size&&!_siSolveQueue.length&&solverIdleWorkers(result.worker,0,parallelOnly)>=result.more&&pool.idle.some(w=>!pool.parked.has(w)))break;
+if(proving.done.size&&!_siSolveQueue.length&&(solverSolo(pool,operation)||result.more&&solverIdleWorkers(result.worker,0,parallelOnly)>=result.more)&&pool.idle.some(w=>!pool.parked.has(w)))break;
 await new Promise(resolve=>{proving.wake=resolve;});
 proving.wake=null;
 }
 if(proving.error)throw proving.error;
 ensureCurrent();
-const delivered=[...proving.done.values()];proving.done.clear();
-const rerun={type:'solve',rerun:true,proveKey:msg.proveKey,proveWidth:Math.max(msg.proveWidth,wave),proofs:delivered,proveIdle:Math.max(+(operation.size===1||solverSolo(pool,operation)),solverIdleWorkers(result.worker,0,parallelOnly)),proveSolo:solverSolo(pool,operation)};
+const delivered=[...proving.done.values()],solo=solverSolo(pool,operation);proving.done.clear();
+const now=performance.now();
+if(now>=alone&&(alone||count>=64)){
+alone=!alone&&busy<now-since?now+500:0;
+since=now;count=busy=0;
+}
+const rerun={type:'solve',rerun:true,proveKey:msg.proveKey,proveWidth:Math.max(msg.proveWidth,wave),proofs:delivered,proveIdle:alone?0:Math.max(+(operation.size===1||solo),solverIdleWorkers(result.worker,0,parallelOnly)),proveSolo:solo};
 for(const ctx of proving.shut.keys()){const events=shutFor(ctx,result.worker);if(events)(rerun.shut||(rerun.shut=[])).push([ctx,events]);}
 result=await queueSolverWorkerMessage(rerun,true,operation,result.worker).catch(err=>{
 if(!/proof run lost/.test(err&&err.message))throw err;
@@ -908,7 +912,13 @@ return operation.promise.then(entry=>rebaseSolverCachedResult(entry,idBase,bucke
 }
 };
 const uiVal=(id)=>byId(id).value;
-function readMapSeed(text){
+function debounce(fn,ms){
+return function schedule(...args){
+clearTimeout(schedule.timer);
+schedule.timer=setTimeout(()=>fn.apply(this,args),ms);
+};
+}
+function readMapSeed(text,full){
 if(!/^[0-9A-Fa-f]{1,4}$/.test(text)||parseInt(text,16)>0x7FFF)return NaN;
 let seed=0;
 for(const digit of text)seed=(seed*16+parseInt(digit,16))%0xF00000000;
@@ -917,14 +927,14 @@ return seed;
 function seedCapForConds(conds){
 return 0x7FFF;
 }
-const uiChecked=id=>{const el=byId(id);return!!(el&&el.checked);};
+const uiChecked=id=>byId(id).checked;
 const readRanksToSearch=()=>byId('searchAllRanks').checked?MAP_RANK:[parseInt(uiVal('rank'))];
 const hasUltimateConds=conds=>conds.hasBoxCond||Object.keys(conds).some(k=>k!=='reqBox'&&k!=='hasBoxCond'&&conds[k]!=="");
 function getValidatedSeedRange(startSeed,endSeed,digits=4){
 const minEl=byId('cond_seed_min'),maxEl=byId('cond_seed_max');
 if(startSeed===undefined){
-startSeed=parseInt(minEl&&minEl.value,16);
-endSeed=parseInt(maxEl&&maxEl.value,16);
+startSeed=parseInt(minEl.value,16);
+endSeed=parseInt(maxEl.value,16);
 if(isNaN(startSeed)||startSeed<0)startSeed=0;
 if(isNaN(endSeed)||endSeed>0x7FFF)endSeed=0x7FFF;
 }
@@ -940,10 +950,9 @@ return{startSeed,endSeed,searchFilterLoc};
 }
 function validateHex(id,minVal,maxVal,padLen,errMsg){
 const el=byId(id);
-if(!el||!el.value)return;
+if(!el.value)return;
 const v=el.value.trim().toUpperCase();
 const n=/^[0-9A-F]+$/.test(v)?parseInt(v,16):NaN;
-if(minVal===undefined)return v?n:undefined;
 if(isNaN(n)||n<minVal||n>maxVal){alert(errMsg);el.value='';return;}
 if(padLen)el.value=v.padStart(padLen,'0');
 }
@@ -966,7 +975,9 @@ conds.hasBoxCond=Object.values(reqBox).some(v=>v>0);
 return conds;
 }
 let isSearching=false;
+const AT_COLORS=window.CSS&&CSS.highlights?['at-head','at-dim','at-glow','at-hide']:null;
 function initSearchResultArea(headerHtml,progressText){
+if(AT_COLORS)CSS.highlights.clear();
 byId('searchResults').innerHTML=`<div style="color:#aaa;font-size:13px;margin-bottom:8px;">${headerHtml||''}${B01} <span id="searchProgress" style="color:#fff;font-weight:bold">${progressText||'0%'}</span></div><div id="searchGrid" class="search-grid"></div>`;
 return{grid:byId('searchGrid'),progressSpan:byId('searchProgress')};
 }
@@ -977,7 +988,6 @@ btn.onclick=requestSearchCancel;
 return()=>{btn.textContent=text;btn.style.background=bg;btn.style.color=color;btn.onclick=onclick;};
 }
 function showConditionConflictResult(){
-if(!byId('searchResults'))return;
 initSearchResultArea('','100% ('+B07+')');
 }
 function searchProgressMsg(p,kind){
@@ -986,7 +996,7 @@ if(kind==='at')return head+tail;
 return head+'('+(kind!=='fastest'&&p.rStr?B02+' '+p.rStr+', ':'')+'Seed '+p.seedHex+') '+tail;
 }
 function searchDoneMsg(hitCount){return searchCancel?`${B05} (${B04}${hitCount} ${B03})`:`100% (${(''+B06)?B06+' ':''}${hitCount} ${B03})`;}
-function restoreSearchUI(restoreBtn){isSearching=false;if(restoreBtn)restoreBtn();}
+function restoreSearchUI(restoreBtn){isSearching=false;restoreBtn();}
 function handleSearchError(errorLabel,msg,restoreBtn,progressSpan,hitCount){
 console.error(errorLabel,msg);
 alert(A02);
@@ -1072,8 +1082,7 @@ if(!rangeData)return;
 let{startSeed,endSeed,searchFilterLoc}=rangeData;
 endSeed=Math.min(endSeed,seedCapForConds(conds));
 isSearching=true;searchCancel=false;
-const btn=byId(config.btnId);
-const restoreBtn=btn?setStopButton(btn,config.btnText):null;
+const restoreBtn=setStopButton(byId(config.btnId),config.btnText);
 const ranksToSearch=config.filterRanks(readRanksToSearch(),conds);
 const{grid,progressSpan}=initSearchResultArea(config.headerHtml);
 grid.classList.add(config.processor==='at'?'at-results':'map-results');
@@ -1093,7 +1102,7 @@ const dedupBetter=config.dedupBetter||isBetterMetricResult;
 const dedupKeyFn=config.dedupKeyFn||(it=>it.seed);
 const sortBucket=(sortTopN!==undefined&&!dedupBySeed)?[]:null;
 const costCmp=(a,b)=>sortDesc?(b.sortCost-a.sortCost):(a.sortCost-b.sortCost);
-const ordCmp=(a,b)=>(a._ord||0)-(b._ord||0);
+const ordCmp=(a,b)=>a._ord-b._ord;
 const sortCmp=(a,b)=>costCmp(a,b)||ordCmp(a,b);
 const dedupFirst=dedupBySeed?new Map():null;
 const pruneCap=(sortTopN!==undefined&&sortTopN!==Infinity)?Math.max(sortTopN*4,200):Infinity;
@@ -1128,10 +1137,8 @@ for(const it of items){
 const key=dedupKeyFn(it);
 const cur=dedupMap.get(key);
 if(!cur||dedupBetter(it,cur)||(!dedupBetter(cur,it)&&ordCmp(it,cur)<0))dedupMap.set(key,it);
-if(it._ord!==undefined){
 const first=dedupFirst.get(key);
 if(first===undefined||it._ord<first)dedupFirst.set(key,it._ord);
-}
 }
 return;
 }
@@ -1156,7 +1163,7 @@ let shown,tail;
 if(config.onDone)config.onDone(grid);
 else if(dedupMap){
 const entries=[...dedupMap.entries()];
-if(dedupFirst.size>0)entries.sort((a,b)=>dedupFirst.get(a[0])-dedupFirst.get(b[0]));
+entries.sort((a,b)=>dedupFirst.get(a[0])-dedupFirst.get(b[0]));
 const arr=entries.map(e=>e[1]);
 if(config.renderFinal){
 config.renderFinal(arr,costCmp,grid);
@@ -1309,15 +1316,12 @@ params:{searchOnlyWithD,requireFloorIncrease,requireBugFloorHit,effectiveElistCo
 function clearUltimateSearch(){
 const inputIds=Object.values(COND_FIELDS).concat(BOX_RANK_CHARS.map(ch=>'cond_box_'+ch));
 inputIds.forEach(id=>{
-let el=byId(id);
-if(el){el.value='';}
+byId(id).value='';
 });
-let bqEl=byId('cond_bq');
-if(bqEl){bqEl.disabled=false;bqEl.style.opacity='1';}
 const checkboxIds=['searchAllRanks','searchOnlyWithD','requireFloorIncrease','requireBugFloorHit'];
 checkboxIds.forEach(id=>{
-let el=byId(id);
-if(el){el.checked=el.defaultChecked;}
+const el=byId(id);
+el.checked=el.defaultChecked;
 });
 }
 function executeItemSearch({checker,checkerParams,chestGroups,...config}){
@@ -1364,7 +1368,7 @@ checkerParams:{reqFloorCount,groups}
 }
 function searchItemGroup(){const o=byId('searchItem').selectedOptions[0];return o?o.parentElement.id:'';}
 function readQuickloadMode(){
-const el=byId('ql_mode'),mode=el?el.value:'';
+const mode=uiVal('ql_mode');
 return{
 multiFloor:mode==='A'||mode==='5A'||mode==='9A',
 wantAstar:mode==='D'||mode==='5D'||mode==='9D',
@@ -1470,7 +1474,6 @@ function appendSpawnMonsterOptions(select,spawnList,lang){
 for(const entry of spawnList){
 if(entry.length<3)continue;
 const md=MONSTER_DB[entry[0]];
-if(!md)continue;
 const opt=document.createElement('option');
 opt.value=entry[0];
 opt.textContent=lang?md[lang]:`${md.jp} (${md.en})`;
@@ -1479,7 +1482,7 @@ select.appendChild(opt);
 }
 const readAtEnvMR=()=>({envType:parseInt(uiVal('at_env'),10),floorMR:parseInt(uiVal('at_mr'),10)});
 const readAtZoomDeft=()=>{
-const n=(byId('at_n_input')||0).value||'',d=(byId('at_deft')||0).value||'',zoom=n===''?0:parseInt(n,10),deft=d===''?-1:parseInt(d,10);
+const n=uiVal('at_n_input'),d=uiVal('at_deft'),zoom=n===''?0:parseInt(n,10),deft=d===''?-1:parseInt(d,10);
 if(!(zoom>=0)||d!==''&&!(deft>=0)){alert(A17);return null;}
 return{zoom,N:atPopIndex(zoom),deftMax:deft,userDeft:d===''?999:deft};
 };
@@ -1490,85 +1493,276 @@ return Math.max(minSteps,isNaN(v)||v<1?parseInt(el.defaultValue,10):v);
 function getMonsterIdByAT(atVal,envType,floorMR){
 const spawnList=getSpawnList(envType,floorMR);
 for(const entry of spawnList)if(entry.length>=3&&atVal>=entry[1]&&atVal<=entry[2])return entry[0];
-return null;
 }
 function getMonsterNameByAT(atVal,envType,floorMR,id=getMonsterIdByAT(atVal,envType,floorMR)){
-return id!==null&&MONSTER_DB[id]?getMonsterDisplayName(id):"?";
+return getMonsterDisplayName(id);
+}
+let shownDrops=null;
+function atMonsterText(el,atVal,envType,floorMR){
+const drop=shownDrops&&shownDrops[el.dataset.drop];
+if(!drop)return getMonsterNameByAT(atVal,envType,floorMR);
+return dropPlacesAt(drop,atVal).map(p=>`${ENV_NAMES[p.env]} ${p.mr} ${getMonsterDisplayName(p.id)}${drop.rate?'':' 1/'+p.rate}`).join(' / ')||C16;
+}
+const AT_PART=24,atLists=new WeakMap();
+const getAtList=()=>atLists.get(byId('searchGrid'));
+const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
+const slimAtHtml=html=>html.replace(/\n(?=<(?:div|br))|("at-m-card"[^>]*>)\n/g,'$1')
+.replace(/<span class="at-offset">AT \+.*?<\/span><\/span>(?=<\/div>)/g,run=>'<span class="at-lines">'+run.replace(/<br>/g,'\n').replace(/<(\/?)strong[^>]*>/g,'<$1b>').replace(/<\/?span[^>]*>/g,'')+'</span>')
+.replace(/<span class="at-dynamic-battle".*?<\/span>(?=<\/span><\/div>)/g,run=>`<span class="at-battles" data-targets="${run.match(/data-target="\d+/g).map(t=>t.slice(13))}">${run.replace(/<br>/g,'\n').replace(/<[^>]+>/g,'')}</span>`);
+function atCardText(card){
+let text='';
+(function read(node){
+const name=node.className,pre=name==='at-lines'||name==='at-battles',column=name==='an-list';
+for(const child of node.childNodes){
+if(child.nodeType===3)text+=pre?child.data:child.data.replace(/\s+/g,' ');
+else if(child.tagName==='BR')text+='\n';
+else{
+const line=column||child.tagName==='DIV'?'\n':'';
+text+=line;
+read(child);
+text+=line;
+}
+}
+})(card);
+return text.replace(/ {2,}/g,' ');
+}
+function createAtList(grid,cards){
+const parts=[],sizes=[],jobs=[],shown=new Map(),progress=byId('searchProgress'),{port1,port2}=new MessageChannel();
+const colors=AT_COLORS&&AT_COLORS.map(name=>{const color=new Highlight();CSS.highlights.set(name,color);return color;});
+let known=0,at=0,width=0,waiting=false,ending='';
+function run(){
+if(waiting)return;
+waiting=true;
+port2.postMessage(0);
+}
+function restart(){known=at=0;run();}
+function fill(job,i){
+const lang=DISPLAY_LANG;
+if(job.lang!==lang)setDisplayLang(job.lang);
+job.write(cards[i]);
+if(job.lang!==lang)setDisplayLang(lang);
+}
+port1.onmessage=()=>{
+waiting=false;
+if(!document.body.contains(grid))return;
+work();
+const placed=parts.length?parts[parts.length-1].to:0;
+if(placed<cards.length){
+if(!ending)ending=progress.textContent;
+progress.textContent=searchProgressMsg({processed:placed,total:cards.length,hits:cards.length},'at');
+}else if(ending){progress.textContent=ending;ending='';}
+};
+function work(){
+const until=performance.now()+12;
+const left=()=>known<cards.length||at<parts.length;
+while(left()&&performance.now()<until){measure();pack();}
+if(left())run();else jobs.length=0;
+show();
+}
+function measure(){
+let p=at;
+while(p<parts.length&&parts[p].to<=known)p++;
+if(p===parts.length){
+const box=document.createElement('div'),to=Math.min(known+AT_PART,cards.length);
+box.className='at-part';
+box.append(...cards.slice(known,to));
+grid.append(box);
+parts.push({box,to});
+}
+const part=parts[p],{box,to}=part,skipped=!shown.has(part);
+for(const job of jobs)while(job.next<to)fill(job,job.next++);
+if(skipped)box.style.contentVisibility='visible';
+box.classList.add('at-measure');
+const now=box.getBoundingClientRect().width;
+if(now!==width){width=now;known=at=0;}
+else for(;known<to;known++){
+const size=cards[known].getBoundingClientRect();
+sizes[known]=[size.width+10,size.height+10];
+}
+box.classList.remove('at-measure');
+if(skipped)box.style.contentVisibility='';
+}
+function pack(){
+for(;at<parts.length;at++){
+const part=parts[at],from=at?parts[at-1].to:0,enough=Math.max(part.to,from+AT_PART);
+if(from===cards.length)return void parts.splice(at).forEach(({box})=>box.remove());
+let i=from,x=0,row=0,height=0;
+for(;i<known;i++){
+const[w,h]=sizes[i];
+if(x&&x+w>width+.01){
+height+=row;
+x=row=0;
+if(i>=enough)break;
+}
+x+=w;
+row=Math.max(row,h);
+}
+part.box.style.containIntrinsicSize='1px '+(height+row)+'px';
+if(i===known&&known<cards.length)return;
+if(i>part.to)hide(part);
+for(let k=Math.max(part.to,from);k<i;k++)part.box.append(cards[k]);
+part.to=i;
+}
+}
+function inView(){
+const base=parts[0].box.offsetTop,top=grid.scrollTop,bottom=top+grid.clientHeight;
+let a=0,b=parts.length;
+while(a<b){
+const m=(a+b)>>1,{box}=parts[m];
+if(box.offsetTop-base+box.offsetHeight<=top)a=m+1;else b=m;
+}
+while(b<parts.length&&parts[b].box.offsetTop-base<bottom)b++;
+return parts.slice(a,b);
+}
+function hide(part){
+const marks=shown.get(part);
+if(marks)for(const[color,range]of marks)color.delete(range);
+shown.delete(part);
+}
+function show(){
+if(!parts.length)return;
+const seen=inView();
+shown.forEach((marks,part)=>{if(!seen.includes(part))hide(part);});
+for(const part of seen){
+if(shown.has(part))continue;
+const p=parts.indexOf(part),marks=[];
+for(let i=p?parts[p-1].to:0;i<part.to;i++)for(const job of jobs)if(i>=job.next)fill(job,i);
+shown.set(part,marks);
+if(!colors)continue;
+const mark=(color,node,start,length)=>{
+const range=new StaticRange({startContainer:node,startOffset:start,endContainer:node,endOffset:start+length});
+color.add(range);
+marks.push([color,range]);
+};
+const[head,dim,glow,hidden]=colors;
+for(const lines of part.box.querySelectorAll('.at-lines'))for(const node of lines.childNodes){
+if(node.nodeType===3)node.data.replace(/(AT \+\d+ )|\d+/g,(all,start,i)=>{mark(start?head:dim,node,i,all.length);});
+}
+for(const lines of part.box.querySelectorAll('.at-battles')){
+const node=lines.firstChild,title=lines.previousSibling.data.length;
+let start=0;
+for(const line of node.data.split('\n')){
+const skip=start?title:0;
+if(skip)mark(hidden,node,start,skip);
+mark(glow,node,start+skip,line.length-skip);
+start+=line.length+1;
+}
+}
+}
+}
+grid.classList.add('at-list');
+grid.addEventListener('scroll',show);
+if(window.ResizeObserver)new ResizeObserver(()=>{
+const now=parts.length&&parts[0].box.getBoundingClientRect().width;
+if(now&&now!==width)restart();
+}).observe(grid);
+run();
+atLists.set(grid,{
+refresh(write,only){
+for(let i=jobs.length;i--;)if(!only||jobs[i].only)jobs.splice(i,1);
+jobs.push({write,only,lang:DISPLAY_LANG,next:0});
+shown.forEach((marks,part)=>hide(part));
+if(!parts.length)return work();
+show();
+restart();
+},
+texts(){
+for(const job of jobs)while(job.next<cards.length)fill(job,job.next++);
+return cards.map(card=>({classList:card.classList,dataset:card.dataset,innerText:atCardText(card),closest:()=>grid}));
+},
+});
 }
 function atUpd(){
 const{envType,floorMR}=readAtEnvMR();
 const sel=byId('at_mon');
 sel.innerHTML='';
-const spawnList=getSpawnList(envType,floorMR);
-if(!spawnList.length)return;
-appendSpawnMonsterOptions(sel,spawnList);
-document.querySelectorAll('.at-dynamic-mon').forEach(el=>{
-const atVal=parseInt(el.getAttribute('data-at'),10);
-if(!isNaN(atVal))el.textContent=getMonsterNameByAT(atVal,envType,floorMR);
+appendSpawnMonsterOptions(sel,getSpawnList(envType,floorMR));
+const list=getAtList(),write=area=>area.querySelectorAll('.at-dynamic-mon').forEach(el=>{
+setText(el,''+atMonsterText(el,parseInt(el.getAttribute('data-at'),10),envType,floorMR));
 });
+if(list)list.refresh(write,true);else write(document);
 }
 function appendPatternOptions(sel,li){AT_O.forEach(([key,label])=>sel.add(new Option(li===undefined?label:label[li],key)));}
-function atinit(){atUpd();const patSel=byId('at_pattern');if(patSel)appendPatternOptions(patSel);}
+function fillDropItems(){
+const items=getDropItems(),rest=new Set(items.keys());
+const show=(opt,en)=>{
+opt.value=en;
+opt.text=items.get(en);
+opt.dataset.i18n='I_'+en;
+i18nDict['I_'+en]=items.get(en);
+rest.delete(en);
+};
+for(const opt of byId('at_threshold').querySelectorAll('optgroup>option')){
+const name=opt.value.trim(),en=items.has(name)?name:[...items.keys()].find(k=>items.get(k)[2]===name);
+if(en)show(opt,en);
+else{opt.disabled=true;if(!opt.text)opt.text=name;}
+}
+for(const en of[...rest]){
+const opt=new Option();
+show(opt,en);
+byId('ogRest').appendChild(opt);
+}
+}
+function atinit(){atUpd();appendPatternOptions(byId('at_pattern'));fillDropItems();}
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',atinit);}else{setTimeout(atinit,0);}
 function updateBattleAT(){
 const zd=readAtZoomDeft();
 if(!zd)return;
-const cards=document.querySelectorAll('.at-m-card');
-if(!cards.length)return;
-const{userDeft,N:cN}=zd,jump=rngJump(cN);
+const{userDeft,N:cN}=zd;
 const{envType,floorMR}=readAtEnvMR();
-cards.forEach(card=>{
+const list=getAtList(),write=area=>area.querySelectorAll('.at-m-card').forEach(card=>{
 const seed=parseInt(card.getAttribute('data-seed'),10);
-const{atN,atN1}=getATPair(seed,cN,jump);
+const{atN,atN1}=getATPair(seed,cN);
 const{deft,color:deftColor,label:deftLabel}=formatDeftness(atN1);
 const frame=battleATContext(cN,deft,userDeft);
-const atnLabel=card.querySelector('.at-m-atn-label');
-if(atnLabel)atnLabel.textContent=`AT[${cN}]: `;
-const atnVal=card.querySelector('.at-m-atval');
-if(atnVal)atnVal.textContent=atN;
+setText(card.querySelector('.at-m-atn-label'),`AT[${cN}]: `);
+setText(card.querySelector('.at-m-atval'),''+atN);
 const monStrong=card.querySelector('.at-dynamic-mon');
-if(monStrong){
 monStrong.setAttribute('data-at',atN);
-monStrong.textContent=getMonsterNameByAT(atN,envType,floorMR);
-}
+setText(monStrong,''+atMonsterText(monStrong,atN,envType,floorMR));
 const deftSpan=card.querySelector('.at-m-deft');
-if(deftSpan){
 deftSpan.style.color=deftColor;
-deftSpan.textContent=`${G18} ${deftLabel}`;
-}
+setText(deftSpan,`${G18} ${deftLabel}`);
 card.querySelectorAll('.at-dynamic-battle').forEach(el=>{
 const target=parseInt(el.getAttribute('data-target'),10);
-el.textContent=formatBattleAtDiffs(frame,target);
+setText(el,formatBattleAtDiffs(frame,target));
 });
+const lines=card.querySelector('.at-battles');
+if(lines)setText(lines,lines.dataset.targets.split(',').map(target=>formatBattleAtDiffs(frame,+target)).join('\n'+lines.previousSibling.data));
 });
+if(list)list.refresh(write);else write(document);
 }
 const debouncedUpdateBattleAT=debounce(updateBattleAT,100);
-function readAtPatternUI(){
-const patSel=byId('at_pattern'),probSel=byId('at_threshold');
-return{threshold:parseInt(probSel.value,10),pType:AT_PAT[patSel.value]||0,
-patternName:patSel.options[patSel.selectedIndex].text,probText:probSel.options[probSel.selectedIndex].text};
+function readAtPatternUI(monster){
+const patSel=byId('at_pattern'),prob=byId('at_threshold').selectedOptions[0],pType=AT_PAT[patSel.value]||0;
+const{envType,floorMR}=readAtEnvMR(),monId=uiVal('at_mon');
+const isWanted=place=>!monster||+place.env===envType&&+place.mr===floorMR&&place.id===monId;
+const drops=prob.parentElement.tagName==='OPTGROUP'?getDropGroups(prob.value,pType?!!AT_O[pType-1][3]:undefined,isWanted):undefined;
+return{threshold:parseInt(prob.value,10),pType,drops,
+patternName:patSel.options[patSel.selectedIndex].text,probText:prob.text};
 }
 function runAtResultSearch(monster){
 if(isSearching){requestSearchCancel();return;}
-const{threshold,pType,patternName,probText}=readAtPatternUI();
+const{threshold,pType,drops,patternName,probText}=readAtPatternUI(monster);
 if(!monster&&pType===0){alert(A01);return;}
+if(drops&&!drops.length){alert(monster?A20:A19);return;}
 const zd=readAtZoomDeft();
 if(!zd)return;
 const{zoom,N,deftMax,userDeft}=zd,maxSteps=readAtMaxSteps(atPopIndex(0));
 if(pType>0&&atScanSkip(maxSteps)&&N>maxSteps){alert(A18);return;}
-const params={N,userDeft,pType,threshold,maxSteps,patternName,probText};
+const params={N,userDeft,pType,threshold,drops,maxSteps,patternName,probText};
 let header,conds={};
 if(monster){
-const{envType,floorMR}=readAtEnvMR(),monId=uiVal('at_mon');
-const entry=getSpawnList(envType,floorMR).find(e=>e[0]===monId&&e.length>=3);
-if(!entry)return;
 conds=getUltimateConds();
 if(USP_FAST_MODES[conds.anomaly]){alert(A15);return;}
-const[id,atmin,atmax]=entry,md=MONSTER_DB[id];
+const{envType,floorMR}=readAtEnvMR(),monId=uiVal('at_mon');
+const[id,atmin,atmax]=getSpawnList(envType,floorMR).find(e=>e[0]===monId&&e.length>=3),md=MONSTER_DB[id];
 Object.assign(params,{atmin,atmax,deftMax,searchOnlyWithD:uiChecked('searchOnlyWithD')});
+const dropText=drops?`${probText} 1/${drops[0].places[0].rate}`:probText;
 let headerExtra='';
 if(deftMax>=0)headerExtra+=` ｜ ${G18} ${deftMax}`;
-if(pType>0)headerExtra+=` ｜ ${patternName} (${probText})`;
+if(pType>0)headerExtra+=` ｜ ${patternName} (${dropText})`;
+else if(drops)headerExtra+=` ｜ ${dropText}`;
 header=`${ENV_NAMES[envType][2]} Rank ${floorMR} ｜ ${md.jp} (${md.en}) ｜ POP=${N} (Zoom=${zoom}) ｜ AT: ${atmin}～${atmax} ${headerExtra}`;
 }else header=`${patternName} ｜ ${probText} ｜ N=${N} (n=${zoom}) ｜ Rank ${hex2(parseInt(uiVal('rank')))}`;
 const cards=[];
@@ -1582,12 +1776,11 @@ filterRanks:ranks=>hasUltimateConds(conds)?sharedRankFilter(ranks,conds):[parseI
 kind:monster?'atMonster':'atPattern',
 processor:'at',
 params,
-onBatch:items=>{for(const it of items)cards.push({node:materializeResultItem(it),pop:it.pop});},
+onBatch:items=>{for(const it of items)cards.push({node:materializeResultItem(AT_COLORS?{...it,html:slimAtHtml(it.html)}:it),pop:it.pop});},
 onDone:grid=>{
 if(byId('at_sortPOP').checked)cards.sort((a,b)=>a.pop-b.pop);
-const fragment=document.createDocumentFragment();
-for(const card of cards)fragment.appendChild(card.node);
-grid.appendChild(fragment);
+if(cards.length)createAtList(grid,cards.map(card=>card.node));
+shownDrops=monster?null:drops;
 updateBattleAT();
 },
 });
@@ -1651,19 +1844,13 @@ atk.setAttribute('aria-label','ATK '+i);
 function initATDetailUI(){
 for(let b=1;b<=4;b++){
 const tSel=byId(`si_t${b}`);
-if(tSel){
-tSel.options.length=0;
 tSel.options.add(new Option('--',0));
 for(let i=1;i<=99;i++)tSel.options.add(new Option(i,i));
 tSel.value=99;
 }
-}
 const patSel=byId('si_pattern');
-if(patSel){
-patSel.options.length=0;
 patSel.options.add(new Option('----','none'));
 appendPatternOptions(patSel);
-}
 }
 function expandCombo(id){
 if(id&&typeof id==='object'){
@@ -1990,7 +2177,7 @@ if(!sel.value&&supPool.length)sel.value=supPool[0];
 dropHexes.push(sel.value||monId);
 }
 const{rare:rareRarity,norm:normRarity}=dropRarities(dropHexes);
-const dropHtml=dropHexes.map((hx,i)=>{const d=MONSTER_DB[hx]&&MONSTER_DB[hx].d,item=(k,r)=>`<span style="color:${GC[i][r][0]};">${getDispItem(typeof d[k]==='number'?TableR[d[k]][0]:d[k])} (1/${[rareRarity,normRarity][r][i]})</span>`;return`<div style="font-size:11px;color:#aaa;">${[G27,G28,G29][i]}: ${d?item(2,0)+' '+item(0,1):'?'}</div>`;}).join('');
+const dropHtml=dropHexes.map((hx,i)=>{const d=MONSTER_DB[hx].d,item=(k,r)=>`<span style="color:${GC[i][r][0]};">${getDispItem(typeof d[k]==='number'?TableR[d[k]][0]:d[k])} (1/${[rareRarity,normRarity][r][i]})</span>`;return`<div style="font-size:11px;color:#aaa;">${[G27,G28,G29][i]}: ${item(2,0)+' '+item(0,1)}</div>`;}).join('');
 const mapDeft=calcDeftness(atN1_val);
 const atContext=battleATContext(N,mapDeft,userDeft);
 const{canRound2}=atContext;

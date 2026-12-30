@@ -31,7 +31,6 @@ return{location,baseQ,valid:!Number.isNaN(location)&&!Number.isNaN(baseQ)};
 }
 function locationFromR3(r3,finalQuality){
 for(const band of LOCATION_FQ_BANDS)if(finalQuality<=band.fqMax)return r3%band.locationMax+1;
-return NaN;
 }
 const BQ_MODULO=new Int32Array(256),BQ_TENTH=new Float64Array(256);
 const BQ_FQ_LO=new Int32Array(256),BQ_FQ_HI=new Int32Array(256);
@@ -160,7 +159,7 @@ function peekLocDataCached(seed,targetRankKey){
 return _cachedLocData&&_cachedLocSeed===seed&&_cachedLocRankKey===targetRankKey?_cachedLocData:null;
 }
 function getLocDataCached(seed,targetRankKey){
-if(!Number.isInteger(seed)||seed<0||seed>0x7FFF||targetRankKey==null)return null;
+if(seed>0x7FFF)return null;
 if(!peekLocDataCached(seed,targetRankKey)){
 _cachedLocData=calcLocations(seed,targetRankKey);
 _cachedLocSeed=seed;
@@ -169,36 +168,46 @@ _cachedLocRankKey=targetRankKey;
 return _cachedLocData;
 }
 function matchesLocationBQ(locData,locNum,targetLocNum,targetBqNum){
-const bqs=locData&&locData.seenLocations[locNum];
-return!!bqs
-&&(targetLocNum===null||locNum===targetLocNum)
-&&(targetBqNum===null||bqs.has(targetBqNum));
+return(targetLocNum===null||locNum===targetLocNum)
+&&(targetBqNum===null||locData.seenLocations[locNum].has(targetBqNum));
 }
-const rngJumps=[[1,0]],rankBounds=new Map();
-rngJump=steps=>{
-if(rngJumps[steps])return rngJumps[steps];
-const jump=buildRngJump(steps);
-if(steps<=300)rngJumps[steps]=jump;
-return jump;
+const rngMul=new Int32Array(302),rngAdd=new Int32Array(302);
+const stepRng=advanceATRng;
+let farSteps=0;
+function readRngJump(steps,at){
+rngAdd[at]=stepRng(0,steps);
+rngMul[at]=stepRng(1,steps)-rngAdd[at];
+}
+for(let k=0;k<=300;k++)readRngJump(k,k);
+advanceATRng=(seed,steps)=>{
+if(!(steps>=0&&steps<=300)){
+if(steps!==farSteps)readRngJump(farSteps=steps,301);
+steps=301;
+}
+return(Math.imul(seed,rngMul[steps])+rngAdd[steps])>>>0;
 };
+function weightTable(pickAt,total){return Uint8Array.from({length:total},(_,at)=>pickAt(at));}
+const totalWeight=(table,stride,start,end)=>{let n=0;for(let i=start;i<end;i+=stride)n+=table[i+1];return n;};
+const environmentAt=weightTable(mapRoll.environment,totalWeight(TableA,4,0,TableA.length));
+mapRoll.environment=at=>environmentAt[at%environmentAt.length];
+const rankBounds=new Map(),readRankBounds=getRankBounds,readBoss=mapRoll.boss;
 getRankBounds=rank=>{
 const known=rankBounds.get(rank);
 if(known)return known;
 const bounds=readRankBounds(rank);
-if(bounds)rankBounds.set(rank,bounds);
+bounds.bosses=weightTable(at=>readBoss(bounds,at),totalWeight(TableE,2,(bounds.minBoss-1)*2,bounds.maxBoss*2));
+rankBounds.set(rank,bounds);
 return bounds;
 };
+mapRoll.boss=(rank,at)=>rank.bosses[at%rank.bosses.length];
 const normalRoll={},hostRoll={};
-function searchRoll(seed,offset,env,rest=true){
+function searchRoll(seed,offset){
 const r=offset?hostRoll:normalRoll;
 if(r.seed!==seed){
 r.seed=seed;
-r.env=mapRoll.environment(seed,offset);
+mapRoll.land(seed,offset,r);
 r.depth=r.last=null;
 }
-if(env&&env!==r.env)return null;
-if(r.depth===null)mapRoll.size(seed,offset,r);
-if(rest&&r.last===null)mapRoll.names(seed,offset,r);
 return r;
 }
 function rowsHit(t,lo,hi,v){
@@ -209,10 +218,7 @@ return false;
 function hex4(n,digits=4){return n.toString(16).toUpperCase().padStart(digits,'0');}
 function dispName(eng){return DISPLAY_LANG!=='EN'?eng.mapNameJP:eng.mapName;}
 function dispBoss(eng){return DISPLAY_LANG!=='EN'?eng.bossNameJP:eng.bossName;}
-function resolveRankKey(rStr,rankNum){
-return RANKS[rStr]?rStr:rankNum!==undefined&&RANKS[rankNum]?rankNum:null;
-}
-const rankInfoList=ranks=>ranks.map(rank=>{const rStr=hex2(rank);return{rank,rStr,targetRankKey:resolveRankKey(rStr,rank)};});
+const rankInfoList=ranks=>ranks.map(rank=>({rank,rStr:hex2(rank)}));
 function checkBasicConds(searchEngine,conds){
 if(conds.prefix&&searchEngine.details[5]!=conds.prefix)return false;
 if(conds.suffix&&searchEngine.details[6]!=conds.suffix)return false;
@@ -225,10 +231,10 @@ if(conds.boss&&searchEngine.details[0]!=conds.boss)return false;
 return true;
 }
 function isCombinedElistMonsterSearch(conds){
-return!!(conds&&conds.onlyMon)&&['2','3','4','PARTIAL_NONE'].includes(conds.elist);
+return!!conds.onlyMon&&['2','3','4','PARTIAL_NONE'].includes(conds.elist);
 }
 function checkOnlyMonPossible(searchEngine,conds){
-if(!(conds&&conds.onlyMon))return true;
+if(!conds.onlyMon)return true;
 const baseMR=searchEngine.monsterRank,maxFloorMR=floorMRAt(baseMR,searchEngine.floorCount-1);
 for(let fMR=baseMR;fMR<=maxFloorMR;fMR++)if(matchesOnlyMonFloor(searchEngine.details[3],fMR,conds.onlyMon))return true;
 return false;
@@ -237,13 +243,10 @@ function allBqsD(bqs){
 for(const bq of bqs)if(bq<245)return false;
 return true;
 }
-function checkLocationBQ(seed,conds,searchFilterLoc,targetRankKey){
-const filters=conds.locFilters||getLocationBQFilters(conds);
-const{location,baseQ,valid}=filters;
-if(!valid)return false;
-const bqCount=conds.bqCount||"";
+function checkLocationBQ(seed,conds,searchFilterLoc,rStr){
+const{bqCount,locFilters:filters}=conds,{location,baseQ}=filters;
 if(location===null&&baseQ===null&&!searchFilterLoc&&!bqCount)return true;
-const locData=getLocDataCached(seed,targetRankKey);
+const locData=getLocDataCached(seed,rStr);
 if(!locData)return false;
 const noLoc=locData.outputOrder.length===0;
 if(bqCount==="0")return noLoc&&locData.timerCount>0;
@@ -271,9 +274,9 @@ case"1p":for(const loc in sets)if(sets[loc].size===1)return true;return false;
 }
 return true;
 }
-function checkUltimateCondsMatch(engine,seed,targetRankKey,conds,searchFilterLoc){
+function checkUltimateCondsMatch(engine,seed,rStr,conds,searchFilterLoc){
 resetLocationCache();
-return checkBasicConds(engine,conds)&&checkLocationBQ(seed,conds,searchFilterLoc,targetRankKey);
+return checkBasicConds(engine,conds)&&checkLocationBQ(seed,conds,searchFilterLoc,rStr);
 }
 const tagGap='<span class="tag-gap"> </span>';
 function makeDBadge(dValue){
@@ -283,10 +286,10 @@ function getElistMonsterBadge(envType,floorMR,targetCount){
 const names=[];
 for(const[id,at]of getSpawnList(envType,floorMR)){
 if(at===undefined)continue;
-if(MONSTER_DB[id])names.push(getMonsterDisplayName(id));
+names.push(getMonsterDisplayName(id));
 if(names.length===targetCount)break;
 }
-return names.length?`<br><span style="display:inline-block;color:#aaa;font-size:11px;">${names.join(' + ')}</span>`:'';
+return`<br><span style="display:inline-block;color:#aaa;font-size:11px;">${names.join(' + ')}</span>`;
 }
 function evalElistFloorHit(searchEngine,f,info,elistCond,onlyMon,isCombinedSearch){
 const{kind,count}=classifyElistState(info.state);
@@ -311,10 +314,16 @@ if(info.dValue>0)result.hasMatchedD=true;
 }
 const floorPlan=(()=>{
 const walk=new Int32Array(18),marks=new Int32Array(18),reached=new Int32Array(18);
-function readRows(eng,n){
+const pack=(a,b)=>Math.imul(a&0x01010101|(b&0x01010101)<<4,0x01020408)>>>24;
+function readRows(cells,n,stairs){
 const inner=(1<<(n-1))-2;
-walk.fill(0);
-for(let y=1;y<n-1;y++)walk[y]=eng.walk[y]&inner;
+let y=1;
+for(let i=4;y<n-1;y++,i+=4){
+const a=cells[i],b=cells[i+1],c=cells[i+2],e=cells[i+3];
+walk[y]=(pack(~a|a>>2,~b|b>>2)|pack(~c|c>>2,~e|e>>2)<<8)&inner;
+if(stairs)marks[y]=(a|b|c|e)&0x04040404?pack(a>>2,b>>2)|pack(c>>2,e>>2)<<8:0;
+}
+for(;y<16;y++){walk[y]=0;if(stairs)marks[y]=0;}
 }
 function flood(rows,x,y,out){
 out.fill(0);
@@ -356,7 +365,7 @@ return y;
 let first=1;
 function afterErode(d,eng,floor){
 const n=d[2],terrainOnly=this.terrainOnly;
-if(terrainOnly&&!eng.removed)return false;
+readRows(eng.cells[floor],n);
 first=1;
 marks.fill(0);
 for(let i=0,a=472;i<d[23];i++,a+=20){
@@ -364,13 +373,14 @@ const m=(2<<d[a+2])-(1<<d[a]);
 for(let y=d[a+1];y<=d[a+3];y++)marks[y]|=m;
 }
 if(terrainOnly){
+let y=1;
+while(y<n-1&&!(marks[y]&~walk[y]))y++;
+if(y===n-1)return false;
 if(!d[1]){
-readRows(eng,n);
-first=uncovered(1,n);
+first=uncovered(y,n);
 if(first===n-1)return false;
 }
 }else{
-readRows(eng,n);
 let cols=0,rows=0,legs=0;
 for(let i=0,p=216;i<d[22];i++,p+=16){
 const h=d[p+12]===1,c=d[p+(h?1:0)];
@@ -390,9 +400,9 @@ return couldBeSpecial(tiles+legs,pairs+4*legs);
 }
 return true;
 }
-function afterCorridor(d,eng){
+function afterCorridor(d,eng,floor){
 const n=d[2];
-readRows(eng,n);
+readRows(eng.cells[floor],n);
 if(this.terrainOnly&&uncovered(first,n)===n-1){
 if(!d[1])return false;
 flood(walk,d[476],d[477],reached);
@@ -412,27 +422,43 @@ const plan={walk,marks,readRows,count16,countTiles,couldBeSpecial,flood,terrain,
 return plan;
 })();
 class SearchGrotto extends GrottoDetail{
-constructor(source){
+constructor(){
 super();
-this.layouts=source?source.layouts:{keys:[],pool:[],reject:[]};
+this.cells=this.di.map(d=>new Int32Array(d.buffer,d.byteOffset+792,64));
+this.layouts={keys:[],pool:[],reject:[]};
 this.floorSlot=null;
-this.reused=false;
+this.screen=null;
+this.rejected=false;
 }
-calculateDetail(skipMapGen=false){
+rollMap(){
+const seed=this.MapSeed,offset=this.multibugOffset===1?1:0,r=searchRoll(seed,offset);
+if(r.depth===null)mapRoll.size(seed,offset,r);
+if(r.last===null)mapRoll.names(seed,offset,r);
+return r;
+}
+calculateMap(){
 if(this.floorSlot)this.floorSlot.fill(null);
-super.calculateDetail(skipMapGen,searchRoll(this.MapSeed,this.multibugOffset===1?1:0));
+super.calculateMap();
 }
 generateFloorLayout(floor,index1,screen,u,n){
 const d=this.di[floor];
 if(this.floorSlot)this.floorSlot[floor]=null;
 if(u!==undefined){this.MapSeed=u-index1;d[2]=d[3]=n;}
-this.generateRooms(floor,index1);
-if(screen&&!screen.afterErode(d,this,floor))return null;
-this.generateCorridors(floor);
-if(screen&&!screen.afterCorridor(d,this))return null;
-this.stairs.fill(0);
-return this.routineJ(floor);
+if(d[21]){d[1]=0;d.fill(0,4,792);}
+this.screen=screen;
+this.rejected=false;
+return super.generateFloorLayout(floor,index1);
 }
+generateRooms(floor,index1){
+super.generateRooms(floor,index1);
+if(this.screen)this.rejected=!this.screen.afterErode(this.di[floor],this,floor);
+}
+generateCorridors(floor){
+if(this.rejected)return;
+super.generateCorridors(floor);
+if(this.screen)this.rejected=!this.screen.afterCorridor(this.di[floor],this,floor);
+}
+routineJ(floor){return this.rejected?null:super.routineJ(floor);}
 createFloor(floor,screen){
 const index1=floor+1,{keys,pool,reject}=this.layouts;
 const slots=this.floorSlot||(this.floorSlot=new Array(16).fill(null));
@@ -442,8 +468,7 @@ const pos=key%128;
 const cls=floorChestClass(index1);
 let layout;
 let slot;
-this.reused=keys[pos]===key;
-if(this.reused){
+if(keys[pos]===key){
 layout=pool[pos];
 slot=layout.derived[cls];
 d.set(slot?layout.placed[cls]:layout.bytes);
@@ -455,8 +480,6 @@ const overflow=this.generateFloorLayout(floor,index1,screen);
 if(overflow===null){
 keys[pos]=-key-1;
 reject[pos]=screen;
-const width=d[2],height=d[3];
-d.fill(0);d[2]=width;d[3]=height;
 return false;
 }
 layout=pool[pos];
@@ -472,7 +495,7 @@ layout.overflow=overflow;
 layout.derived.fill(null);
 keys[pos]=key;
 }
-if(this.trackOverflow&&layout.overflow)this.isStairOverflow[floor]=true;
+this.isStairOverflow[floor]=layout.overflow;
 if(slot){slots[floor]=slot;return;}
 if(cls){
 this.routineK(floor,cls);
@@ -517,7 +540,7 @@ const envType=searchEngine.details[3];
 for(let f=0;f<searchEngine.floorCount;f++){
 if(lazy){
 if(searchEngine.getFloorWidth(f)<14||!canFloorMatch(searchEngine,f,elist,conds.onlyMon))continue;
-if(job&&!canFloorBeSpecial(searchEngine,f,job))continue;
+if(!canFloorBeSpecial(searchEngine,f,job))continue;
 needFloor(searchEngine,f);
 }
 const info=getFloorElistInfo(searchEngine,f);
@@ -553,7 +576,7 @@ ghost:{i18n:'TKB3_1'},
 softlock:{i18n:'TKB3_2'}
 };
 const ghostLineHtml=(f,at)=>`<span class="an-ghost" data-f="${f}">B${f+1}F ${TKB3_1}: ${at}</span>`;
-function checkAnomalies(searchEngine,conds,floors=searchEngine,job={},lazy=false){
+function checkAnomalies(searchEngine,conds,floors=searchEngine,job,lazy){
 const result={match:true,anomalyDetails:[],jumpToFloor:-1};
 const key=conds.anomaly;
 if(key==="")return result;
@@ -631,19 +654,17 @@ return result;
 }
 function rankCanDropInMRRange(r,numMin,numMax=numMin){
 for(let num=numMin;num<=numMax;num++){
-if(r>=TableF[(num-1)*4+1]&&r<=TableF[(num-1)*4+2])return true;
+if(r>=TableF[chestRankRow(num)]&&r<=TableF[chestRankRow(num)+1])return true;
 }
 return false;
 }
-function getRankSMRInfo(rank,conds){
-const c=conds||{},outside=(v,lo,hi)=>v<lo||v>hi;
+function getRankSMRInfo(rank,c){
+const outside=(v,lo,hi)=>v<lo||v>hi;
 if(hasConditionValue(c.bq)){
 const bq=parseBaseQuality(c.bq),rankInfo=RANKS[hex2(rank)];
-if(Number.isNaN(bq)||rankInfo&&(BQ_FQ_HI[bq]<rankInfo.fqMin||BQ_FQ_LO[bq]>rankInfo.fqMax))return null;
+if(BQ_FQ_HI[bq]<rankInfo.fqMin||BQ_FQ_LO[bq]>rankInfo.fqMax)return null;
 }
-const bounds=getRankBounds(+rank);
-if(!bounds)return null;
-const{minSMR,maxSMR,floorLo,floorHi,minBoss,maxBoss}=bounds;
+const{minSMR,maxSMR,floorLo,floorHi,minBoss,maxBoss}=getRankBounds(+rank);
 if(c.monster&&outside(parseInt(c.monster),minSMR,maxSMR))return null;
 if(c.depth&&outside(parseInt(c.depth),floorLo,floorHi))return null;
 if(c.depth2&&parseInt(c.depth2)>floorHi)return null;
@@ -658,7 +679,6 @@ return{minSMR,maxSMR,maxFloorCount:c.depth?parseInt(c.depth):floorHi,minBoss,max
 }
 function isBqCountRankPossible(rank,mode){
 const key=hex2(rank),info=RANKS[key];
-if(!info)return true;
 if(mode==='D'||mode==='Dp')return info.fqMax>=BQ_D_FQ;
 if(mode==='1p'&&isQuest015InFQRange(QUEST015_EXC.seed,info.fqMin,info.fqMax))return true;
 const f=getBqCountFeasibility()[key];
@@ -677,7 +697,6 @@ return ranks.some(r=>rankCanDropInMRRange(r,minNum,maxNum));
 });
 }
 function sharedRankFilter(ranksToSearch,conds,isBugSearch=false,chestGroups){
-if(!getLocationBQFilters(conds).valid)return[];
 if(conds.bqCount)ranksToSearch=ranksToSearch.filter(rank=>isBqCountRankPossible(rank,conds.bqCount));
 if(!chestGroups&&!conds.onlyMon&&!conds.monster&&!hasConditionValue(conds.bq)&&!conds.hasBoxCond&&!conds.prefix&&!conds.suffix&&!conds.lv&&!conds.depth&&!conds.depth2&&!conds.boss)return ranksToSearch;
 return ranksToSearch.filter(rank=>{
@@ -737,16 +756,40 @@ function battleATContext(N,mapDeft,userDeft){
 const canRound2=userDeft>=mapDeft,first=N+(canRound2?3:4);
 return{canRound2,firstUnused:[first,first+1,first+2]};
 }
-function getATPair(seed,N,jump){
-const s=advanceATRng(seed,N,jump);
+function getATPair(seed,N){
+const s=advanceATRng(seed,N);
 return{atN:atFromRng(s),atN1:atFromRng(lcg(s))};
 }
 function dropATThreshold(inverseRate){return inverseRate>0?Math.floor(32768/inverseRate):-1;}
 function thiefATThreshold(inverseRate,level){if(!(inverseRate>0)||!(level>0))return-1;return Math.floor(32767/Math.floor(inverseRate*100/level))+1;}
+function forEachDrop(visit){
+const names=item=>typeof item==='number'?TableR[item]:item;
+for(const[env,floors]of Object.entries(SPAWN_DB))for(const[mr,list]of Object.entries(floors))for(const[id,atmin,atmax]of list){
+if(atmax===undefined)continue;
+const[normItem,normRate,rareItem,rareRate]=MONSTER_DB[id].d,place={env,mr,id,atmin,atmax};
+visit(place,names(rareItem),false,rareRate,rareRate);
+visit(place,names(normItem),true,normRate,rareRate);
+}
+}
+function getDropItems(){
+const items=new Map();
+forEachDrop((place,[en,jp])=>items.set(en,T(en,jp)));
+return items;
+}
+function getDropGroups(item,normal,isWanted=()=>true){
+const groups=new Map();
+forEachDrop((place,[en],isNormal,rate,rareRate)=>{
+if(en!==item||normal!==undefined&&normal!==isNormal||!isWanted(place))return;
+const key=normal===undefined?'':rate+'/'+rareRate;
+if(!groups.has(key))groups.set(key,{rate:key?rate:0,threshold:dropATThreshold(rate),rareThreshold:dropATThreshold(rareRate),places:[]});
+groups.get(key).places.push({...place,rate});
+});
+return[...groups.values()];
+}
+const dropPlacesAt=(drop,at)=>drop.places.filter(p=>at>=p.atmin&&at<=p.atmax);
 function LocaHtmlFromData(locData,conds){
 if(!locData||locData.outputOrder.length===0)return"";
-const{location,baseQ,valid,data,firstMatch}=conds&&conds.locFilters||getLocationBQFilters(conds);
-if(!valid)return"";
+const{location,baseQ,data,firstMatch}=conds.locFilters;
 const matchedLocs=[];
 const start=data===locData?firstMatch:-1;
 for(let i=Math.max(0,start);i<locData.outputOrder.length;i++){
@@ -756,8 +799,7 @@ matchedLocs.push(hex2(loc));
 if(location!==null)break;
 }
 }
-return matchedLocs.length>0
-?`<span class="loc-tag">${matchedLocs.join(' / ')}</span>`:"";
+return`<span class="loc-tag">${matchedLocs.join(' / ')}</span>`;
 }
 function matchReqBoxes(counts,reqBox){
 const boxStr=[];
@@ -783,9 +825,9 @@ const rankTagHtml=rStr=>`<span class="c888">(Rank ${rStr})</span>`;
 const matchTagsHtml=({specialHitDetails},{anomalyDetails})=>
 (specialHitDetails.length>0?`<div>${specialHitDetails.map(specialTagHtml).join('<br>')}</div>`:'')
 +(anomalyDetails.length>0?`<div class="an-list">${anomalyDetails.join('')}</div>`:'');
-function buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match,astar='',mid='',item='',tail=''}){
+function buildSeedCardHtml({searchEngine,seed,rStr,conds,match,astar='',mid='',item='',tail=''}){
 const{boxHtml,elistResult,anomResult}=match;
-const locHtml=LocaHtmlFromData(getLocDataCached(seed,targetRankKey),conds);
+const locHtml=LocaHtmlFromData(getLocDataCached(seed,rStr),conds);
 return`${seedTagHtml(seed)}${rankTagHtml(rStr)}${astar}<br>
 <span style="color:#0ff;font-size:11px">${dispName(searchEngine)}</span>${locHtml}${mid}
 ${boxHtml&&`<div>${boxHtml}</div>`}${item&&`<div>${item}</div>`}${matchTagsHtml(elistResult,anomResult)}${tail}`;
@@ -805,13 +847,13 @@ const lines=foundOffsets.map(o=>
 return`<span style="color:#fa0;margin-left:12px;font-size:11px;">${H06} ${lines}</span>`;
 }
 function buildAtInfoCardHtml(seed,N,atinfo,job){
-const{atN,atN1,deft,offsets,frame}=atinfo;
+const{atN,atN1,deft,offsets,frame,drop}=atinfo,{patternName,probText,drops}=job.params;
 const diffsHtml=offsets?buildBattleAtDiffsHtml(offsets,frame):'';
-const patHtml=offsets?buildAtPatternBoxHtml(job.params.patternName,job.params.probText,buildAtOffsetsHtml(offsets)):'';
+const patHtml=offsets?buildAtPatternBoxHtml(patternName,drop?`${probText} 1/${drop.rate}`:probText,buildAtOffsetsHtml(offsets)):'';
 const{color:deftColor,label:deftLabel}=formatDeftness(atN1,deft);
 const card=`<div class="at-m-card" data-seed="${seed}" style="margin-top:4px;padding:5px 8px;background:#0a1a1a;border:1px solid #055;border-radius:3px;">
 <span style="color:#4c4;font-size:11px;"><span class="at-m-atn-label">AT[${N}]: </span><span class="at-m-atval">${atN}</span></span>
-<strong class="at-dynamic-mon" data-at="${atN}" style="color:#f8f;margin-left:8px;font-size:11px;text-shadow:0 0 2px rgba(255,136,255,0.5);"></strong>
+<strong class="at-dynamic-mon" data-at="${atN}"${drop?` data-drop="${drops.indexOf(drop)}"`:''} style="color:#f8f;margin-left:8px;font-size:11px;text-shadow:0 0 2px rgba(255,136,255,0.5);"></strong>
 <br><span class="at-m-deft" style="color:${deftColor};display:inline-block;font-size:11px;">${G18} ${deftLabel}</span>${diffsHtml}</div>`;
 return job.kind==='atPattern'?patHtml+'\n'+card:card+patHtml;
 }
@@ -849,7 +891,7 @@ const nextAT=()=>{rng=lcg(rng);rngCount++;return atFromRng(rng);};
 for(let i=0;i<slots.length;i++){
 const first=rngCount+1,slot=slots[i];
 const draw=rollDropSlot(nextAT,slot.rareThreshold,slot.normalThreshold);
-if(!i&&filter&&filter.requireFirst&&!(filter.normal?draw.normalHit:draw.rareHit))return null;
+if(!i&&filter&&!(filter.normal?draw.normalHit:draw.rareHit))return null;
 if(draw.rareHit)rareHits.push(first);
 if(draw.normalHit)normHits.push(first+1);
 if(draws)draws[i]=draw;
@@ -865,7 +907,6 @@ if(draw.normalVal!==null)seq.push(row(false,draw.normalVal,draw.normalHit));
 return{seq,rareHits,normHits};
 }
 function siMatchesPattern(hits,patterns){
-if(!patterns)return false;
 next:for(const p of patterns){
 if(hits.length<p.length)continue;
 for(let i=0;i<p.length;i++)if(hits[i]!==p[i])continue next;
@@ -876,16 +917,18 @@ return false;
 function compileATPattern(patterns,normal){
 return[...new Set(patterns.map(p=>p[p.length-1]))].sort((a,b)=>a-b).map(length=>{
 const candidates=patterns.filter(p=>p[p.length-1]===length),accept=new Uint8Array(1<<length);
+const normalSteps=new Uint16Array(1<<length);
 for(let bits=0;bits<accept.length;bits++){
 let at=0;const hits=[];
 const nextAT=()=>{const pos=at++;return pos<length&&(bits&(1<<(length-1-pos)))?0:1;};
 while(at<length){
 const first=at+1,draw=rollDropSlot(nextAT,0,0);
 if(normal?draw.normalHit:draw.rareHit)hits.push(first+(normal?1:0));
+if(!draw.rareHit&&at<=length)normalSteps[bits]|=1<<(length-at);
 }
 accept[bits]=siMatchesPattern(hits,candidates)?1:0;
 }
-return{length,mask:(1<<length)-1,accept};
+return{length,mask:(1<<length)-1,accept,normalSteps};
 });
 }
 const AT_PATTERN_TABLES=Object.fromEntries(AT_O.map(([key,,patterns,normal])=>[AT_PAT[key],compileATPattern(patterns,normal)]));
@@ -898,22 +941,29 @@ out.push((hb&(1<<i))!==0?`<strong style="color:#f44;">${v}</strong>`:`<span styl
 return out.join(', ');
 }
 const atScanSkip=maxSteps=>maxSteps<=50?0:37;
-function scanSeedForAtPattern(seed,atinfo,N,userDeft,maxSteps,threshold,pType){
+function scanSeedForAtPattern(seed,atinfo,N,userDeft,maxSteps,threshold,pType,rareThreshold=threshold){
 atinfo.frame=battleATContext(N,atinfo.deft,userDeft);
-const valsBuffer=new Int32Array(10),rows=AT_PATTERN_TABLES[pType]||[],foundByStart=new Map();
+const valsBuffer=new Int32Array(10),rows=AT_PATTERN_TABLES[pType],foundByStart=new Map();
 const skip=atScanSkip(maxSteps);
 const effMinStart=skip?atinfo.frame.firstUnused[0]:1;
-let rng=advanceATRng(seed,skip),historyBits=0;
+const split=rareThreshold!==threshold;
+let rng=advanceATRng(seed,skip),historyBits=0,rareBits=0;
 for(let step=skip+1;step<=maxSteps;step++){
 rng=lcg(rng);
 const val=atFromRng(rng);
 historyBits=((historyBits<<1)|(val<=threshold?1:0))&1023;
+if(split)rareBits=((rareBits<<1)|(val<=rareThreshold?1:0))&1023;
 valsBuffer[step%10]=val;
 for(const row of rows){
-if(step-skip<row.length||!row.accept[historyBits&row.mask])continue;
+let bits=historyBits;
+if(split){
+const turn=row.normalSteps[rareBits&row.mask];
+bits=rareBits&~turn|historyBits&turn;
+}
+if(step-skip<row.length||!row.accept[bits&row.mask])continue;
 const startStep=step-row.length+1;
 if(startStep>=effMinStart&&!foundByStart.has(startStep)){
-foundByStart.set(startStep,{start:startStep,valsHtml:formatATPtnHTML(row.length,step,valsBuffer,historyBits)});
+foundByStart.set(startStep,{start:startStep,valsHtml:formatATPtnHTML(row.length,step,valsBuffer,bits)});
 }
 }
 }
@@ -921,12 +971,19 @@ if(!foundByStart.size)return false;
 atinfo.offsets=[...foundByStart.values()].sort((a,b)=>a.start-b.start);
 return true;
 }
+function matchAtInfos(seed,atinfo,{N,userDeft,maxSteps,threshold,pType,drops}){
+const infos=drops?drops.filter(drop=>dropPlacesAt(drop,atinfo.atN).length).map(drop=>({...atinfo,drop})):[atinfo];
+if(!(pType>0))return infos;
+return infos.filter(info=>{
+const rates=info.drop||{threshold};
+return scanSeedForAtPattern(seed,info,N,userDeft,maxSteps,rates.threshold,pType,rates.rareThreshold);
+});
+}
 function scanDropPatternStarts(seed,key,slots,firstStart,lastStart,limit){
 const patterns=SI_PATTERN_INDICES[key];
 if(!patterns||firstStart>lastStart||limit<1)return[];
 const normal=AT_O[AT_PAT[key]-1][3],out=[];
-const filter={normal,patterns,draws:[],requireFirst:true};
-for(const p of patterns)if(p[0]!==(normal?2:1))filter.requireFirst=false;
+const filter={normal,patterns,draws:[]};
 let rng=advanceATRng(seed,firstStart-1);
 for(let start=firstStart;start<=lastStart;start++){
 const sim=simulateDropSlots(rng,slots,true,filter);
@@ -944,9 +1001,6 @@ const isElistMetric=metric=>metric==='maxelist'||metric==='minelist';
 const isMinMetric=metric=>metric==='mintile'||metric==='minelist';
 function setupMapSearch(engine,job){
 job.conds={...job.conds,locFilters:getLocationBQFilters(job.conds)};
-if(job.processor==='multibug')return;
-engine.trackOverflow=job.conds.anomaly==='softlock';
-if(job.processor==='fastest')engine.force16Floors=job.params.fastestMode==='maxtile'&&!job.params.metricConds&&!isElistMetric(job.params.metricType);
 }
 const freeChestSecond=timer=>timer===-1?-1:Math.max(0,timer-5);
 const QL_MARK_5={sec:0,mk:'⑤',mkColor:'#7fd4ff'},QL_MARK_9={sec:4,mk:'⑨',mkColor:'#b19cd9'};
@@ -1222,7 +1276,18 @@ const metricChestFloors=MAXTILE_REP_FLOORS.concat(2,3);
 const MAXTILE_EDGE_FLOORS=[1,2,3,5,6,7,9,10,11,13,14,15];
 function listMetricSampleFloors(eng,includeChestVariants,edgeSeed){
 const floors=includeChestVariants?metricChestFloors:MAXTILE_REP_FLOORS;
-return eng.MapSeed===edgeSeed?[...new Set(floors.concat(MAXTILE_EDGE_FLOORS))]:floors;
+if(eng.MapSeed===edgeSeed)return[...new Set(floors.concat(MAXTILE_EDGE_FLOORS))];
+return eng.MapSeed===edgeSeed-1?floors.concat(15):floors;
+}
+function useDeepestRank(eng){
+let best=eng.MapRank,most=eng.floorCount;
+for(const rank of MAP_RANK){
+eng.MapRank=rank;
+eng.calculateMap();
+if(eng.floorCount>most){best=rank;most=eng.floorCount;}
+}
+eng.MapRank=best;
+eng.calculateMap();
 }
 function findFloorMaxChamberArea(eng,f){
 const a=getFloorAnomalies(eng,f);
@@ -1259,7 +1324,7 @@ let deepest=0;
 for(let i=0;i<ranks.length;i++){
 if(!checked){
 eng.MapRank=ranks[i];
-eng.calculateDetail(true);
+eng.calculateMap();
 floors[i]=eng.floorCount;
 smr[i]=eng.monsterRank;
 }
@@ -1267,7 +1332,7 @@ if(floors[i]>=floors[deepest])deepest=i;
 }
 if(!checked&&eng.MapRank!==ranks[deepest]){
 eng.MapRank=ranks[deepest];
-eng.calculateDetail(true);
+eng.calculateMap();
 }
 const terrain=checked?checked.probe:eng,env=terrain.details[3],out=[],smallest=isMinMetric(job.params.metricType);
 let best=-1,bytes=0;
@@ -1317,9 +1382,7 @@ if(costs.length>=limit)top.last=costs[limit-1];
 return true;
 }
 function buildFastestMapHtml(eng,hideFloors,upToFloor){
-const fcAll=eng.floorCount;if(fcAll<=0)return null;
-const hasLimit=upToFloor>=0;
-const limit=hasLimit?Math.min(upToFloor,fcAll):fcAll;
+const hasLimit=upToFloor>=0,limit=hasLimit?upToFloor:eng.floorCount;
 const pf=hideFloors?null:new Array(limit);
 const sum=calcWalkCostUpToFloor(eng,limit,pf);
 if(sum===null)return null;
@@ -1337,13 +1400,13 @@ function needsMapGeneration(conds,searchOnlyWithD){
 return!!(conds.hasBoxCond||conds.elist||conds.onlyMon||searchOnlyWithD||conds.anomaly!=="");
 }
 const searchYieldStride=needMap=>needMap?250:1000;
-function evaluateMapSearchConditions(engine,seed,targetRankKey,job,checked){
+function evaluateMapSearchConditions(engine,seed,rStr,job,checked){
 const{conds,searchFilterLoc,params}=job;
 const fastest=job.processor==='fastest',item=job.processor==='item';
 const{searchOnlyWithD}=params;
-engine.calculateDetail(true);
+engine.calculateMap();
 if(item&&!DUNGEON_CHECKERS(engine,params,true))return null;
-if(!checkUltimateCondsMatch(engine,seed,targetRankKey,conds,searchFilterLoc))return null;
+if(!checkUltimateCondsMatch(engine,seed,rStr,conds,searchFilterLoc))return null;
 if(fastest&&params.fastestMode==='map'&&!params.slowest&&engine.details[0]===12&&parseInt(conds.boss)!==12)return null;
 if(!checkOnlyMonPossible(engine,conds))return null;
 const full=fastest||item||!checked&&conds.hasBoxCond;
@@ -1386,33 +1449,33 @@ return matchReqBoxes(counts,reqBox);
 }
 const SEED_PROCESSORS={
 __proto__:null,
-ultimate:(searchEngine,seed,rStr,targetRankKey,job,checked)=>{
+ultimate:(searchEngine,seed,rStr,job,checked)=>{
 const conds=job.conds;
-const match=evaluateMapSearchConditions(searchEngine,seed,targetRankKey,job,checked);
+const match=evaluateMapSearchConditions(searchEngine,seed,rStr,job,checked);
 if(!match)return null;
 const{boxHtml,elistResult,anomResult}=match;
 const jumpFloor=matchJumpFloor(elistResult,anomResult);
 if(job.bySeed)return{seed,rStr,hasD:elistResult.hasMatchedD,jumpFloor,
 fc:searchEngine.floorCount,name:dispName(searchEngine),ghost:anomResult.ghost,box:boxHtml,sp:elistResult.specialHitDetails};
-const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match});
+const html=buildSeedCardHtml({searchEngine,seed,rStr,conds,match});
 return{seed,rStr,html,hasD:elistResult.hasMatchedD,jumpFloor};
 },
-multibug:(searchEngine,seed,rStr,targetRankKey,job)=>{
+multibug:(searchEngine,seed,rStr,job)=>{
 const conds=job.conds;
 const{elist:cond_elist,onlyMon:cond_only_mon}=conds;
 const{requireFloorIncrease,requireBugFloorHit,searchOnlyWithD,effectiveElistCond,isCombinedSearch}=job.params;
 searchEngine.multibugOffset=0;
-searchEngine.calculateDetail(true);
-if(!checkUltimateCondsMatch(searchEngine,seed,targetRankKey,conds,job.searchFilterLoc))return null;
+searchEngine.calculateMap();
+if(!checkUltimateCondsMatch(searchEngine,seed,rStr,conds,job.searchFilterLoc))return null;
 const origFloors=searchEngine.floorCount,origBoss=dispBoss(searchEngine),origName=dispName(searchEngine);
 searchEngine.multibugOffset=1;
-searchEngine.calculateDetail(true);
+searchEngine.calculateMap();
 const bugFloors=searchEngine.floorCount,bugBoss=dispBoss(searchEngine),bugName=dispName(searchEngine);
 const isFloorIncreased=bugFloors>origFloors;
 if((requireFloorIncrease||requireBugFloorHit)&&!isFloorIncreased)return null;
 searchEngine.multibugOffset=0;
 searchEngine.force16Floors=true;
-searchEngine.calculateDetail(true);
+searchEngine.calculateMap();
 try{
 const wantsSpecial=effectiveElistCond||cond_only_mon;
 const mustHit=wantsSpecial||requireBugFloorHit||searchOnlyWithD;
@@ -1463,12 +1526,11 @@ line+=getElistMonsterBadge(envType,info.floorMR,surviveCount);
 }
 return line;
 }).join('<br>');
-const locHtml=LocaHtmlFromData(peekLocDataCached(seed,targetRankKey),conds);
+const locHtml=LocaHtmlFromData(peekLocDataCached(seed,rStr),conds);
 const bugIcon=isFloorIncreased?'📈':'';
 let fastHtml='',fastCost;
 if(job.params.fastFloor){
 const hit=foundSpecialFloors.find(info=>info.isSpecialMatch&&(!needD||info.dValue>0));
-if(!hit)return null;
 for(let f=0;f<hit.floor-1;f++)needFloor(searchEngine,f);
 const fastRes=buildFastestMapHtml(searchEngine,!job.params.fastFloor.showFloors,hit.floor-1);
 if(fastRes===null)return null;
@@ -1483,9 +1545,9 @@ const html=`${seedTagHtml(seed,15)}${rankTagHtml(rStr)}<br>
 return fastCost===undefined?{seed,rStr,html,hasD:hasAnyD}:{seed,rStr,html,hasD:hasAnyD,sortCost:fastCost};
 }finally{searchEngine.force16Floors=false;}
 },
-item:(searchEngine,seed,rStr,targetRankKey,job)=>{
+item:(searchEngine,seed,rStr,job)=>{
 const conds=job.conds;
-const match=evaluateMapSearchConditions(searchEngine,seed,targetRankKey,job);
+const match=evaluateMapSearchConditions(searchEngine,seed,rStr,job);
 if(!match)return null;
 const{elistResult,hitResult}=match;
 const multi=Array.isArray(hitResult);
@@ -1520,8 +1582,8 @@ row.astarTitle=''+T('First floor with multiple hits / All hits','最淺複數命
 }
 const attr=row.astarTitle?` title="${row.astarTitle}"`:'';
 const astar=row.astar===undefined?'':` <span${attr} style="color:#ffc90e;font-size:11px;font-family:monospace;">${row.astarText===undefined?fmtStepD(row.astar):row.astarText}</span>`;
-const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match,astar,item:row.displayHtml});
-const result={seed,rStr,html,jumpFloor:row.jumpFloor||0,specialStyle:row.specialStyle||'',title:''+J01};
+const html=buildSeedCardHtml({searchEngine,seed,rStr,conds,match,astar,item:row.displayHtml});
+const result={seed,rStr,html,jumpFloor:row.jumpFloor,specialStyle:row.specialStyle||'',title:''+J01};
 if(elistResult.hasMatchedD)result.hasD=true;
 if(row.astar!==undefined)result.sortCost=row.astar==null?1e9:row.astar;
 if(multi){
@@ -1533,23 +1595,25 @@ return result;
 };
 return multi?hitResult.map(buildResult):buildResult(hitResult);
 },
-fastest:(searchEngine,seed,rStr,targetRankKey,job,checked)=>{
+fastest:(searchEngine,seed,rStr,job,checked)=>{
 const conds=job.conds;
 const params=job.params;
 const _fastMode=params.fastestMode;
 if(_fastMode==='maxtile'){
-const _metric=params.metricType||'maxtile',byElist=isElistMetric(_metric);
+const _metric=params.metricType,byElist=isElistMetric(_metric);
 if(byElist&&!params.metricConds)
 return collectElistOfsPerFloor(searchEngine,params.metricRanks,job,checked).map(r=>({
 seed,rStr:r.rStr,html:metricCardHtml(seed,rankTagHtml(r.rStr),r.val.toString(16).toUpperCase(),r.f),jumpFloor:r.f,sortCost:r.val,fc:r.fc,_dimLabel:r.dim}));
-let match=null,hitFloors=null,floors;
+let match=null,hitFloors=null,floors,depth;
 if(params.metricConds){
-match=evaluateMapSearchConditions(searchEngine,seed,targetRankKey,job);
+match=evaluateMapSearchConditions(searchEngine,seed,rStr,job);
 if(!match)return null;
 hitFloors=match.elistResult.floors;
 }else{
-searchEngine.calculateDetail(true);
-floors=listMetricSampleFloors(searchEngine,_metric!=='maxghost',params.metricEdgeSeed===undefined?job.endSeed:params.metricEdgeSeed);
+searchEngine.calculateMap();
+floors=listMetricSampleFloors(searchEngine,_metric!=='maxghost',params.metricEdgeSeed);
+depth=searchEngine.floorCount;
+if(seed>=params.metricEdgeSeed-1)useDeepestRank(searchEngine);
 }
 const metricFn=_metric==='maxiso'?findFloorMaxChamberArea:_metric==='maxghost'?scanGhostStairs
 :_metric==='maxflag0'?countFloorFlag0:_metric==='maxwalk'?calcFloorWalkCost:byElist?readFloorElistOfs:countFloorTiles;
@@ -1559,31 +1623,30 @@ if(!rows.length)return null;
 return(match?rows.filter(r=>keepTopFloors(job,seed,r.f,r.val,r.dim)):rows).map(r=>{
 const valHtml=_metric==='maxwalk'?fmtStep(r.val):byElist?r.val.toString(16).toUpperCase():r.val;
 const tail=(showDim?` <span style="color:#678;font-size:10px">${r.dim}</span>`:'')+(r.at?'<br>'+r.at:'');
-if(!match)return{seed,rStr:'DD',html:metricCardHtml(seed,'',valHtml,r.f)+tail,jumpFloor:r.f,sortCost:r.val,fc:searchEngine.floorCount,_dimLabel:r.dim};
+const mapRank=r.f<depth?rStr:hex2(searchEngine.MapRank);
+if(!match)return{seed,rStr:mapRank,html:metricCardHtml(seed,mapRank===rStr?'':rankTagHtml(mapRank),valHtml,r.f)+tail,jumpFloor:r.f,sortCost:r.val,fc:searchEngine.floorCount,_dimLabel:r.dim};
 const elistResult={specialHitDetails:[],jumpToFloor:-1,hasMatchedD:false};
 if(r.info)noteElistHit(elistResult,r.info,searchEngine.details[3]);
-const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match:{...match,elistResult},mid:`<div>${metricValueHtml(valHtml,r.f)}${tail}</div>`});
+const html=buildSeedCardHtml({searchEngine,seed,rStr,conds,match:{...match,elistResult},mid:`<div>${metricValueHtml(valHtml,r.f)}${tail}</div>`});
 return{seed,rStr,html,hasD:elistResult.hasMatchedD,jumpFloor:r.f,sortCost:r.val,fc:searchEngine.floorCount,_dimLabel:r.dim};
 });
 }
-const match=evaluateMapSearchConditions(searchEngine,seed,targetRankKey,job);
+const match=evaluateMapSearchConditions(searchEngine,seed,rStr,job);
 if(!match)return null;
 const{elistResult,anomResult}=match;
 let jumpToFloor=matchJumpFloor(elistResult,anomResult);
 let upToFloor=-1;
-if(_fastMode!=='map'){
-if((conds.elist||conds.onlyMon)&&elistResult.jumpToFloor!==-1){
-upToFloor=elistResult.jumpToFloor;
-}else if(_fastMode==='floor'&&conds.depth2){
-const _d2=parseInt(conds.depth2);
-if(searchEngine.floorCount<_d2)return null;
-upToFloor=_d2;
-if(jumpToFloor===-1)jumpToFloor=_d2-1;
+if(_fastMode==='floor'){
+if(conds.elist||conds.onlyMon)upToFloor=elistResult.jumpToFloor;
+else{
+upToFloor=parseInt(conds.depth2);
+if(searchEngine.floorCount<upToFloor)return null;
+jumpToFloor=upToFloor-1;
 }
 }
 const fastestRes=buildFastestMapHtml(searchEngine,!params.showFloors,upToFloor);
 if(fastestRes===null)return null;
-const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match,mid:fastestRes.html});
+const html=buildSeedCardHtml({searchEngine,seed,rStr,conds,match,mid:fastestRes.html});
 return{seed,rStr,html,hasD:elistResult.hasMatchedD,jumpFloor:jumpToFloor,sortCost:fastestRes.cost,fc:searchEngine.floorCount};
 }
 };
@@ -1592,7 +1655,6 @@ const totalCombos=job.ranks.length*(job.endSeed-job.startSeed+1);
 let processed=0,hitCount=0;
 const searchEngine=new SearchGrotto();
 const proc=SEED_PROCESSORS[job.processor];
-if(!proc)throw new Error('unknown processor: '+job.processor);
 setupMapSearch(searchEngine,job);
 const{anomaly,elist,onlyMon,hasBoxCond}=job.conds;
 const metric=job.processor==='fastest'&&job.params.fastestMode==='maxtile'&&!job.params.metricConds&&job.params.metricType;
@@ -1608,7 +1670,6 @@ const tag=(it,rankOrder,seed,k)=>{
 if(job.tagOrder)it._ord=(rankOrder*0x10000+seed)*4096+k;
 return it;
 };
-if(!rankInfo.length)return 0;
 const grouped=job.bySeed||job.tagOrder;
 const byRank=grouped?[[]]:rankInfo.map(()=>[]);
 const send=!grouped&&io.onRank||io.batch;
@@ -1625,13 +1686,12 @@ await io.yield();
 }
 searchEngine.MapSeed=seed;
 for(let ri=0;ri<rankInfo.length;ri++){
-const{rank,rStr,targetRankKey}=rankInfo[ri];
+const{rank,rStr}=rankInfo[ri];
 searchEngine.MapRank=rank;
-const item=proc(searchEngine,seed,rStr,targetRankKey,job);
+const item=proc(searchEngine,seed,rStr,job);
 processed++;
 if(!item)continue;
 hitCount++;
-if(job.discard)continue;
 const list=byRank[grouped?0:ri];
 if(Array.isArray(item))for(let k=0;k<item.length;k++)list.push(tag(item[k],ri,seed,k));
 else list.push(tag(item,ri,seed,0));
@@ -1641,31 +1701,27 @@ if(job.rankBatches)io.batch(byRank);
 else byRank.forEach((list,i)=>{if(list.length)send(list,i);});
 return hitCount;
 }
-async function coreRunATMonsterJob(job,io,checked,searchEngine,rankInfo=rankInfoList(job.ranks)){
-if(!searchEngine){
-searchEngine=new SearchGrotto();
+async function coreRunATMonsterJob(job,io,checked){
+const searchEngine=new SearchGrotto(),rankInfo=rankInfoList(job.ranks);
 setupMapSearch(searchEngine,job);
-}
 const conds=job.conds;
-const{N,atmin,atmax,deftMax,userDeft,pType,threshold,maxSteps,searchOnlyWithD}=job.params;
-const jump=job.jump||rngJump(N),atMchSeeds=new Map();
+const{N,atmin,atmax,deftMax,pType,searchOnlyWithD}=job.params;
+const atMchSeeds=new Map();
 let scanned=0;
 for(let seed=job.startSeed;seed<=job.endSeed;seed++){
 if((seed&8191)===0){if(io.cancelled())return 0;await io.yield();}
-const pair=getATPair(seed,N,jump);
+const pair=getATPair(seed,N);
 if(pair.atN<atmin||pair.atN>atmax)continue;
 if(deftMax>=0||pType>0)pair.deft=calcDeftness(pair.atN1);
 if(deftMax>=0&&pair.deft>deftMax)continue;
-if(pType>0){
-if((++scanned&255)===0){if(io.cancelled())return 0;await io.yield();}
-if(!scanSeedForAtPattern(seed,pair,N,userDeft,maxSteps,threshold,pType))continue;
-}
-atMchSeeds.set(seed,pair);
+if(pType>0&&(++scanned&255)===0){if(io.cancelled())return 0;await io.yield();}
+const infos=matchAtInfos(seed,pair,job.params);
+if(infos.length)atMchSeeds.set(seed,infos);
 }
 const yieldStride=searchYieldStride(needsMapGeneration(conds,searchOnlyWithD));
 const totalCombos=atMchSeeds.size*rankInfo.length;
 let processed=0,hitCount=0,batch=[],tailSeed=-1,tail='';
-seeds:for(const[seed,atinfo]of atMchSeeds)for(const{rank,rStr,targetRankKey}of rankInfo){
+seeds:for(const[seed,infos]of atMchSeeds)for(const{rank,rStr}of rankInfo){
 if(io.cancelled())break seeds;
 if(processed%yieldStride===0){
 io.progress({processed,total:totalCombos,hits:hitCount});
@@ -1675,46 +1731,44 @@ await io.yield();
 processed++;
 searchEngine.MapSeed=seed;
 searchEngine.MapRank=rank;
-const match=evaluateMapSearchConditions(searchEngine,seed,targetRankKey,job,checked);
+const match=evaluateMapSearchConditions(searchEngine,seed,rStr,job,checked);
 if(!match)continue;
 const{elistResult,anomResult}=match;
 hitCount++;
 if(tailSeed!==seed){
 tailSeed=seed;
-tail=buildAtInfoCardHtml(seed,N,atinfo,job);
+tail=infos.map(info=>buildAtInfoCardHtml(seed,N,info,job)).join('');
 }
-const html=buildSeedCardHtml({searchEngine,seed,rStr,targetRankKey,conds,match,tail});
-batch.push({seed,rStr,html,hasD:elistResult.hasMatchedD,jumpFloor:matchJumpFloor(elistResult,anomResult),pop:atinfo.atN});
+const html=buildSeedCardHtml({searchEngine,seed,rStr,conds,match,tail});
+batch.push({seed,rStr,html,hasD:elistResult.hasMatchedD,jumpFloor:matchJumpFloor(elistResult,anomResult),pop:infos[0].atN});
 }
 if(batch.length>0)io.batch(batch);
 return hitCount;
 }
 async function coreRunATPatternJob(job,io){
-const totalSeeds=job.endSeed-job.startSeed+1,[{targetRankKey}]=rankInfoList(job.ranks);
-const{N,userDeft,maxSteps,threshold,pType}=job.params,jump=job.jump||rngJump(N);
+const totalSeeds=job.endSeed-job.startSeed+1,[{rStr}]=rankInfoList(job.ranks);
+const{N}=job.params;
 let hitCount=0,processed=0,batch=[];
 for(let seed=job.startSeed;seed<=job.endSeed;seed++){
 if(io.cancelled())break;
-if(job.searchFilterLoc&&calcLocations(seed,targetRankKey).outputOrder.length===0){processed++;continue;}
+if(job.searchFilterLoc&&calcLocations(seed,rStr).outputOrder.length===0){processed++;continue;}
 if(processed%1000===0){
 io.progress({processed,total:totalSeeds,hits:hitCount,seedHex:hex4(seed)});
 if(batch.length>0){io.batch(batch);batch=[];}
 await io.yield();
 }
 processed++;
-const pair=getATPair(seed,N,jump);
+const pair=getATPair(seed,N);
 pair.deft=calcDeftness(pair.atN1);
-if(!scanSeedForAtPattern(seed,pair,N,userDeft,maxSteps,threshold,pType))continue;
+const infos=matchAtInfos(seed,pair,job.params);
+if(!infos.length)continue;
 hitCount++;
-const html=`${seedTagHtml(seed,13)}<br>\n${buildAtInfoCardHtml(seed,N,pair,job)}\n`;
+const html=`${seedTagHtml(seed,13)}<br>\n${infos.map(info=>buildAtInfoCardHtml(seed,N,info,job)).join('')}\n`;
 batch.push({seed,rStr:null,html,pop:pair.atN});
 }
 if(batch.length>0)io.batch(batch);
 return hitCount;
 }
 function getCoreSearchRunner(kind){
-if(kind==='scan')return coreRunScanJob;
-if(kind==='atMonster')return coreRunATMonsterJob;
-if(kind==='atPattern')return coreRunATPatternJob;
-return()=>0;
+return kind==='scan'?coreRunScanJob:kind==='atMonster'?coreRunATMonsterJob:coreRunATPatternJob;
 }

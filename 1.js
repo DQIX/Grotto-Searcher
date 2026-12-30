@@ -19,6 +19,8 @@ const A15=T('This is a Fastest / Slowest search mode. Please press the main "Sea
 const A16=T('Fastest Floor requires Sp.Floor (ElistOfs), ONLY Monster, or Depth as the cutoff floor.','最短樓層需以 特殊樓層 (ElistOfs)／指定 ONLY 怪物／樓層深度 其中之一作為截止樓層。','「最短フロア」で検索する際、特殊フロア (ElistOfs)／オンリーモンスター／深さ のいずれかを目標フロアとして指定してください。')
 const A17=T('Zoom count and Deftness must be 0 or more.','魯拉次數與靈巧不得小於 0。','ルーラ回数ときようさは0以上で入力してください。');
 const A18=T('Current AT for Monster Spawning Judgment (35+29×Zoom) exceeds Max Steps. Please raise Max Steps.','現在的怪物出現判定用 AT (35＋29×魯拉) 大於最大步數，請調高最大步數。','現在のモンスターPOP判定用 AT (35＋29×ルーラ) が最大ステップ数を超えています。最大ステップ数を増やしてください。');
+const A19=T('No monster drops this item that way (Rare / Normal). Please choose the other kind of pattern.','沒有怪物以這種方式 (稀有／通常) 掉落這個道具，請改選另一種 Pattern。','このアイテムをこの枠 (レア／通常) で落とすモンスターはいません。もう一方のパターンを選んでください。');
+const A20=T('The monster selected in ③ does not drop this item, or not that way (Rare / Normal). Please change the monster, the item or the pattern.','③指定的怪物不會掉這個道具，或不是以這種方式 (稀有／通常) 掉落。請改選怪物、道具或 Pattern。','③で指定したモンスターはこのアイテムを落とさないか、この枠 (レア／通常) では落としません。モンスター、アイテム、パターンのいずれかを変更してください。');
 const B01=T('Progress:','搜尋進度:','Progress:');
 const B02=T('Rank','掃描 Rank','Rank');
 const B03=T('Found','個');
@@ -44,7 +46,6 @@ const C14=T('(Tap the chest to see Chest Timer)','(點圖看 Chest Timer)','(ク
 const C15=T('Chest','寶箱','宝箱');
 const C16=T('None','無','なし');
 const C17=T('Seed must be a hex value from 0000 to 7FFF','Seed 必須是 0000~7FFF 的十六進位値','Seed は 0000～7FFF の16進数で入力してください');
-const C18=T('Invalid Seed/Rank','無效的 Seed/Rank 組合','無効な Seed/Rank の組み合わせ');
 const C19=T('No Location','無符合條件的位置','場所候補なし');
 const C20=T('Fastest','最快達成','最短');
 const C21=T(' steps not found','步內未發現','回まで該当なし');
@@ -216,9 +217,10 @@ K01,K02,K03,
 TKB1_1,TKB1_2,TKB1_3,TKB2_1,TKB2_2,TKB2_3,TKB3_0,TKB3_1,TKB3_2,
 TKB4_1,TKB4_2,TKB4_3,TKB4_4,TKB4_5,TKB4_6,TKB4_7,TKB4_8,TKB4_9,TKB4_10,TKB4_11,TKB4_12,TKB4_13,TKB4_14,
 EL_M,EL_P,EL_4,EL_3,EL_2,EL_1,EL_0,
-L01,L02,L03,L04,L48,C17,C18,
+L01,L02,L03,L04,L48,C17,
 };
-const OG={og1:T('Materials','素材/消耗品'),ogS:T('B9F Items','B9F物品','B9Fアイテム'),og2:T('Rare Equipment','限定裝備/大富豪','限定装備/大富豪'),og3:T('Cursed Equipment','詛咒裝備','呪い装備'),og4:T('Other Equipment','其他裝備','その他の装備'),og5:T('Chest Monsters','寶箱怪','宝箱モンスター')};
+const OG={og1:T('Materials','素材/消耗品'),ogS:T('B9F Items','B9F物品','B9Fアイテム'),og2:T('Rare Equipment','限定裝備/大富豪','限定装備/大富豪'),og3:T('Cursed Equipment','詛咒裝備','呪い装備'),og4:T('Other Equipment','其他裝備','その他の装備'),og5:T('Chest Monsters','寶箱怪','宝箱モンスター'),
+ogSeed:T('Seeds','種子','種'),ogValue:T('Valuables','高價物品','高価なアイテム'),ogAlchemy:T('Rare Alchemy Materials','貴重鍊金素材','貴重な錬金素材'),ogRest:T('Others','其他','その他')};
 const b3fThreeItems=["Mini medal","Sage's elixir","Iron nails","Hephaestus' flame"];
 const MAP_RANK=[0x02,0x38,0x3D,0x4C,0x51,0x65,0x79,0x8D,0xA1,0xB5,0xC9,0xDD];
 const CHEST_RANK={10:'S',9:'A',8:'B',7:'C',6:'D',5:'E',4:'F',3:'G',2:'H',1:'I'};
@@ -298,58 +300,39 @@ const TableR=[
 ["Bad axe","グレートアックス"],["Groundbreaker","大地くだき"],["Meteorang","メテオエッジ"],["Angel's bow","天使の弓"],
 ["Mimic","ミミック"],["Cannibox","ひとくいばこ"]
 ];
-function debounce(fn,ms){
-return function schedule(...args){
-clearTimeout(schedule.timer);
-schedule.timer=setTimeout(()=>fn.apply(this,args),ms);
-};
-}
 function lcg(seed){return(Math.imul(seed,1103515245)+12345)>>>0;}
 function atFromRng(rng){return(rng>>>16)&0x7FFF;}
 function row4(t,v){
 for(let i=0;i<t.length;i+=4)if(v>=t[i]&&v<=t[i+1])return i;
-return-1;
 }
-let rngJump=buildRngJump;
-function buildRngJump(steps){
-let zero=0,one=1;
-for(let i=0;i<steps;i++){zero=lcg(zero);one=lcg(one);}
-return[one-zero,zero];
-}
-function advanceATRng(seed,steps,jump=rngJump(steps)){
-return(Math.imul(seed,jump[0])+jump[1])>>>0;
+function advanceATRng(seed,steps){
+let rng=seed>>>0;
+for(let i=0;i<steps;i++)rng=lcg(rng);
+return rng;
 }
 const draw=(seed,k)=>atFromRng(advanceATRng(seed,k));
-function weightedPicker(table,stride,start=0,end=table.length){
+function pickWeighted(table,stride,start,end,at){
 let total=0;
 for(let i=start;i<end;i+=stride)total+=table[i+1];
-return at=>{
 let roll=at%total;
 for(let i=start;i<end;i+=stride){
 roll-=table[i+1];
 if(roll<0)return table[i];
 }
-};
 }
-const pickEnvironment=weightedPicker(TableA,4);
-let getRankBounds=readRankBounds;
-function readRankBounds(rank){
-if(!Number.isInteger(rank))return null;
-const d=row4(TableD,rank);
-if(d<0)return null;
-const f=row4(TableB,rank),m=row4(TableC,rank),minBoss=TableD[d+2],maxBoss=TableD[d+3];
-const pickBoss=weightedPicker(TableE,2,(minBoss-1)*2,maxBoss*2);
-return{floorLo:TableB[f+2],floorHi:TableB[f+3],minSMR:TableC[m+2],maxSMR:TableC[m+3],minBoss,maxBoss,pickBoss};
+function getRankBounds(rank){
+const f=row4(TableB,rank),m=row4(TableC,rank),d=row4(TableD,rank);
+return{floorLo:TableB[f+2],floorHi:TableB[f+3],minSMR:TableC[m+2],maxSMR:TableC[m+3],minBoss:TableD[d+2],maxBoss:TableD[d+3]};
 }
 const pickRange=(lo,hi,at)=>lo+at%(hi-lo+1);
 function pick(table,value,at){
 const i=row4(table,value);
-if(i<0)return 0;
 return pickRange(table[i+2],table[i+3],at);
 }
 const mapLevel=(boss,f,m,delta)=>Math.max(1,Math.min(99,(boss+f+m-4)*3+delta));
 const mapRoll={
-environment:(seed,offset)=>pickEnvironment(draw(seed,13+offset)),
+environment:at=>pickWeighted(TableA,4,0,TableA.length,at),
+land(seed,offset,r){r.env=mapRoll.environment(draw(seed,13+offset));},
 size(seed,offset,r){
 const rng=advanceATRng(seed,14+offset);
 r.depth=atFromRng(rng);
@@ -366,16 +349,17 @@ r.delta=atFromRng(r.last)%11-5;
 },
 depth:(rank,at)=>pickRange(rank.floorLo,rank.floorHi,at),
 smr:(rank,at)=>pickRange(rank.minSMR,rank.maxSMR,at),
+boss:(rank,at)=>pickWeighted(TableE,2,(rank.minBoss-1)*2,rank.maxBoss*2,at),
 prefix:(m,r)=>pick(TableH,m,r.prefix),
 suffix:(boss,r)=>pick(TableI,boss,r.suffix),
 locale:(f,r)=>pick(TableG,f,r.locale),
 localeIndex:(locale,env)=>LOCALE_INDEX[(locale-1)*5+env-1]
 };
-function chestRoll(u,k,sec,engine){
-const rng=advanceATRng(u+sec,k+1)|0;
-if(engine)engine.seed=rng;
-return((atFromRng(rng)-1)*100/32767)>>>0;
-}
+const chestRoll=at=>((at-1)*100/32767)>>>0;
+const itemRoll=(u,k,second)=>chestRoll(draw(u+second,k+1));
+const chestRank=(lo,hi,at)=>(Math.fround((hi-lo+1)*(at-1)/32767)>>>0)+lo;
+const chestRankRow=mr=>mr*4-3;
+const chestRankDraw=(boxes,k)=>boxes*2+k+1;
 function selectChestItem(rank,roll){
 const start=TableO[rank-1],end=TableO[rank];
 let weight=0;
@@ -383,7 +367,6 @@ for(let i=start;i<end;i++){
 weight+=TableP[i];
 if(roll<weight)return TableR[TableQ[i]];
 }
-return null;
 }
 const STAIR_REJECT_SHAPE=new Uint8Array(256);
 for(const v of[46,58,139,142,163,171,174,184,186,226,232,234])STAIR_REJECT_SHAPE[v]=1;
@@ -399,9 +382,6 @@ constructor(){
 this.di=[];
 this.floorData=new Uint8Array(21376);
 for(let i=0;i<16;i++)this.di[i]=this.floorData.subarray(i*1336,(i+1)*1336);
-this.walk=new Int32Array(18);
-this.stairs=new Int32Array(18);
-this.removed=false;
 this.details=new Uint8Array(8);
 this.details2=new Uint8Array(10);
 this.seed=0;
@@ -409,7 +389,6 @@ this.MapSeed=0;
 this.MapRank=0;
 this.MapLocale=0;
 this.isStairOverflow=new Array(16).fill(false);
-this.trackOverflow=false;
 this.multibugOffset=0;
 this.force16Floors=false;
 }
@@ -434,14 +413,8 @@ if(v1===v2)return v1;
 const r=this.gRNG(),num=v2-v1+1;
 return(num===0?v1:v1+r%num)>>>0;
 }
-getItemRank(value1,value2,at=this.gRNG()){
-return(Math.fround((value2-value1+1)*(at-1)/32767)>>>0)+value1;
-}
-chestRank(u,mr,boxes,k,sequential){
-const start=mr*4-3;
-const skip=boxes*2;
-if(sequential&&k===0)this.seed=advanceATRng(u,skip);
-return this.getItemRank(TableF[start],TableF[start+1],sequential?undefined:draw(u,skip+k+1));
+getItemRank(value1,value2){
+return chestRank(value1,value2,this.gRNG());
 }
 routine1(floor,address,value1,value2){
 if(value2>0)this.di[floor].fill(value1&0xFF,address,address+value2);
@@ -504,11 +477,9 @@ const random3=this.gRNGRange(num1+2*dx,num3-far);
 const random4=this.gRNGRange(num2+2*dy,num4-far);
 this.setValue(floor,address2,random1,random2,random3,random4);
 this._writeI32(floor,address1+8,address2);
-const m=(2<<random3)-(1<<random1);
-for(let y=random2;y<=random4;y++){
-this.walk[y]|=m;
-for(let x=random1;x<=random3;x++)d[x+(y<<4)+792]=0;
-}
+for(let y=random2;y<=random4;y++)
+for(let x=random1;x<=random3;x++)
+d[x+(y<<4)+792]=0;
 this.routineD(floor,address2);
 }
 routineD(floor,address){
@@ -535,7 +506,7 @@ d[v?(at<<4)+fixed+792:(fixed<<4)+at+792]=8;
 }
 }
 generateFloorMap(floor,address){
-const d=this.di[floor],walk=this.walk;
+const d=this.di[floor];
 const index1=this._readI32(floor,address+8);
 const x1=d[index1];
 const x2=d[index1+2];
@@ -572,18 +543,13 @@ const tile=d[cell];
 if(!walkable(tile))continue;
 if((this.gRNG()&1)!==0){
 const random=this.gRNGRange(0,reach);
-for(let j=1;j<=random;j++){
-const p=cell+out*j;
-if(d[p]!==8)d[p]=0;
-walk[(p-792)>>4]|=1<<((p-792)&15);
-}
+for(let j=1;j<=random;j++)if(d[cell+out*j]!==8)d[cell+out*j]=0;
 }else if(tile!==8){
 const next=d[e===3?y1+(i<<4)+793:cell+out];
 if(next===1||next===8)continue;
 const random=this.gRNGRange(0,depth);
-for(let j=0,p=cell;j<random&&d[p]!==8&&d[p-out]!==1&&(d[p+step]===1||d[p+step-out]!==1)&&(d[p-step]===1||d[p-step-out]!==1);j++,p-=out){
-this.removed=true;d[p]=1;walk[(p-792)>>4]&=~(1<<((p-792)&15));
-}
+for(let j=0,p=cell;j<random&&d[p]!==8&&d[p-out]!==1&&(d[p+step]===1||d[p+step-out]!==1)&&(d[p-step]===1||d[p-step-out]!==1);j++,p-=out)
+d[p]=1;
 }
 }
 }
@@ -622,7 +588,7 @@ for(let k=0;k<4;k++)
 this.routineH(floor,address1,a+((k&1)<<1),address2,a-4+(k&2),address3,(this.gRNG()&7)===0?1:0);
 }
 routineH(floor,address1,value1,address2,value2,address3,value3){
-const d=this.di[floor],walk=this.walk;
+const d=this.di[floor];
 const index1=address3;
 const num1=d[address1+value1];
 const num2=d[address1+value1+1];
@@ -638,16 +604,16 @@ const base=792+(isHoriz?fixedCoord<<4:fixedCoord);
 const stride=isHoriz?16:1;
 const low=Math.min(start,end);
 const high=Math.max(start,end);
-for(let i=792+num1+(num2<<4)+stride;i<base+start*step;i+=stride){d[i]=2;walk[(i-792)>>4]|=1<<((i-792)&15);}
-for(let i=792+num3+(num4<<4)-stride;i>base+end*step;i-=stride){d[i]=2;walk[(i-792)>>4]|=1<<((i-792)&15);}
-for(let i=base+low*step;i<=base+high*step;i+=step){d[i]=2;walk[(i-792)>>4]|=1<<((i-792)&15);}
+for(let i=792+num1+(num2<<4)+stride;i<base+start*step;i+=stride)d[i]=2;
+for(let i=792+num3+(num4<<4)-stride;i>base+end*step;i-=stride)d[i]=2;
+for(let i=base+low*step;i<=base+high*step;i+=step)d[i]=2;
 if(value3===0)return;
 const limit=base+16*step;
 for(let k=0;k<2;k++){
 const edge=base+(k?low:high)*step,inc=k?-step:step;
 for(let i=edge+inc;i>=base&&i<limit;i+=inc){
 if(!walkable(d[i]))continue;
-for(let j=edge+inc;j!==i;j+=inc){d[j]=2;walk[(j-792)>>4]|=1<<((j-792)&15);}
+for(let j=edge+inc;j!==i;j+=inc)d[j]=2;
 break;
 }
 }
@@ -667,7 +633,6 @@ const ri=this.routineI(floor,random4,random5,false);
 if(ri<0||STAIR_REJECT_SHAPE[ri]){num2++;continue;}
 }
 d[random4+(random5<<4)+792]=4;
-this.stairs[random5]|=1<<random4;
 d[4]=random4;d[5]=random5;
 if(num2>=100){overflow=true;}num2=0;
 random1=random4;random2=random5;let num13=random3;
@@ -686,15 +651,14 @@ if(this.routineI(floor,random1,random2,true)>=0)break;
 num2++;
 }
 d[random1+(random2<<4)+792]=5;
-this.stairs[random2]|=1<<random1;
 d[6]=random1;d[7]=random2;
 return overflow;
 }
-routineK(floor,cls,boxes){
+rollBoxCount(){return this.gRNGRange(1,3);}
+routineK(floor,cls){
 const d=this.di[floor];
-const random1=boxes||this.gRNGRange(1,3);
+const random1=this.rollBoxCount();
 d[8]=random1;
-if(!cls)return random1;
 let num2=0;
 if(cls===1)this.seed=advanceATRng(this.seed,300)|0;
 do{
@@ -710,23 +674,22 @@ d[num2*2+14]=random3;
 num2++;
 }while(num2<random1);
 }
-calculateDetail(skipMapGen=false,r){
-this.floorData.fill(0,0,this.details[1]*1336);
-if(this.trackOverflow)this.isStairOverflow.fill(false);
-const rank=getRankBounds(+this.MapRank);
-if(skipMapGen||!rank)this.details2.fill(0);
-if(!rank){this.details.fill(0);this.MapLocale=0;return;}
-if(!r){
-const seed=this.MapSeed,offset=this.multibugOffset===1?1:0;
-r={env:mapRoll.environment(seed,offset)};
+rollMap(){
+const seed=this.MapSeed,offset=this.multibugOffset===1?1:0,r={};
+mapRoll.land(seed,offset,r);
 mapRoll.size(seed,offset,r);
 mapRoll.names(seed,offset,r);
+return r;
 }
-const d=this.details;
+calculateMap(){
+this.floorData.fill(0,0,this.details[1]*1336);
+this.isStairOverflow.fill(false);
+this.details2.fill(0);
+const rank=getRankBounds(+this.MapRank),r=this.rollMap(),d=this.details;
 d[3]=r.env;
 d[1]=this.force16Floors?16:mapRoll.depth(rank,r.depth);
 d[2]=mapRoll.smr(rank,r.smr);
-d[0]=rank.pickBoss(r.boss);
+d[0]=mapRoll.boss(rank,r.boss);
 d[5]=mapRoll.prefix(d[2],r);
 d[6]=mapRoll.suffix(d[0],r);
 d[7]=mapRoll.locale(d[1],r);
@@ -736,13 +699,13 @@ this.MapLocale=mapRoll.localeIndex(d[7],d[3]);
 for(let i=1;i<=d[1];i++){
 this.di[i-1][2]=this.di[i-1][3]=floorSize(this.MapSeed+i,i-1);
 }
-if(!skipMapGen)this.createDungeonDetail();
+}
+calculateDetail(){
+this.calculateMap();
+this.createDungeonDetail();
 }
 generateRooms(floor,index1){
 const d=this.di[floor];
-if(d[21]){d[1]=0;d.fill(0,4,792);}
-this.walk.fill(0);
-this.removed=false;
 d[0]=index1;
 this.seed=(this.MapSeed+index1)>>>0;
 this.routine1(floor,792,1,256);
@@ -767,26 +730,23 @@ d[(i6<<4)+792+d[2]-1]=1;
 generateFloorLayout(floor,index1){
 this.generateRooms(floor,index1);
 this.generateCorridors(floor);
-this.stairs.fill(0);
 return this.routineJ(floor);
 }
 createFloor(floor){
 const index1=floor+1,cls=floorChestClass(index1);
-if(this.generateFloorLayout(floor,index1)&&this.trackOverflow)this.isStairOverflow[floor]=true;
+this.isStairOverflow[floor]=this.generateFloorLayout(floor,index1);
 if(cls)this.routineK(floor,cls);
 }
 rollChestRanks(floor){
 const d=this.di[floor];
-const mr=floorMRAt(this.details[2],floor);
-this.seed=(this.MapSeed+floor+1)>>>0;
-const u=this.seed;
+const start=chestRankRow(floorMRAt(this.details[2],floor));
+this.seed=advanceATRng(this.MapSeed+floor+1,chestRankDraw(d[8],0)-1);
 for(let i=0;i<d[8];i++){
-d[i+9]=this.chestRank(u,mr,d[8],i,true);
+d[i+9]=this.getItemRank(TableF[start],TableF[start+1]);
 this.details2[d[i+9]-1]++;
 }
 }
 createDungeonDetail(){
-this.details2.fill(0);
 for(let f=0;f<this.details[1];f++)this.createFloor(f);
 for(let f=2;f<this.details[1];f++)this.rollChestRanks(f);
 }
@@ -800,35 +760,31 @@ getBoxInfo(f,i){
 const d=this.di[f];
 return{rank:d[9+i],x:d[i*2+13],y:d[i*2+14]};
 }
-get mapTypeName(){return ENV_NAMES[this.details[3]]?ENV_NAMES[this.details[3]][0]:"Unknown";}
-get mapTypeNameJP(){return ENV_NAMES[this.details[3]]?ENV_NAMES[this.details[3]][2]:"不明";}
-get bossName(){return BOSS_NAMES[this.details[0]]?BOSS_NAMES[this.details[0]][0]:"Unknown";}
-get bossNameJP(){return BOSS_NAMES[this.details[0]]?BOSS_NAMES[this.details[0]][2]:"不明";}
+get mapTypeName(){return ENV_NAMES[this.details[3]][0];}
+get mapTypeNameJP(){return ENV_NAMES[this.details[3]][2];}
+get bossName(){return BOSS_NAMES[this.details[0]][0];}
+get bossNameJP(){return BOSS_NAMES[this.details[0]][2];}
 get mapName(){
-if(!getRankBounds(+this.MapRank))return"Unknown";
 const p=PREFIX_NAMES[this.details[5]][0];
 const s=SUFFIX_NAMES[this.details[6]][0];
 const l=LOCALE_NAMES[this.MapLocale][0];
 return`${p} ${l} of ${s} Lv.${this.details[4]}`;
 }
 get mapNameJP(){
-if(!getRankBounds(+this.MapRank))return"Unknown";
 const p=PREFIX_NAMES[this.details[5]][1];
 const s=SUFFIX_NAMES[this.details[6]][1];
 const l=LOCALE_NAMES[this.MapLocale][1];
 return`${p}${s}の${l}Lv${this.details[4]}`;
 }
 getBoxItem(floor,boxIndex,second,names){
-const d=this.di[floor],u=d[0]+this.MapSeed;
+const d=this.di[floor];
 for(let i=0;i<d[8];i++){
 if(!names&&i!==boxIndex)continue;
-const item=selectChestItem(d[i+9],chestRoll(u,i,second,this));
-if(names)names.push(item===null?null:item[0]);
-else if(item!==null)return[item[0],item[1]];
+const item=selectChestItem(d[i+9],itemRoll(d[0]+this.MapSeed,i,second));
+if(!names)return[item[0],item[1]];
+names.push(item[0]);
 }
-if(!d[8])this.seed=(u+second)>>>0;
-else if(!names)this.seed=advanceATRng(u+second,d[8])|0;
-return names||[null,null];
+return names;
 }
 getFloorItemNames(floor,second){
 return this.getBoxItem(floor,null,second,[]);
@@ -1145,32 +1101,18 @@ function couldBeSpecial(W,X){
 const end=elistEnd(W,X);
 return end===null||canElistBeSpecial(end,X,0);
 }
-function elistLostTiles(W,pool,rows){
-let seen=0,y=0,pending=0,left=0,up=0;
-while(seen<W&&pool>0){
-if(rows){
-while(!pending&&y<14){
-const row=rows[++y];
-pending=row&0x7FFE;
-left=row&(row<<1);
-up=row&rows[y-1];
-}
-if(!pending)break;
-const bit=pending&-pending;
-pool-=(left&bit?1:0)+(up&bit?1:0);
-pending^=bit;
-}else pool-=elistLU[seen];
-seen++;
-}
-return W-seen;
-}
-function readElist(W,X,out,lost,rows){
+function readElist(W,X,out,lost){
 const end=elistEnd(W,X);
 if(end!==null){out.A=end;out.B=X;out.D=0;}
 else{
 out.A=9016;
 out.B=(out.A-4896-W*16)/8;
-out.D=lost===undefined?elistLostTiles(W,out.B,rows):lost;
+if(lost===undefined){
+let seen=0;
+for(let pool=out.B;seen<W&&pool>0;)pool-=elistLU[seen++];
+lost=W-seen;
+}
+out.D=lost;
 }
 return out;
 }
@@ -1206,8 +1148,7 @@ let state=null;
 if(ElistOfs<=0x2B30){
 if(D!==0)state=EL_P;
 }else if(ElistOfs>=0x2B34){
-const onlyMonId=ONLY_MONSTERS[envType]&&ONLY_MONSTERS[envType][floorMR];
-const onlyMon=MONSTER_DB[onlyMonId]?getMonsterDisplayName(onlyMonId):"Unknown";
+const onlyMon=getMonsterDisplayName(ONLY_MONSTERS[envType][floorMR]);
 const isExc2=(envType===2&&floorMR===7)||(envType===5&&(floorMR===3||floorMR===4))||(envType===3&&floorMR===2)||(envType===4&&floorMR===4);
 const isExc5=(envType===1&&floorMR===1);
 const EL_diff=Math.floor((ElistOfs-0x2B34)/20);
@@ -1236,8 +1177,7 @@ else if(EL_ONLY.some(s=>st.includes(s)))c={kind:'only'};
 else if(st.includes(''+EL_4))c={kind:'reduced',count:4};
 else if(st.includes(''+EL_3))c={kind:'reduced',count:3};
 else if(st.includes(''+EL_2))c={kind:'reduced',count:2};
-else if(st.includes(''+EL_P))c={kind:'partial'};
-else c={kind:'normal'};
+else c={kind:'partial'};
 elistClassCache.set(st,c);
 return c;
 }
@@ -1247,8 +1187,8 @@ const DIR_X=new Int8Array([0,0,-1,1,1,1,-1,-1]);
 const DIR_Y=new Int8Array([-1,1,0,0,1,-1,1,-1]);
 const DIR_W=new Float64Array([1,1,1,1,1.5,1.5,1.5,1.5]);
 const isIsoWalkable=(tile)=>tile===0||tile===2||tile===8;
-function scanGhostStairs(eng,f,out,di=eng.di[f]){
-const width=di[2],height=di[3];
+function scanGhostStairs(eng,f,out){
+const di=eng.di[f],width=di[2],height=di[3];
 const upX=di[4],upY=di[5],downX=di[6],downY=di[7];
 out.length=0;
 for(let y=0;y<height;y++){

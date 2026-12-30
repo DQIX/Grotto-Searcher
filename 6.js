@@ -5,8 +5,8 @@ let wkCancelled=false;
 let wkChain=Promise.resolve();
 let workerFeatures=null;
 async function runChunk(c){
-const job=wkJob,done={type:'chunkDone',gen:c.gen,chunkId:c.chunkId,items:[],hits:0,aborted:true};
-if(c.gen!==wkGen||!job)return self.postMessage(done);
+const job=wkJob,done={type:'chunkDone',gen:c.gen,chunkId:c.chunkId,items:[],hits:0};
+if(c.gen!==wkGen)return self.postMessage(done);
 const io={
 cancelled:()=>wkCancelled||c.gen!==wkGen,
 progress:(p)=>self.postMessage({type:'tick',gen:c.gen,chunkId:c.chunkId,
@@ -17,7 +17,7 @@ yield:()=>new Promise(r=>setTimeout(r,0)),
 const chunkJob={...job,startSeed:c.startSeed,endSeed:c.endSeed};
 const hits=await getCoreSearchRunner(job.kind)(chunkJob,io);
 if(io.cancelled())done.items.length=0;
-else{done.hits=hits;done.aborted=false;}
+else done.hits=hits;
 self.postMessage(done);
 }
 self.addEventListener('message',(e)=>{
@@ -25,7 +25,7 @@ const m=e.data;
 if(!m)return;
 if(m.type==='preflight'){self.postMessage(workerFeatures||'ok');return;}
 if(m.type==='cancel'){wkCancelled=true;return;}
-if(m.type==='job'){wkGen=m.gen;wkJob=m.job;wkCancelled=false;setDisplayLang(m.job.lang||'EN');return;}
+if(m.type==='job'){wkGen=m.gen;wkJob=m.job;wkCancelled=false;setDisplayLang(m.job.lang);return;}
 if(m.type==='chunk'){
 wkChain=wkChain.then(()=>runChunk(m)).catch((err)=>{
 console.error('Worker chunk error:',err);
