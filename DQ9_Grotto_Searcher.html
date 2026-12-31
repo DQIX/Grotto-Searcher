@@ -98,7 +98,7 @@
 <div class="si-section"><div class="si-result-box" id="si_at_results"></div></div>
 <div class="si-section" style="border-radius:4px;padding:8px;background:#1a1a3a;">
 <div style="display:flex;justify-content:space-between;align-items:center;">
-<span style="color:#0ff;font-size:11px;font-weight:bold;">⚔ Solver</span>
+<span style="color:#0ff;font-size:11px;font-weight:bold;">Solver</span>
 <div class="flex-center gap6">
 <label style="font-size:9px;color:#888;cursor:pointer;"><input type="checkbox" id="si_useStats" onchange="debUpdATDetail()"> Stats</label>
 <label style="font-size:9px;color:#f80;cursor:pointer;"><input type="checkbox" id="si_multiPlayer" onchange="debUpdATDetail()"> Multi</label>
@@ -133,7 +133,7 @@
 <div id="disclaimerModal" class="modal-overlay modal-overlay-credits">
 <div class="modal-content modal-content-md" onclick="event.stopPropagation()">
 <div class="modal-header">
-<h3>聲明與致謝 / Disclaimer &amp; SP Thanks</h3>
+<h3>Disclaimer &amp; Special Thanks</h3>
 <button class="modal-close" onclick="closeModal('disclaimer')">×</button>
 </div>
 <div class="modal-body modal-lang-body modal-lang-body-credits">
@@ -151,8 +151,8 @@
 <h3 class="disc-h3">TKG 的貢獻</h3>
 <ul class="disc-ul">
 <li>對 dq9tmap101.exe 進行反編譯，發現 ElistOfs 的計算公式</li>
-<li>透過記憶體檢査修正公式，並依據 Terence (2010) 於 <a href=https://gamefaqs.gamespot.com/ds/937281-dragon-quest-ix-sentinels-of-the-starry-skies/faqs/61151 target=_blank class=c8cc8ff>Grotto Mechanics Guide</a> 2.3.3 小節中之記載，補足了 dq9tmap101.exe 原作者遺漏的機制：超大特殊樓層的右下角，存在因記憶體溢出而導致鄰接邊數被強制當作零來處理的白方格</li>
-<li>除此之外，還發現了 藏寶圖怪物掉寶用地圖法秘技、及中斷技的進化形態 PPAP 技，大幅拓展了 DQ9 地圖的用法</li>
+<li>透過記憶體檢査修正公式，並依據 Terence (2010) 於 <a href=https://gamefaqs.gamespot.com/ds/937281-dragon-quest-ix-sentinels-of-the-starry-skies/faqs/61151 target=_blank class=c8cc8ff>Grotto Mechanics Guide</a> 2.3.3 小節中之記載，補足了 dq9tmap101.exe 原作者遺漏的機制：超大特殊樓層的右下角，存在因專屬記憶域溢出而導致鄰接邊數被強制當作零來處理的白方格</li>
+<li>除此之外，還發現了 藏寶圖怪物掉寶用地圖法秘技、及中斷技的進化形態 PPAP 技，大幅拓寬了 DQ9 地圖的用法</li>
 </ul>
 <h3 class="disc-h3">dq9tmap101.exe 的 ElistOfs 邏輯 (僅抽取邏輯，非代碼移植)</h3>
 <p>dq9tmap101.exe 的原作者為匿名人士 (5ch ID:43)，曾明確表示無權阻止他人重新上傳本工具。本工具沿用 ElistOfs 這一概念名稱，以便使用過 dq9tmap101.exe 的用戶理解其含義與來源。如有版權疑問，歡迎聯絡本專案。</p>
@@ -165,12 +165,12 @@
 <li>作者不要求署名</li>
 </ul>
 <h3 class="disc-h3">「危険？ハマる地図」對應樓層 (5BC7, DF70) 的樓梯與寶箱位置修正</h3>
-<p>原反編譯資料庫對此二樓層的資料有誤。本專案作者委託 Claude Opus 4.6 解謎，完成修正。</p>
+<p>原反編譯資料庫對此二樓層的資料有誤。本專案作者委託 Claude Opus 4.6 解謎，完成修正。<br>後來對比 TKG 的獨自修正案發現 Claude 的修正在 Seed 0000-FFFF 正確，但在 Seed 10000-FFFFFFFF 會造成數學上的錯誤 (遊戲中無法訪問 Seed 10000-FFFFFFFF 故錯誤只能在數學上存在)，故目前採用 TKG 的修正案。</p>
 <h3 class="disc-h3">實作分工</h3>
 <ul class="disc-ul">
-<li>Claude: 轉譯反編譯資料庫 (Opus 4.6)、加裝 馬拉松工具 / AT Detail (Opus 4.6～5.5)、Web Worker (Fable 5)</li>
+<li>Claude: 轉譯反編譯資料庫 (Opus 4.6)、加裝 馬拉松工具 / AT Detail / Web Worker (Opus 4.6～5.6、Fable 5)</li>
 <li>Gemini: 傳統搜尋功能 (3.1 Pro)</li>
-<li>ChatGPT: 改錯、修復 (6.1 Sol)</li>
+<li>ChatGPT: 改錯、修復 (5.6～6.1 Sol、6～6.3 Astra)</li>
 <li>作者本人: 指揮 AI、提供想法、幫助測試、寫說明書 (部分 英文/日文 為 AI 翻譯)</li>
 </ul>
 <p class=k30><small>本專案不主張對以上任何來源的原創性。本專案採 <strong><a href=https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant target=_blank class=c8cc8ff>CC BY-NC-SA 4.0 (創用 CC 姓名標示-非商業性-相同方式分享)</a></strong> 授權，代碼嚴禁任何形式之商業使用。</small></p>
@@ -187,7 +187,7 @@
 <h3 class="disc-h3">TKG's Contribution</h3>
 <ul class="disc-ul">
 <li>Decompiled dq9tmap101.exe and found the ElistOfs formula.</li>
-<li>Corrected the formula through memory inspection, then found a missing-piece that (1) dq9tmap101.exe's original author missed and (2) mentioned by Section 2.3.3 of Terence's <a href=https://gamefaqs.gamespot.com/ds/937281-dragon-quest-ix-sentinels-of-the-starry-skies/faqs/61151 target=_blank class=c8cc8ff>Grotto Mechanics Guide</a> (2010) but not explored in detail: White tiles in the Special Floor's bottom-right corner have their adjacency-edge counts forced to zero because of a memory overflow.</li>
+<li>Corrected the formula through memory inspection, then found a missing-piece that (1) dq9tmap101.exe's original author missed and (2) mentioned by Section 2.3.3 of Terence's <a href=https://gamefaqs.gamespot.com/ds/937281-dragon-quest-ix-sentinels-of-the-starry-skies/faqs/61151 target=_blank class=c8cc8ff>Grotto Mechanics Guide</a> (2010) but not explored in detail: White tiles in the Special Floor's bottom-right corner have their adjacency-edge counts forced to zero because of dedicated memory space's overflow.</li>
 <li>Also discovered (1) Map Method for grotto monster drops and (2) PPAP trick, an evolution of the Quickload trick of Chest Timer, which greatly expand DQ9 grotto usages.</li>
 </ul>
 <h3 class="disc-h3">ElistOfs logic from dq9tmap101.exe (logic only — not a code port)</h3>
@@ -201,12 +201,12 @@
 <li>Database author does not require attribution</li>
 </ul>
 <h3 class="disc-h3">Stair and Chest fixes for Softlock floors (5BC7, DF70)</h3>
-<p>The reverse-engineered database contained incorrect data for these two floors. The project author asked Claude Opus 4.6 to figure it out.</p>
+<p>The reverse-engineered database contained incorrect data for these two floors. The project author asked Claude Opus 4.6 to figure it out.<br>A later comparison with TKG's own fix showed that Claude's fix is correct for Seed 0000-FFFF but causes mathematical errors for Seed 10000-FFFFFFFF (Seed 10000-FFFFFFFF cannot be accessed in the game, so the errors exist only mathematically). Our project therefore currently uses TKG's fix.</p>
 <h3 class="disc-h3">Contributions</h3>
 <ul class="disc-ul">
-<li>Claude: Database transcoding (Opus 4.6), Marathon Tool / AT Detail (Opus 4.6–5.5), Web Worker (Fable 5)</li>
+<li>Claude: Database transcoding (Opus 4.6), Marathon Tool / AT Detail / Web Worker (Opus 4.6–5.6, Fable 5)</li>
 <li>Gemini: Search functions (3.1 Pro)</li>
-<li>ChatGPT: Fix errors (5.6-6.1 Sol)</li>
+<li>ChatGPT: Fix errors (5.6-6.1 Sol, 6-6.3 Astra)</li>
 <li>Project author: Produce, Test, Write documents (all T-Chinese, some English / Japanese)</li>
 </ul>
 <p class=k30><small>This project does not claim originality over any of the above sources. This project is licensed under <strong><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en" target=_blank class=c8cc8ff>CC BY-NC-SA 4.0 (Creative Commons Attribution–NonCommercial–ShareAlike)</a></strong>. Commercial use of the code is strictly prohibited.</small></p>
@@ -223,7 +223,7 @@
 <h3 class="disc-h3">TKG 氏の貢献</h3>
 <ul class="disc-ul">
 <li>dq9tmap101.exe を逆コンパイルし、ElistOfs の計算式を発見</li>
-<li>メモリチェックにより計算式を修正し、Terence 氏の <a href=https://gamefaqs.gamespot.com/ds/937281-dragon-quest-ix-sentinels-of-the-starry-skies/faqs/61151 target=_blank class=c8cc8ff>Grotto Mechanics Guide</a>（2010）の 2.3.3 節に言及されたが詳細に触れなかったかつ、dq9tmap101.exe の原作者も見落とした仕組みを補完：超大型特殊フロアの右下には、メモリオーバーフローにより隣接辺数が強制的にゼロとして扱われる白マスが存在する</li>
+<li>メモリチェックにより計算式を修正し、Terence 氏の <a href=https://gamefaqs.gamespot.com/ds/937281-dragon-quest-ix-sentinels-of-the-starry-skies/faqs/61151 target=_blank class=c8cc8ff>Grotto Mechanics Guide</a>（2010）の 2.3.3 節に言及されたが詳細に触れなかったかつ、dq9tmap101.exe の原作者も見落とした仕組みを補完：超大型特殊フロアの右下には、専用メモリ領域のオーバーフローにより隣接辺数が強制的にゼロとして扱われる白マスが存在する</li>
 <li>さらに、地図モンスターのアイテムをドロップさせる地図法と、中断技の進化版である PPAP 技を発見し、新しい使い方を見つけ出した</li>
 </ul>
 <h3 class="disc-h3">dq9tmap101.exe の ElistOfs ロジック（ロジックだけを抽出したもので、コードの移植ではありません）</h3>
@@ -237,12 +237,12 @@
 <li>原作者のサイトへの言及は不要</li>
 </ul>
 <h3 class="disc-h3">「危険？ハマる地図」の該当フロア（5BC7, DF70）の階段・宝箱の位置修正</h3>
-<p>リバースエンジニアリングされたデータベースには、この2つのフロアのデータに誤りがありました。本プロジェクトの作者が Claude Opus 4.6 に解明を依頼し、修正を完了しました。</p>
+<p>リバースエンジニアリングされたデータベースには、この2つのフロアのデータに誤りがありました。本プロジェクトの作者が Claude Opus 4.6 に解明を依頼し、修正を完了しました。<br>その後、TKG 氏独自の修正案と比較したところ、Claude の修正は Seed 0000-FFFF では正しいものの、Seed 10000-FFFFFFFF では数学上の誤りが生じることが分かりました（ゲーム内で Seed 10000-FFFFFFFF にアクセスすることはできないため、この誤りは数学上のものにすぎません）。そのため、現在は TKG 氏の修正案を採用しています。</p>
 <h3 class="disc-h3">役割分担</h3>
 <ul class="disc-ul">
-<li>Claude：JavaScript への変換（Opus 4.6）、マラソンツール / AT Detail の追加（Opus 4.6～5.5）、Web Worker の構築（Fable 5）</li>
-<li>Gemini：従来の検索機能の実装（3.1 Pro）</li>
-<li>ChatGPT：訂正、修復（5.6～6.1 Sol）</li>
+<li>Claude：JavaScript への変換 (Opus 4.6)、マラソンツール / AT Detail / Web Worker の実装 (Opus 4.6～5.5、Fable 5)</li>
+<li>Gemini：従来の検索機能の実装 (3.1 Pro)</li>
+<li>ChatGPT：訂正、修復 (5.6～6.1 Sol、6～6.3 Astra)</li>
 <li>作者本人：AI への指示、アイデアの提供、テストへの協力、説明書の執筆（英語・日本語の一部は AI による翻訳）</li>
 </ul>
 <p class=k30><small>本プロジェクトは、上記のいかなる情報源に対しても独自性を主張しません。本プロジェクトは <strong><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ja" target=_blank class=c8cc8ff>CC BY-NC-SA 4.0（クリエイティブ・コモンズ 表示–非営利–継承）</a></strong> ライセンスを採用しており、商業目的での利用を固く禁じます。</small></p>
@@ -2367,33 +2367,37 @@ Finally, the remaining 12 floors of the <strong>effective upper-bound Seed</stro
 <input type="number" id="at_n_input" oninput="debouncedUpdateBattleAT()" min="0" value="0">
 <span id="at_lblSteps"></span>
 <input type="number" id="at_maxSteps" value="400">
-<select id="at_threshold" style="max-width:110px;">
+<select id="at_threshold" style="max-width:60px;">
 <option value="128">1/256</option>
 <option value="256">1/128</option>
 <option value="512">1/64</option>
 <option value="1024">1/32</option>
 <option disabled>──────</option>
-<!-- 掉寶道具：一行一個，日文名或英文名都可以，例如 <option>オリハルコン</option> 或 <option>Orichalcum</option>。
-寫進任何一組之後，「其他」會自動少掉那一個，不用改別的地方。名稱打錯的會變成灰色、不能選。 -->
 <optgroup label="" id="ogSeed">
-<option>ちからのたね</option>
-<option>まもりのたね</option>
-<option>すばやさのたね</option>
-<option>きようさのたね</option>
-<option>まりょくのたね</option>
-<option>しんこうのたね</option>
-<option>うつくしそう</option>
-<option>命のきのみ</option>
-<option>ふしぎなきのみ</option>
-<option>スキルのたね</option>
+<option value="Seed of life" data-i18n="I_Seed of life"></option>
+<option value="Seed of magic" data-i18n="I_Seed of magic"></option>
+<option value="Seed of strength" data-i18n="I_Seed of strength"></option>
+<option value="Seed of defence" data-i18n="I_Seed of defence"></option>
+<option value="Seed of agility" data-i18n="I_Seed of agility"></option>
+<option value="Seed of deftness" data-i18n="I_Seed of deftness"></option>
+<option value="Seed of sorcery" data-i18n="I_Seed of sorcery"></option>
+<option value="Seed of therapeusis" data-i18n="I_Seed of therapeusis"></option>
+<option value="Pretty betsy" data-i18n="I_Pretty betsy"></option>
+<option value="Seed of skill" data-i18n="I_Seed of skill"></option>
 </optgroup>
-<!-- 高價物品：高價道具寫在下面這一組裡 -->
-<optgroup label="" id="ogValue">
+<optgroup label="" id="ogGold">
+<option value="Heavy hatchet" data-i18n="I_Heavy hatchet"></option>
+<option value="Beast claws" data-i18n="I_Beast claws"></option>
+<option value="Friendly fan" data-i18n="I_Friendly fan"></option>
+<option value="Tint-tastic tutu" data-i18n="I_Tint-tastic tutu"></option>
 </optgroup>
-<!-- 貴重鍊金素材：素材寫在下面這一組裡 -->
 <optgroup label="" id="ogAlchemy">
+<option value="Slime crown" data-i18n="I_Slime crown"></option>
+<option value="Terrible tattoo" data-i18n="I_Terrible tattoo"></option>
+<option value="Gold rosary" data-i18n="I_Gold rosary"></option>
+<option value="Orichalcum" data-i18n="I_Orichalcum"></option>
+<option value="Yggdrasil leaf" data-i18n="I_Yggdrasil leaf"></option>
 </optgroup>
-<!-- 其他：由掉寶資料自動產生，不用填 -->
 <optgroup label="" id="ogRest"></optgroup>
 </select>
 <select id="at_pattern"><option value="">--</option></select>

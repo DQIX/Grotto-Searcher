@@ -220,7 +220,7 @@ EL_M,EL_P,EL_4,EL_3,EL_2,EL_1,EL_0,
 L01,L02,L03,L04,L48,C17,
 };
 const OG={og1:T('Materials','素材/消耗品'),ogS:T('B9F Items','B9F物品','B9Fアイテム'),og2:T('Rare Equipment','限定裝備/大富豪','限定装備/大富豪'),og3:T('Cursed Equipment','詛咒裝備','呪い装備'),og4:T('Other Equipment','其他裝備','その他の装備'),og5:T('Chest Monsters','寶箱怪','宝箱モンスター'),
-ogSeed:T('Seeds','種子','種'),ogValue:T('Valuables','高價物品','高価なアイテム'),ogAlchemy:T('Rare Alchemy Materials','貴重鍊金素材','貴重な錬金素材'),ogRest:T('Others','其他','その他')};
+ogSeed:T('Seeds','種子','たね'),ogGold:T('Valuables','高價物品','高価なアイテム'),ogAlchemy:T('Materials','素材'),ogRest:T('Others','其他','その他')};
 const b3fThreeItems=["Mini medal","Sage's elixir","Iron nails","Hephaestus' flame"];
 const MAP_RANK=[0x02,0x38,0x3D,0x4C,0x51,0x65,0x79,0x8D,0xA1,0xB5,0xC9,0xDD];
 const CHEST_RANK={10:'S',9:'A',8:'B',7:'C',6:'D',5:'E',4:'F',3:'G',2:'H',1:'I'};

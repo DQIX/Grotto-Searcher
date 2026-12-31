@@ -256,7 +256,7 @@ byId('map_floors').innerHTML=html+'</div><div class="floor-content" id="floor-co
 switchFloor(activeFloor);
 }
 function calculate(){
-const seedStr=uiVal('seed').trim(),seed=readMapSeed(seedStr,true);
+const seedStr=uiVal('seed').trim(),seed=readMapSeed(seedStr);
 if(Number.isNaN(seed)){
 mapData=null;
 renderResult();
@@ -291,6 +291,13 @@ if(rStr)byId('rank').value="0x"+rStr;
 calculate();
 if(Number.isInteger(jumpFloor)&&jumpFloor>=0&&jumpFloor<mapData.floorCount)switchFloor(jumpFloor);
 byId('si_seed').value=seedHex;
+const atGrid=card.closest('.at-results');
+if(atGrid){
+const place=getAtCardPlace(card,event),{zoom,userDeft}=shownZoomDeft;
+const fields={si_n:zoom,si_deft:userDeft,si_pattern:atGrid.dataset.pattern||'none'};
+if(place)Object.assign(fields,{si_env:place.env,si_mr:place.mr});
+for(const[id,value]of Object.entries(fields))byId(id).value=value;
+}
 const resultEl=byId('result');
 try{resultEl.scrollIntoView('scrollBehavior'in document.documentElement.style?{behavior:'smooth'}:true);}
 catch(err){resultEl.scrollIntoView(true);}
@@ -558,7 +565,7 @@ const[rank,seed]=preset.split(',');
 byId('mrt_inRank').value=rank;
 byId('mrt_inSeed').value=seed;
 }else byId('mrt_presets').value='';
-const seed=readMapSeed(uiVal('mrt_inSeed').trim());
+const seed=readDetailSeed(uiVal('mrt_inSeed').trim());
 mrtResetTimer(false);
 mrtChests=[];
 if(Number.isNaN(seed)){
@@ -612,7 +619,7 @@ mrtPopulateCustomHL();
 const modal=byId('marathonModal');
 modal.classList.add('open');
 byId('mrt_inRank').value=uiVal('rank').replace('0x','');
-byId('mrt_inSeed').value=uiVal('seed');
+byId('mrt_inSeed').value=shortSeed(uiVal('seed'));
 mrtInputChange();
 mrtResizeMain();
 }

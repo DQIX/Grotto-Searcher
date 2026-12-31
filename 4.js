@@ -524,6 +524,13 @@ start();
 }
 }
 function solverIdleWorkers(except,taken,parallelOnly){return Math.max(0,(_dq9Pool?_dq9Pool.idle.length-_dq9Pool.idle.includes(except)-(!(parallelOnly&&_dq9Pool.workers.length>8)&&_dq9Pool.waiting?_dq9Pool.waiting.size:0):0)-(parallelOnly?0:_siSolveQueue.length)-taken);}
+function solverSpareWorkers(pool,operation,except){
+let count=-pool.waiting.size-(pool.workers.length>>1)+1;
+for(const wi of pool.idle)if(wi!==except&&!pool.parked.has(wi))count++;
+for(const task of _siSolveBusy.values())if(task.owner===operation&&task.msg.type==='solveProve')count++;
+for(const task of _siSolveQueue)if(task.owner!==operation)count--;
+return Math.max(0,count);
+}
 function solverSolo(pool,operation){return!!(operation.gold&&operation.longProof)&&Math.max(workerPending.size,pool.parked.size)*4<=pool.workers.length;}
 function solverParkWorker(pool,wi,task){
 if(task)pool.workers[wi].solverPausedKey=task.msg.proveKey;
@@ -646,11 +653,12 @@ const carry=(operation.size===1||parallelOnly||render.metal)&&fresh.length>=2*po
 const size=dense||carry?Math.max(1,Math.min(carry&&render.metal&&operation.size>1?2:4,Math.floor(fresh.length/(carry?pool.workers.length:lanes)))):1;
 if(!result.more)wave=0;
 else if(dense)wave=Math.max(wave,4*lanes);
+if(options.useStats)fresh.reverse();
 for(let end=fresh.length;end>0;){
 const i=Math.max(0,end-size),t=fresh[i],batch=end-i>1?fresh.slice(i,end):null;
 const route={key:t.ctx+'\x1e'+t.key+(t.carry?'\x1ec':''),owners:proving.owner,shutFor};
 if(batch)route.keys=batch.map(item=>item.ctx+'\x1e'+item.key+(carry?'\x1ec':''));
-const p=queueSolverWorkerMessage({...common,type:'solveProve',task:t,batch},true,operation,undefined,route).then(r=>{
+const p=queueSolverWorkerMessage({...common,type:'solveProve',task:t,batch},!options.useStats,operation,undefined,route).then(r=>{
 busy+=r.took;count+=batch?batch.length:1;
 for(let j=0;j<(batch?batch.length:1);j++){
 const item=batch?r.results[j]:r.result,learned=item.learned;
@@ -666,7 +674,7 @@ for(let j=i;j<end;j++)proving.pending.set(fresh[j].id,p);
 end=i;
 }
 if(fresh.length)dispatchSolveQueue();
-const first=result.needsProofs.length&&result.needsProofs[0].id;
+const first=!options.useStats&&result.needsProofs.length&&result.needsProofs[0].id;
 if(result.waitAll)await Promise.all(result.needsProofs.map(t=>proving.pending.get(t.id)));
 else while(first&&!proving.done.has(first)&&!proving.error){
 if(proving.done.size&&!_siSolveQueue.length&&(solverSolo(pool,operation)||result.more&&solverIdleWorkers(result.worker,0,parallelOnly)>=result.more)&&pool.idle.some(w=>!pool.parked.has(w)))break;
@@ -681,7 +689,7 @@ if(now>=alone&&(alone||count>=64)){
 alone=!alone&&busy<now-since?now+500:0;
 since=now;count=busy=0;
 }
-const rerun={type:'solve',rerun:true,proveKey:msg.proveKey,proveWidth:Math.max(msg.proveWidth,wave),proofs:delivered,proveIdle:alone?0:Math.max(+(operation.size===1||solo),solverIdleWorkers(result.worker,0,parallelOnly)),proveSolo:solo};
+const rerun={type:'solve',rerun:true,proveKey:msg.proveKey,proveWidth:Math.max(msg.proveWidth,wave),proofs:delivered,proveIdle:alone?0:options.useStats?solverSpareWorkers(pool,operation,result.worker):Math.max(+(operation.size===1||solo),solverIdleWorkers(result.worker,0,parallelOnly)),proveSolo:solo};
 for(const ctx of proving.shut.keys()){const events=shutFor(ctx,result.worker);if(events)(rerun.shut||(rerun.shut=[])).push([ctx,events]);}
 result=await queueSolverWorkerMessage(rerun,true,operation,result.worker).catch(err=>{
 if(!/proof run lost/.test(err&&err.message))throw err;
@@ -733,9 +741,9 @@ const resume=work&&work.stopped;
 if(resume){Object.assign(msg,{resume:resume.key,proveKey:resume.proveKey,proveWidth:resume.proveWidth});if(resume.chain)(operation.chains||(operation.chains=new Map())).set(resume.proveKey,resume.chain.slice());if(resume.owners)for(const[k,w]of resume.owners)proving.owner.set(k,w);}
 else{
 if(operation.owner==='probe')Object.assign(msg,{verdict:true,resumeKey:'r#'+(++_siSolveSeq)});
-if(pool.workers.length>1&&!options.useStats)Object.assign(msg,{proveKey:'p#'+(++_siSolveSeq),proveWidth:Math.max(operation.slots+pool.workers.length-pool.reserved,solverIdleWorkers(-1,0,parallelOnly))*(operation.size===1?8:parallelOnly?1:2)});
+if(pool.workers.length>1)Object.assign(msg,{proveKey:'p#'+(++_siSolveSeq),proveWidth:Math.max(operation.slots+pool.workers.length-pool.reserved,solverIdleWorkers(-1,0,parallelOnly))*(operation.size===1?8:parallelOnly?1:2)});
 }
-if(msg.proveKey){(operation.proveKeys||(operation.proveKeys=new Set())).add(msg.proveKey);msg.proveIdle=Math.max(+(operation.size===1),solverIdleWorkers(-1,1,parallelOnly));}
+if(msg.proveKey){(operation.proveKeys||(operation.proveKeys=new Set())).add(msg.proveKey);msg.proveIdle=options.useStats?0:Math.max(+(operation.size===1),solverIdleWorkers(-1,1,parallelOnly));}
 let result=await round2(msg,await proofs(msg,resume?resume.worker:undefined));
 if(result.verdictOnly&&operation.owner!=='probe'){
 const take={...msg,verdict:false,resume:msg.resumeKey};
@@ -803,9 +811,10 @@ if(p.waiting&&p.waiting.size&&!p.parked.has(family.worker))return-1;
 const{route,msg}=t,prefer=route?route.owners.get(route.key):t.prefer;
 if(!(prefer>=0&&prefer<p.workers.length)){
 if(msg.task){
+if(msg.task.lists&&solverIndicesOf([..._siSolveBusy.values()],b=>b.msg.task&&b.msg.task.lists).length>=p.workers.length>>1)return-2;
 let same=p.idle.findIndex(w=>!p.parked.has(w)&&p.workers[w].solverProofCtx===msg.task.ctx);
 if(same<0)same=p.idle.findIndex(w=>!p.parked.has(w));
-return same<0?solverSolo(p,t.owner)&&_siSolveQueue.length<p.workers.length?-2:0:same;
+return same<0?msg.task.lists||solverSolo(p,t.owner)&&_siSolveQueue.length<p.workers.length?-2:0:same;
 }
 const free=i=>msg.type!=='solve'||!p.parked.has(p.idle[i]);
 for(let i=p.idle.length-1;i>=0;i--){
@@ -918,12 +927,14 @@ clearTimeout(schedule.timer);
 schedule.timer=setTimeout(()=>fn.apply(this,args),ms);
 };
 }
-function readMapSeed(text,full){
+function readMapSeed(text){
 if(!/^[0-9A-Fa-f]{1,4}$/.test(text)||parseInt(text,16)>0x7FFF)return NaN;
 let seed=0;
 for(const digit of text)seed=(seed*16+parseInt(digit,16))%0xF00000000;
 return seed;
 }
+const readDetailSeed=text=>/^0*[0-9A-Fa-f]{1,4}$/.test(text)?parseInt(text,16):NaN;
+const shortSeed=text=>text.trim().replace(/^0+(?=.{4}$)/,'');
 function seedCapForConds(conds){
 return 0x7FFF;
 }
@@ -1087,6 +1098,7 @@ const ranksToSearch=config.filterRanks(readRanksToSearch(),conds);
 const{grid,progressSpan}=initSearchResultArea(config.headerHtml);
 grid.classList.add(config.processor==='at'?'at-results':'map-results');
 if(config.processor==='item')grid.dataset.searchItem=uiVal('searchItem');
+if(config.processor==='at')grid.dataset.pattern=uiVal('at_pattern');
 if(ranksToSearch.length===0){
 progressSpan.textContent="100% ("+(config.processor==='item'?B08:B07)+")";
 return restoreSearchUI(restoreBtn);
@@ -1497,18 +1509,43 @@ for(const entry of spawnList)if(entry.length>=3&&atVal>=entry[1]&&atVal<=entry[2
 function getMonsterNameByAT(atVal,envType,floorMR,id=getMonsterIdByAT(atVal,envType,floorMR)){
 return getMonsterDisplayName(id);
 }
+let shownZoomDeft=null;
 let shownDrops=null;
 function atMonsterText(el,atVal,envType,floorMR){
 const drop=shownDrops&&shownDrops[el.dataset.drop];
 if(!drop)return getMonsterNameByAT(atVal,envType,floorMR);
 return dropPlacesAt(drop,atVal).map(p=>`${ENV_NAMES[p.env]} ${p.mr} ${getMonsterDisplayName(p.id)}${drop.rate?'':' 1/'+p.rate}`).join(' / ')||C16;
 }
+function getAtCardPlace(card,{target,clientX,clientY}){
+const infos=[...card.querySelectorAll('.at-m-card')],{envType,floorMR}=readAtEnvMR();
+const info=infos.find(el=>el.contains(target)||el.previousElementSibling.contains(target))||infos[0];
+const el=info.querySelector('.at-dynamic-mon'),drop=shownDrops&&shownDrops[el.dataset.drop];
+if(!drop)return{env:envType,mr:floorMR};
+const places=dropPlacesAt(drop,+el.dataset.at);
+if(target===el){
+const caret=document.caretPositionFromPoint?document.caretPositionFromPoint(clientX,clientY):document.caretRangeFromPoint(clientX,clientY);
+const node=caret&&(caret.offsetNode||caret.startContainer),at=caret&&(caret.offsetNode?caret.offset:caret.startOffset);
+if(node&&node.parentNode===el)return places[node.data.slice(0,at).split(' / ').length-1];
+}
+return places.find(p=>+p.env===envType&&+p.mr===floorMR)||places[0];
+}
 const AT_PART=24,atLists=new WeakMap();
 const getAtList=()=>atLists.get(byId('searchGrid'));
 const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
+function readTags(html,write){
+let text='',at=0;
+for(let open;(open=html.indexOf('<',at))>=0;){
+const end=html.indexOf('>',open);
+text+=html.slice(at,open);
+if(end<0)return text;
+text+=write(html.slice(open,end+1));
+at=end+1;
+}
+return text+html.slice(at);
+}
 const slimAtHtml=html=>html.replace(/\n(?=<(?:div|br))|("at-m-card"[^>]*>)\n/g,'$1')
-.replace(/<span class="at-offset">AT \+.*?<\/span><\/span>(?=<\/div>)/g,run=>'<span class="at-lines">'+run.replace(/<br>/g,'\n').replace(/<(\/?)strong[^>]*>/g,'<$1b>').replace(/<\/?span[^>]*>/g,'')+'</span>')
-.replace(/<span class="at-dynamic-battle".*?<\/span>(?=<\/span><\/div>)/g,run=>`<span class="at-battles" data-targets="${run.match(/data-target="\d+/g).map(t=>t.slice(13))}">${run.replace(/<br>/g,'\n').replace(/<[^>]+>/g,'')}</span>`);
+.replace(/<span class="at-offset">AT \+.*?<\/span><\/span>(?=<\/div>)/g,run=>'<span class="at-lines">'+readTags(run,tag=>tag==='<br>'?'\n':tag==='</strong>'?'</b>':tag.startsWith('<strong')?'<b>':'')+'</span>')
+.replace(/<span class="at-dynamic-battle".*?<\/span>(?=<\/span><\/div>)/g,run=>`<span class="at-battles" data-targets="${run.match(/data-target="\d+/g).map(t=>t.slice(13))}">${readTags(run,tag=>tag==='<br>'?'\n':'')}</span>`);
 function atCardText(card){
 let text='';
 (function read(node){
@@ -1683,23 +1720,16 @@ setText(el,''+atMonsterText(el,parseInt(el.getAttribute('data-at'),10),envType,f
 if(list)list.refresh(write,true);else write(document);
 }
 function appendPatternOptions(sel,li){AT_O.forEach(([key,label])=>sel.add(new Option(li===undefined?label:label[li],key)));}
+getDropItems().forEach((name,en)=>{i18nDict['I_'+en]=name;});
 function fillDropItems(){
 const items=getDropItems(),rest=new Set(items.keys());
-const show=(opt,en)=>{
-opt.value=en;
-opt.text=items.get(en);
-opt.dataset.i18n='I_'+en;
-i18nDict['I_'+en]=items.get(en);
-rest.delete(en);
-};
 for(const opt of byId('at_threshold').querySelectorAll('optgroup>option')){
-const name=opt.value.trim(),en=items.has(name)?name:[...items.keys()].find(k=>items.get(k)[2]===name);
-if(en)show(opt,en);
-else{opt.disabled=true;if(!opt.text)opt.text=name;}
+if(items.has(opt.value))rest.delete(opt.value);
+else{opt.disabled=true;opt.text=opt.value;}
 }
-for(const en of[...rest]){
-const opt=new Option();
-show(opt,en);
+for(const en of rest){
+const opt=new Option(items.get(en),en);
+opt.dataset.i18n='I_'+en;
 byId('ogRest').appendChild(opt);
 }
 }
@@ -1708,6 +1738,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 function updateBattleAT(){
 const zd=readAtZoomDeft();
 if(!zd)return;
+shownZoomDeft=zd;
 const{userDeft,N:cN}=zd;
 const{envType,floorMR}=readAtEnvMR();
 const list=getAtList(),write=area=>area.querySelectorAll('.at-m-card').forEach(card=>{
@@ -2140,7 +2171,7 @@ window._siBuckets=null;
 if(detailSpeed)detailSpeed.begin();
 const options=snapshotSolverOptions('detail');
 if(!options)return;
-const seed=readMapSeed(uiVal('si_seed').trim());
+const seed=readDetailSeed(uiVal('si_seed').trim());
 const envType=parseInt(uiVal('si_env'),10);
 const floorMR=parseInt(uiVal('si_mr'),10);
 const userDeft=parseInt(uiVal('si_deft'),10)||0;
