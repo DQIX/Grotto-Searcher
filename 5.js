@@ -297,6 +297,7 @@ const place=getAtCardPlace(card,event),{zoom,userDeft}=shownZoomDeft;
 const fields={si_n:zoom,si_deft:userDeft,si_pattern:atGrid.dataset.pattern||'none'};
 if(place)Object.assign(fields,{si_env:place.env,si_mr:place.mr});
 for(const[id,value]of Object.entries(fields))byId(id).value=value;
+keepDetailGroup();
 }
 const resultEl=byId('result');
 try{resultEl.scrollIntoView('scrollBehavior'in document.documentElement.style?{behavior:'smooth'}:true);}

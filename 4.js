@@ -986,7 +986,7 @@ conds.hasBoxCond=Object.values(reqBox).some(v=>v>0);
 return conds;
 }
 let isSearching=false;
-const AT_COLORS=window.CSS&&CSS.highlights?['at-head','at-dim','at-glow','at-hide']:null;
+const AT_COLORS=window.CSS&&CSS.highlights?['at-head','at-dim']:null;
 function initSearchResultArea(headerHtml,progressText){
 if(AT_COLORS)CSS.highlights.clear();
 byId('searchResults').innerHTML=`<div style="color:#aaa;font-size:13px;margin-bottom:8px;">${headerHtml||''}${B01} <span id="searchProgress" style="color:#fff;font-weight:bold">${progressText||'0%'}</span></div><div id="searchGrid" class="search-grid"></div>`;
@@ -1511,10 +1511,11 @@ return getMonsterDisplayName(id);
 }
 let shownZoomDeft=null;
 let shownDrops=null;
-function atMonsterText(el,atVal,envType,floorMR){
+function atMonsterColumns(el,atVal,envType,floorMR){
 const drop=shownDrops&&shownDrops[el.dataset.drop];
-if(!drop)return getMonsterNameByAT(atVal,envType,floorMR);
-return dropPlacesAt(drop,atVal).map(p=>`${ENV_NAMES[p.env]} ${p.mr} ${getMonsterDisplayName(p.id)}${drop.rate?'':' 1/'+p.rate}`).join(' / ')||C16;
+if(!drop)return[''+getMonsterNameByAT(atVal,envType,floorMR)];
+const places=dropPlacesAt(drop,atVal);
+return places.length?alignRows(places.map(p=>[ENV_NAMES[p.env]+' ',p.mr+' ',getMonsterDisplayName(p.id)+(drop.rate?'':' 1/'+p.rate)]),2):[''+C16];
 }
 function getAtCardPlace(card,{target,clientX,clientY}){
 const infos=[...card.querySelectorAll('.at-m-card')],{envType,floorMR}=readAtEnvMR();
@@ -1522,16 +1523,20 @@ const info=infos.find(el=>el.contains(target)||el.previousElementSibling.contain
 const el=info.querySelector('.at-dynamic-mon'),drop=shownDrops&&shownDrops[el.dataset.drop];
 if(!drop)return{env:envType,mr:floorMR};
 const places=dropPlacesAt(drop,+el.dataset.at);
-if(target===el){
+if(el.contains(target)){
 const caret=document.caretPositionFromPoint?document.caretPositionFromPoint(clientX,clientY):document.caretRangeFromPoint(clientX,clientY);
 const node=caret&&(caret.offsetNode||caret.startContainer),at=caret&&(caret.offsetNode?caret.offset:caret.startOffset);
-if(node&&node.parentNode===el)return places[node.data.slice(0,at).split(' / ').length-1];
+if(node&&node.nodeType===3&&el.contains(node))return places[node.data.slice(0,at).split('\n').length-1];
 }
 return places.find(p=>+p.env===envType&&+p.mr===floorMR)||places[0];
 }
 const AT_PART=24,atLists=new WeakMap();
 const getAtList=()=>atLists.get(byId('searchGrid'));
 const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
+function setColumns(el,columns){
+if(columns.length===el.children.length)columns.forEach((text,i)=>setText(el.children[i],text));
+else el.innerHTML=columnsHtml(columns);
+}
 function readTags(html,write){
 let text='',at=0;
 for(let open;(open=html.indexOf('<',at))>=0;){
@@ -1544,12 +1549,15 @@ at=end+1;
 return text+html.slice(at);
 }
 const slimAtHtml=html=>html.replace(/\n(?=<(?:div|br))|("at-m-card"[^>]*>)\n/g,'$1')
-.replace(/<span class="at-offset">AT \+.*?<\/span><\/span>(?=<\/div>)/g,run=>'<span class="at-lines">'+readTags(run,tag=>tag==='<br>'?'\n':tag==='</strong>'?'</b>':tag.startsWith('<strong')?'<b>':'')+'</span>')
-.replace(/<span class="at-dynamic-battle".*?<\/span>(?=<\/span><\/div>)/g,run=>`<span class="at-battles" data-targets="${run.match(/data-target="\d+/g).map(t=>t.slice(13))}">${readTags(run,tag=>tag==='<br>'?'\n':'')}</span>`);
+.replace(/<span class="at-offset">AT \+.*?<\/span><\/span>(?=<\/div>)/g,run=>'<span class="at-lines">'+readTags(run,tag=>tag==='<br>'?'\n':tag==='</strong>'?'</b>':tag.startsWith('<strong')?'<b>':'')+'</span>');
 function atCardText(card){
 let text='';
 (function read(node){
-const name=node.className,pre=name==='at-lines'||name==='at-battles',column=name==='an-list';
+const name=node.className,pre=name==='at-lines',column=name==='an-list',battles=name==='at-battles';
+if(battles||name==='at-dynamic-mon'){
+text+=columnLines([...node.children].map(column=>column.textContent)).join('\n'+(battles?node.previousSibling.data:''));
+return;
+}
 for(const child of node.childNodes){
 if(child.nodeType===3)text+=pre?child.data:child.data.replace(/\s+/g,' ');
 else if(child.tagName==='BR')text+='\n';
@@ -1671,19 +1679,9 @@ const range=new StaticRange({startContainer:node,startOffset:start,endContainer:
 color.add(range);
 marks.push([color,range]);
 };
-const[head,dim,glow,hidden]=colors;
+const[head,dim]=colors;
 for(const lines of part.box.querySelectorAll('.at-lines'))for(const node of lines.childNodes){
 if(node.nodeType===3)node.data.replace(/(AT \+\d+ )|\d+/g,(all,start,i)=>{mark(start?head:dim,node,i,all.length);});
-}
-for(const lines of part.box.querySelectorAll('.at-battles')){
-const node=lines.firstChild,title=lines.previousSibling.data.length;
-let start=0;
-for(const line of node.data.split('\n')){
-const skip=start?title:0;
-if(skip)mark(hidden,node,start,skip);
-mark(glow,node,start+skip,line.length-skip);
-start+=line.length+1;
-}
 }
 }
 }
@@ -1715,7 +1713,7 @@ const sel=byId('at_mon');
 sel.innerHTML='';
 appendSpawnMonsterOptions(sel,getSpawnList(envType,floorMR));
 const list=getAtList(),write=area=>area.querySelectorAll('.at-dynamic-mon').forEach(el=>{
-setText(el,''+atMonsterText(el,parseInt(el.getAttribute('data-at'),10),envType,floorMR));
+setColumns(el,atMonsterColumns(el,parseInt(el.getAttribute('data-at'),10),envType,floorMR));
 });
 if(list)list.refresh(write,true);else write(document);
 }
@@ -1750,16 +1748,12 @@ setText(card.querySelector('.at-m-atn-label'),`AT[${cN}]: `);
 setText(card.querySelector('.at-m-atval'),''+atN);
 const monStrong=card.querySelector('.at-dynamic-mon');
 monStrong.setAttribute('data-at',atN);
-setText(monStrong,''+atMonsterText(monStrong,atN,envType,floorMR));
+setColumns(monStrong,atMonsterColumns(monStrong,atN,envType,floorMR));
 const deftSpan=card.querySelector('.at-m-deft');
 deftSpan.style.color=deftColor;
 setText(deftSpan,`${G18} ${deftLabel}`);
-card.querySelectorAll('.at-dynamic-battle').forEach(el=>{
-const target=parseInt(el.getAttribute('data-target'),10);
-setText(el,formatBattleAtDiffs(frame,target));
-});
-const lines=card.querySelector('.at-battles');
-if(lines)setText(lines,lines.dataset.targets.split(',').map(target=>formatBattleAtDiffs(frame,+target)).join('\n'+lines.previousSibling.data));
+const battles=card.querySelector('.at-battles');
+if(battles)setColumns(battles,battleAtColumns(frame,battles.dataset.targets.split(',')));
 });
 if(list)list.refresh(write);else write(document);
 }
@@ -1833,6 +1827,23 @@ if(!sel)continue;
 if(empty||alone)sel.disabled=alone;
 if(alone)sel.innerHTML='<option disabled selected>Alone</option>';
 else if(sel.options.length!==vals.length||vals.some((v,i)=>sel.options[i].value!==v)){sel.innerHTML='';for(const v of vals)sel.options.add(new Option(v?nameOf(v):'—',v));}
+}
+return pool;
+}
+let jumpGroup=null;
+const readDetailGroup=()=>['si_group_size','si_sup1','si_sup2'].map(uiVal);
+function keepDetailGroup(){
+const now=readDetailGroup(),last=jumpGroup;
+if(last&&!last.shown)return;
+jumpGroup={keep:last&&last.shown.join()===now.join()?last.keep:now,shown:null};
+}
+function fillDetailGroup(supports,model,envType,floorMR){
+const pool=fillSupportSelects(supports,model,envType,floorMR,getMonsterShieldName);
+if(jumpGroup&&!jumpGroup.shown){
+const[size,...hexes]=jumpGroup.keep;
+byId('si_group_size').value=pool?size:'1';
+if(pool)supports.forEach((sel,i)=>{sel.value=!hexes[i]||pool.includes(hexes[i])?hexes[i]:pool[0];});
+jumpGroup.shown=readDetailGroup();
 }
 return pool;
 }
@@ -2184,7 +2195,7 @@ const pSelect=byId('si_pattern');
 const pTypeStr=pSelect.value;
 const pType=AT_PAT[pTypeStr]||0;
 if(Number.isNaN(seed)){
-fillSupportSelects(supports,null,envType,floorMR,getMonsterShieldName);
+fillDetailGroup(supports,null,envType,floorMR);
 if(detailSpeed)detailSpeed.reset();
 closeSolverBucket();
 byId('si_at_results').innerHTML='<div style="color:#f44;">'+C17+'</div>';
@@ -2196,7 +2207,7 @@ const{atN:atN_val,atN1:atN1_val}=getATPair(seed,N);
 const monId=getMonsterIdByAT(atN_val,envType,floorMR);
 const monName=getMonsterNameByAT(atN_val,envType,floorMR,monId);
 const encounterModel=getEncounterModel(envType,floorMR,monId);
-const supPool=fillSupportSelects(supports,encounterModel,envType,floorMR,getMonsterShieldName);
+const supPool=fillDetailGroup(supports,encounterModel,envType,floorMR);
 const grpSel=byId('si_group_size');
 grpSel.disabled=!supPool;
 if(!supPool)grpSel.value='1';
@@ -2208,7 +2219,7 @@ if(!sel.value&&supPool.length)sel.value=supPool[0];
 dropHexes.push(sel.value||monId);
 }
 const{rare:rareRarity,norm:normRarity}=dropRarities(dropHexes);
-const dropHtml=dropHexes.map((hx,i)=>{const d=MONSTER_DB[hx].d,item=(k,r)=>`<span style="color:${GC[i][r][0]};">${getDispItem(typeof d[k]==='number'?TableR[d[k]][0]:d[k])} (1/${[rareRarity,normRarity][r][i]})</span>`;return`<div style="font-size:11px;color:#aaa;">${[G27,G28,G29][i]}: ${item(2,0)+' '+item(0,1)}</div>`;}).join('');
+const dropHtml=dropHexes.map((hx,i)=>{const d=MONSTER_DB[hx].d,item=(k,r)=>`<span style="color:${GC[i][r][0]};white-space:nowrap;">${getDispItem(typeof d[k]==='number'?TableR[d[k]][0]:d[k])} (1/${[rareRarity,normRarity][r][i]})</span>`;return`<div style="font-size:max(9px,min(11px,calc((95vw - 68px)/32)));color:#aaa;padding-left:2em;text-indent:-2em;">${[G27,G28,G29][i]}: ${item(2,0)+' '+item(0,1)}</div>`;}).join('');
 const mapDeft=calcDeftness(atN1_val);
 const atContext=battleATContext(N,mapDeft,userDeft);
 const{canRound2}=atContext;
@@ -2305,7 +2316,7 @@ const DropThreshold=dropATThreshold(_mainRR);
 let firstThiefLv=tLvs[0]>0?tLvs[0]:99;
 const ThiefThreshold=thiefATThreshold(_mainRR,firstThiefLv);
 const resBox=byId('si_at_results');
-resBox.innerHTML=`<div style="display:flex;justify-content:space-between;">
+resBox.innerHTML=`<div style="display:flex;flex-wrap:wrap;justify-content:space-between;word-break:keep-all;">
 <span>AT ${N}: <span class="si-highlight">${atN_val}</span> → ${monName}</span>
 <span style="font-size:11px;">${patternMsg}</span></div>
 <div>AT ${N+1}: <span style="color:#39C5BB;">${atN1_val}</span> ➔ `+G26+`: <span class="si-highlight">${mapDeft}</span></div>${dropHtml}

@@ -836,15 +836,21 @@ const matchJumpFloor=(elistResult,anomResult)=>elistResult.jumpToFloor!==-1?elis
 function buildAtOffsetsHtml(foundOffsets){
 return foundOffsets.map(o=>`<span class="at-offset">AT +${o.start} <span class="c888">[${o.valsHtml}]</span></span>`).join('<br>');
 }
-function formatBattleAtDiffs(context,start){
+function alignRows(rows,n){
+const even=rows.length<2||new Set(rows.map(row=>row.slice(0,n).join('').replace(/\d/g,'0'))).size<2;
+return even?[rows.map(row=>row.join('')).join('\n')]:[0,1,2].map(i=>rows.map(row=>row[i]).join('\n'));
+}
+const columnsHtml=columns=>columns.map(text=>`<span>${text}</span>`).join('');
+const columnLines=columns=>columns.map(text=>text.split('\n')).reduce((left,right)=>left.map((text,i)=>text+right[i]));
+function battleAtColumns(context,starts){
+return alignRows(starts.map(start=>{
 const{d1,d2,d4}=battleATBudgets(context,start);
-return`${siFormatAT(d1)} / ${siFormatAT(d2)} / ${siFormatAT(d4)}`;
+return[siFormatAT(d1)+' / ',siFormatAT(d2)+' / ',siFormatAT(d4)];
+}),3);
 }
 function buildBattleAtDiffsHtml(foundOffsets,context){
-const lines=foundOffsets.map(o=>
-`<span class="at-dynamic-battle" data-target="${o.start}" style="font-size:11px;text-shadow:0 0 2px rgba(255,170,0,0.5);">${formatBattleAtDiffs(context,o.start)}</span>`
-).join(`<br><span style="color:transparent;font-size:11px;">${H06} </span>`);
-return`<span style="color:#fa0;margin-left:12px;font-size:11px;">${H06} ${lines}</span>`;
+const starts=foundOffsets.map(o=>o.start);
+return`<span style="color:#fa0;margin-left:12px;font-size:11px;white-space:nowrap;">${H06} <span class="at-battles" data-targets="${starts}">${columnsHtml(battleAtColumns(context,starts))}</span></span>`;
 }
 function buildAtInfoCardHtml(seed,N,atinfo,job){
 const{atN,atN1,deft,offsets,frame,drop}=atinfo,{patternName,probText,drops}=job.params;
@@ -853,7 +859,7 @@ const patHtml=offsets?buildAtPatternBoxHtml(patternName,drop?`${probText} 1/${dr
 const{color:deftColor,label:deftLabel}=formatDeftness(atN1,deft);
 const card=`<div class="at-m-card" data-seed="${seed}" style="margin-top:4px;padding:5px 8px;background:#0a1a1a;border:1px solid #055;border-radius:3px;">
 <span style="color:#4c4;font-size:11px;"><span class="at-m-atn-label">AT[${N}]: </span><span class="at-m-atval">${atN}</span></span>
-<strong class="at-dynamic-mon" data-at="${atN}"${drop?` data-drop="${drops.indexOf(drop)}"`:''} style="color:#f8f;margin-left:8px;font-size:11px;text-shadow:0 0 2px rgba(255,136,255,0.5);"></strong>
+<strong class="at-dynamic-mon" data-at="${atN}"${drop?` data-drop="${drops.indexOf(drop)}"`:''} style="color:#f8f;margin-left:8px;font-size:11px;text-shadow:0 0 2px rgba(255,136,255,0.5);"><span></span></strong>
 <br><span class="at-m-deft" style="color:${deftColor};display:inline-block;font-size:11px;">${G18} ${deftLabel}</span>${diffsHtml}</div>`;
 return job.kind==='atPattern'?patHtml+'\n'+card:card+patHtml;
 }
